@@ -27,8 +27,11 @@ Se usan **solo las vitales disponibles al momento de la consulta** (variantes
 `_first` = valor al ingreso), descartando los labs que no se toman en casa.
 Esto alinea el modelo con lo que captura la UI de preconsulta:
 
-`Age, Gender, HR_first, Temp_first, RespRate_first, SaO2_first,
+`Age, Gender, HR_first, Temp_first, SaO2_first,
 NISysABP_first, NIDiasABP_first, GCS_first, Glucose_first, Weight`
+
+La frecuencia respiratoria (`RespRate_first`) no entra: ver el hallazgo. La usa el
+modelo de diagnóstico.
 
 > **Decisión clave:** se **excluyó la columna `time`** (período de seguimiento),
 > que tiene fuga de información (no está disponible al momento de la consulta y
@@ -36,8 +39,7 @@ NISysABP_first, NIDiasABP_first, GCS_first, Glucose_first, Weight`
 
 ### Imputación
 `SimpleImputer` con la **mediana** de cada vital en el entrenamiento (por ejemplo,
-79 kg para el peso). Relevante porque **FR (27,6 %) y SpO₂ (43,9 %)** tienen bajo
-llenado. Primero se usó `IterativeImputer` (MICE), que estima cada vital faltante
+79 kg para el peso). Relevante porque **SpO₂ (43,9 %)** tiene bajo llenado. Primero se usó `IterativeImputer` (MICE), que estima cada vital faltante
 a partir de las demás. Predice igual (AUC test 0,701 contra 0,703), pero sin límites
 extrapola valores absurdos en combinaciones poco comunes: para un paciente de prueba
 estimó un peso de 122 kg, y 189 kg con otra frecuencia respiratoria. Por eso se
@@ -47,16 +49,16 @@ los datos, así que esa señal no se traslada (ver hallazgo).
 
 ### Modelo
 `construir_pipeline_triaje()` en `src/tp_mod6/modelo/pipeline_triaje.py`. Se eligió con
-validación cruzada 5×5 sobre el 80 % de entrenamiento; los 17 intentos están en
+validación cruzada 5×5 sobre el 80 % de entrenamiento; los 18 intentos están en
 [experimentos/triaje/README.md](../experimentos/triaje/README.md).
 
 | Dato | Transformación (después de la mediana) |
 |---|---|
 | Edad, sexo | el valor |
 | Glasgow | 5 categorías (3, 4-8, 9-12, 13-14, 15): 4 columnas, 3 es la referencia |
-| FC, temperatura, FR, SpO₂, PAS, PAD, glucemia, peso | spline cúbico, 3 nudos en cuantiles (4 columnas) |
+| FC, temperatura, SpO₂, PAS, PAD, glucemia, peso | spline cúbico, 3 nudos en cuantiles (4 columnas) |
 
-Después, `StandardScaler` y `LogisticRegression(C=0.02)` sin pesos por clase. Son 38
+Después, `StandardScaler` y `LogisticRegression(C=0.02)` sin pesos por clase. Son 34
 columnas y cada una depende de un solo dato, así que la explicación sigue siendo
 exacta: el aporte de un dato es la suma de coeficiente × columna escalada sobre sus
 columnas (`explicacion.py`).
@@ -70,32 +72,36 @@ columnas (`explicacion.py`).
   validación de 0,054); con C = 0,02, 0,025.
 - **Sin `class_weight="balanced"`:** ese peso subía la probabilidad media 0,32 por
   encima de la tasa real. Sin él, las probabilidades están calibradas (pendiente de
-  calibración 1,01 en validación cruzada) y el Brier baja de 0,224 a 0,114.
+  calibración 1,00 en validación cruzada) y el Brier baja de 0,224 a 0,114.
 
 ### Resultados (test, 20 %)
 | Modelo | Umbral | Recall (fallece) | Precisión | ROC-AUC | Brier |
 |---|---|---|---|---|---|
-| Regresión Logística (primario) | Youden (~0.14) | 0.68 | 0.27 | **0.73** | 0.112 |
+| Regresión Logística (primario) | rojo, percentil 80 (~0.19) | 0.43 | 0.32 | **0.73** | 0.112 |
+| Regresión Logística (primario) | amarillo, Youden (~0.13) | 0.71 | 0.25 | **0.73** | 0.112 |
 | Regresión Logística | 0.5 | 0.04 | 0.67 | 0.73 | 0.112 |
-| Con indicadores de "no se midió" (c15, descartado) | Youden (~0.13) | 0.74 | 0.25 | 0.75 | 0.109 |
-| Modelo anterior (imputación + escalado, clases balanceadas) | Youden (~0.52) | 0.65 | 0.23 | 0.70 | 0.225 |
-| HistGradientBoosting (comparación) | 0.5 | 0.26 | 0.27 | 0.69 | |
+| Con la FR (c17, descartado) | rojo / amarillo (~0.19 / ~0.13) | 0.44 / 0.70 | 0.32 / 0.25 | 0.73 | 0.112 |
+| Con indicadores de "no se midió" (c15, descartado) | rojo / amarillo (~0.20 / ~0.12) | 0.48 / 0.80 | 0.32 / 0.23 | 0.75 | 0.109 |
+| Modelo anterior (imputación + escalado, clases balanceadas) | rojo / amarillo (~0.61 / ~0.53) | 0.50 / 0.62 | 0.33 / 0.24 | 0.70 | 0.225 |
+| HistGradientBoosting (comparación) | 0.5 | 0.25 | 0.26 | 0.66 | |
 
 Métrica priorizada: **recall de la clase "fallece"** (el error costoso es
 mandar a casa a alguien grave). Números exactos en `artefactos/metrics.json`.
-El umbral bajó de 0,52 a 0,14 porque las probabilidades ahora están calibradas: con
-umbral 0,5 casi no se marca a nadie, porque pocos pacientes llegan al 50 %. En
-validación cruzada, la ROC-AUC sube de 0,680 a 0,697; en la prueba, de 0,703 a 0,728
-(IC 95 % de la diferencia, −0,024 a 0,073). Con los indicadores de "no se midió" daba
-0,716 y 0,747; se sacaron por lo que explica el hallazgo. La prueba del modelo final es
-una segunda mirada, después de decidir con la validación cruzada.
+"Amarillo" cuenta como marcado a todo el que no quedó en verde; "rojo", solo a los de
+la banda roja. Con umbral 0,5 casi no se marca a nadie, porque las probabilidades
+están calibradas y pocos pacientes llegan al 50 %. En validación cruzada, la ROC-AUC
+sube de 0,680 a 0,693; en la prueba, de 0,703 a 0,728 (IC 95 % de la diferencia,
+−0,026 a 0,076). Con los indicadores de "no se midió" daba 0,716 y 0,747; se sacaron
+por lo que explica el hallazgo. La prueba del modelo final es una tercera mirada,
+después de decidir con la validación cruzada y por validez (sin los indicadores, c17;
+sin la FR, c18; los umbrales nuevos).
 
-Matriz de confusión (umbral Youden, test n=720):
+Matriz de confusión (marcado = ROJO, test n=720):
 
 | Real \ Predicho | Sobrevive | Fallece |
 |---|---|---|
-| **Sobrevive** | 436 | 183 |
-| **Fallece** | 32 | 69 |
+| **Sobrevive** | 528 | 91 |
+| **Fallece** | 58 | 43 |
 
 ![Curva ROC del triaje](img/triaje_roc.png)
 ![Matriz de confusión del triaje](img/triaje_confusion.png)
@@ -103,20 +109,30 @@ Matriz de confusión (umbral Youden, test n=720):
 ![Curva de aprendizaje del triaje](img/triaje_curva_aprendizaje.png)
 
 ### Bandas de triaje
-A partir del umbral de Youden se definen tres bandas sobre la probabilidad:
-- **ROJO** (prioridad 1): `proba ≥ umbral`
-- **AMARILLO** (prioridad 2): `umbral/2 ≤ proba < umbral`
-- **VERDE** (prioridad 3): `proba < umbral/2`
+Dos umbrales, recalculados en cada entrenamiento con predicciones fuera de pliegue
+sobre el 80 % de entrenamiento (`StratifiedKFold(5)` mezclado; nunca con la prueba):
+- **ROJO** (prioridad 1): `proba ≥ umbral_rojo`, el percentil 80 del riesgo (~0,19):
+  el 20 % de mayor riesgo del entrenamiento.
+- **AMARILLO** (prioridad 2): `umbral_amarillo ≤ proba < umbral_rojo`. `umbral_amarillo`
+  es el de Youden (~0,13): desde ahí el riesgo es mayor que el esperado.
+- **VERDE** (prioridad 3): `proba < umbral_amarillo`
+
+Antes el rojo era el de Youden y el amarillo su mitad; con probabilidades calibradas,
+siete de los nueve pacientes de la demo quedaban en rojo. El umbral de Youden es plano
+cerca de su máximo (con pliegues sin mezclar daba 0,143 y con mezclados 0,133, en el
+mismo modelo), así que el tercer decimal no importa.
 
 La fila se ordena por `probabilidad` descendente para el ordenamiento fino.
 
 ### Fairness (extensión)
-Recall de la clase "fallece" por sexo (umbral Youden): **mujer ≈ 0.62** (53 muertes),
-**hombre ≈ 0.75** (48 muertes). Con el modelo anterior era 0.66 y 0.65, y con
-indicadores (c15), 0.70 y 0.79. La brecha crece a 0.13. En validación cruzada, la
-ROC-AUC de los hombres sube de 0.687 a 0.725 y la de las mujeres baja de 0.673 a 0.659:
-sacar los indicadores le costó más a las mujeres (con indicadores era 0.682). Se reporta
-como análisis de subgrupos.
+Recall de la clase "fallece" por sexo en la prueba: en rojo, **mujer ≈ 0.45** (53
+muertes) y **hombre ≈ 0.40** (48 muertes); en amarillo o rojo, 0.68 y 0.75. Con tan
+pocas muertes, una muerte detectada mueve el recall 0.02, así que se mira también la
+validación cruzada (cinco semillas, `sexo_cv.py`): en rojo, 0.38 en mujeres y 0.43 en
+hombres; en amarillo o rojo, 0.63 y 0.67. La ROC-AUC de los hombres sube de 0.687 (modelo
+anterior) a 0.723 y la de las mujeres baja de 0.673 a 0.652: sacar los indicadores y la
+FR le costó más a las mujeres (con indicadores era 0.682). Se reporta como análisis de
+subgrupos.
 
 ### Hallazgo concreto
 Con un indicador de "no se midió" por dato, lo que más movía el puntaje era
@@ -127,8 +143,15 @@ la decisión de anotar el dato correlaciona con la mortalidad. Pero describe có
 anotaba esa UCI, no al paciente, y el formulario siempre pide la frecuencia
 respiratoria: con el indicador, todo paciente de la demo recibía un descuento de
 riesgo. Es un **cambio de población** (*dataset shift*), así que se sacaron los
-indicadores aunque la ROC-AUC en validación cruzada bajó de 0,716 a 0,697. Ahora lo
-que más mueve el puntaje es la edad, después la FC y el Glasgow (`aporte_tipico_lr` en
+indicadores aunque la ROC-AUC en validación cruzada bajó de 0,716 a 0,697.
+
+Sin el indicador quedó un segundo efecto. A quien no tenía la FR anotada se le pone la
+mediana (19 rpm), así que la curva de la FR sale solo del 28 % que la tenía, y en ellos
+los que respiraban rápido murieron menos: frente a 18 rpm, 32 rpm restaba 0,28 al logit
+y 40 rpm, 0,52. Un paciente que respira rápido recibía un descuento. Por eso el triaje
+dejó de usar la FR (c18): la ROC-AUC en validación cruzada baja de 0,6967 a 0,6932, una
+diferencia de 0,0035 con un desvío de 0,005 entre pliegues, que es ruido. Ahora lo que
+más mueve el puntaje es la edad, después la FC y el Glasgow (`aporte_tipico_lr` en
 `metrics.json`).
 
 ### Limitación importante
@@ -236,7 +259,7 @@ datos = SignosVitales(
 )
 
 predecir_riesgo(datos)
-# PrediccionRiesgo(probabilidad=0.2486, banda='ROJO', prioridad=1,
+# PrediccionRiesgo(probabilidad=0.3323, banda='ROJO', prioridad=1,
 #   features_faltantes=[], fuera_de_rango=[], valido=True)
 
 predecir_riesgo(datos.model_copy(update={"temperatura": 65})).fuera_de_rango
@@ -247,7 +270,7 @@ predecir_diagnostico(datos)
 #   probabilidades={Diagnostico.NINGUNA: .., Diagnostico.NEUMONIA: ..,
 #                   Diagnostico.INSUFICIENCIA_CARDIACA: .., Diagnostico.ACV: ..},
 #   features_faltantes=[], fuera_de_rango=[])
-# Calculados: .prediccion (Diagnostico.NEUMONIA), .confianza (0.96), .valido (True)
+# Calculados: .prediccion (Diagnostico.NEUMONIA), .confianza (0.92), .valido (True)
 ```
 
 `PrediccionDiagnostico` está definido en `src/tp_mod6/contratos.py`, el archivo de

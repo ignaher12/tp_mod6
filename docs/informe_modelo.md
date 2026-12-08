@@ -41,7 +41,8 @@ disponible todavía y correlaciona con la muerte: dejarla
 inflaba las métricas.
 
 Las vitales respiratorias (FR y SpO₂) faltan seguido en el dataset, así que las
-completamos con la mediana del entrenamiento. Primero usamos MICE, que estima cada
+completábamos con la mediana del entrenamiento. Hoy el triaje solo usa la SpO₂: la FR
+la sacamos (ver el hallazgo), y la sigue usando el diagnóstico. Primero usamos MICE, que estima cada
 dato a partir de los demás, pero en combinaciones poco comunes inventaba valores
 absurdos (un peso de 189 kg) sin predecir mejor, así que pasamos a la mediana. Durante
 un tiempo guardamos también un indicador de "no se midió", que resultó lo más
@@ -62,11 +63,19 @@ regresión logística y una suma de aportes, uno por dato, pero:
   puntos por encima de la tasa real. Sin él, las probabilidades están calibradas: de
   cada 100 pacientes con 20 %, mueren unos 20.
 
-El umbral de corte lo elegimos con el índice de Youden, que prioriza capturar la
-clase "fallece", y de ahí salen las bandas ROJO, AMARILLO y VERDE. Como las
-probabilidades ahora están calibradas, el umbral bajó de 0,52 a 0,14: el modelo no
-cambió de opinión sobre quién está más grave, solo dejó de inflar los números. Los
-porcentajes que muestra la página son más bajos por eso.
+Las bandas salen de dos umbrales, que se recalculan en cada entrenamiento con
+predicciones fuera de pliegue sobre el entrenamiento (nunca con la prueba). El
+amarillo es el umbral de Youden (0,13): el punto que mejor equilibra sensibilidad y
+especificidad, desde donde el paciente tiene más riesgo que el esperado. El rojo es el
+percentil 80 del riesgo (0,19): el 20 % de los pacientes con más riesgo. Antes el rojo
+era el de Youden y el amarillo su mitad. Con probabilidades calibradas, Youden cae cerca
+de la mortalidad media de la UCI (14 %), y siete de los nueve pacientes de la demo
+quedaban en rojo: la banda no separaba a nadie. El umbral de Youden además es plano
+cerca de su máximo (0,143 o 0,133 según cómo se armen los pliegues, en el mismo
+modelo), así que no tiene sentido leer el tercer decimal. Como las probabilidades
+están calibradas, los porcentajes que muestra la página son más bajos que con el
+modelo anterior: el modelo no cambió de opinión sobre quién está más grave, solo dejó
+de inflar los números.
 
 El diagnóstico lo hicimos con datos sintéticos a propósito. No encontramos un
 dataset real que tuviera las 4 clases con las vitales que capturamos, y taguear
@@ -101,34 +110,37 @@ que es lo que necesitamos para las bandas y para la orientación.
 
 | Modelo | Recall (muere) | Precisión | ROC-AUC | Brier |
 |---|---|---|---|---|
-| LogReg, umbral Youden (0.14) | 0.68 | 0.27 | 0.73 | 0.112 |
+| LogReg, en rojo (umbral 0.19) | 0.43 | 0.32 | 0.73 | 0.112 |
+| LogReg, en amarillo o rojo (umbral de Youden, 0.13) | 0.71 | 0.25 | 0.73 | 0.112 |
 | LogReg, umbral 0.5 | 0.04 | 0.67 | 0.73 | 0.112 |
-| Con indicadores de "no se midió" (descartado), Youden (0.13) | 0.74 | 0.25 | 0.75 | 0.109 |
-| Modelo anterior, umbral Youden (0.52) | 0.65 | 0.23 | 0.70 | 0.225 |
-| HistGradientBoosting (comparación) | 0.26 | 0.27 | 0.69 | |
+| Con la FR (c17, descartado), rojo / amarillo o rojo | 0.44 / 0.70 | 0.32 / 0.25 | 0.73 | 0.112 |
+| Con indicadores de "no se midió" (descartado), rojo / amarillo o rojo | 0.48 / 0.80 | 0.32 / 0.23 | 0.75 | 0.109 |
+| Modelo anterior, rojo / amarillo o rojo | 0.50 / 0.62 | 0.33 / 0.24 | 0.70 | 0.225 |
+| HistGradientBoosting (comparación), umbral 0.5 | 0.25 | 0.26 | 0.66 | |
 
 La métrica que miramos es el recall de la clase "muere": el error que tenemos que evitar
 es mandar al fondo de la fila a alguien con mucho riesgo de mortalidad.
-Con el umbral de Youden capturamos el 68 % de los que
-mueren (antes, el 65 %), a costa de muchos falsos positivos (precisión 0.27), que para un triaje
-está bien: preferimos sobre-priorizar. Con umbral 0.5 el modelo casi no marca a nadie,
-porque con probabilidades calibradas pocos pacientes de UCI llegan al 50 %: por eso
-el umbral sale de Youden. El HistGradientBoosting tiene mejor
-precisión pero un recall malo (0.26), por eso nos quedamos con la logística. El
-AUC subió de 0.70 a 0.73 (IC 95 % de la diferencia: −0.024 a 0.073). Con 101 muertes en
-la prueba es un número ruidoso; en validación cruzada la mejora es de 0.680 a 0.697, y
-eso es lo que esperamos para pacientes nuevos. Con los indicadores de "no se midió" el
+Fuera del verde (amarillo o rojo) queda el 71 % de los que mueren, a costa de muchos
+falsos positivos (precisión 0.25), que para un triaje está bien: preferimos
+sobre-priorizar. En rojo queda el 43 %, con precisión 0.32: es el 20 % de mayor riesgo,
+así que es más chico a propósito. Con umbral 0.5 el modelo casi no marca a nadie,
+porque con probabilidades calibradas pocos pacientes de UCI llegan al 50 %. El
+HistGradientBoosting tiene un recall malo (0.25), por eso nos quedamos con la logística.
+El AUC subió de 0.70 a 0.73 (IC 95 % de la diferencia: −0.026 a 0.076). Con 101 muertes
+en la prueba es un número ruidoso; en validación cruzada la mejora es de 0.680 a 0.693,
+y eso es lo que esperamos para pacientes nuevos. Con los indicadores de "no se midió" el
 AUC era 0.75 en la prueba y 0.716 en validación cruzada; los sacamos igual (ver el
-hallazgo). El número de la prueba del modelo final es una segunda mirada a la prueba:
-la decisión la tomamos antes, con la validación cruzada. Sigue siendo un AUC modesto, aceptable
-dado que usamos solo signos vitales, sin análisis de laboratorio.
+hallazgo). El número de la prueba del modelo final es una tercera mirada a la prueba:
+las decisiones de sacar los indicadores, sacar la FR y cambiar los umbrales las
+tomamos antes, con la validación cruzada y por validez. Sigue siendo un AUC modesto,
+aceptable dado que usamos solo signos vitales, sin análisis de laboratorio.
 
 El Brier (error cuadrático de la probabilidad) bajó a la mitad, por la calibración:
 
 ![Calibración del triaje](img/triaje_calibracion.png)
 
 Y el modelo nuevo no sobreajusta más que el anterior: con todo el entrenamiento, la
-AUC de entrenamiento queda 0.025 por encima de la de validación (antes, 0.022).
+AUC de entrenamiento queda 0.023 por encima de la de validación (antes, 0.022).
 
 ![Curva de aprendizaje del triaje](img/triaje_curva_aprendizaje.png)
 
@@ -136,12 +148,14 @@ AUC de entrenamiento queda 0.025 por encima de la de validación (antes, 0.022).
 
 ![Matriz de confusión del triaje](img/triaje_confusion.png)
 
-También miramos fairness, y acá la mejora no es pareja. El recall por sexo da 0.62
-en mujeres (53 muertes) y 0.75 en hombres (48 muertes); con el modelo anterior era
-0.66 y 0.65. La brecha creció de 0.01 a 0.13, y las mujeres quedan un poco por debajo
-del modelo anterior. La validación cruzada muestra lo mismo: la ROC-AUC sube de 0.69 a
-0.73 en hombres y baja de 0.67 a 0.66 en mujeres. Sacar los indicadores le costó más a
-las mujeres: con ellos, la ROC-AUC en mujeres era 0.68 y el recall en la prueba, 0.70.
+También miramos fairness, y acá la mejora no es pareja. En la prueba, fuera del verde
+queda el 68 % de las mujeres que mueren (53 muertes) y el 75 % de los hombres (48
+muertes); en rojo, el 45 % y el 40 %. Con tan pocas muertes, una muerte de más o de menos
+mueve el recall 0.02, así que miramos también la validación cruzada (cinco semillas):
+fuera del verde, 0.63 en mujeres y 0.67 en hombres; en rojo, 0.38 y 0.43. La ROC-AUC
+sube de 0.69 a 0.72 en hombres y baja de 0.67 a 0.65 en mujeres. Sacar los indicadores
+le costó más a las mujeres (con ellos, la ROC-AUC en mujeres era 0.68), y sacar la FR
+la bajó un poco más (de 0.659 a 0.652).
 No sabemos todavía qué dato explica la diferencia; está anotado en los pendientes del
 experimento.
 
@@ -169,7 +183,7 @@ confunda ahí confirma que el dataset sintético no es trivial.
 
 - `tests/test_benchmark.py`: los 5 casos de validación.
 - `tests/test_modelo.py`: umbrales de métricas, que `time` no esté entre las
-  features, y determinismo.
+  features, que el triaje no use la frecuencia respiratoria, y determinismo.
 - `tests/test_explicacion.py`: que los aportes de cada dato reconstruyan la
   probabilidad del modelo, en los 9 pacientes de la demo y en 60 de la prueba.
 - `experimentos/triaje/`: la validación cruzada de cada cambio al triaje, las curvas
@@ -199,14 +213,20 @@ los datos de entrenamiento y no donde se usa el modelo.
 
 Por eso sacamos los indicadores, aunque el AUC en validación cruzada bajó de 0.716 a
 0.697 (el modelo con indicadores ganaba en 22 de los 25 pliegues). Los datos que faltan
-se siguen completando con la mediana. Sin el descuento, los pacientes de la demo
-suben: siete de los nueve quedan en rojo, cinco de ellos entre 15 % y 18 %, apenas
-encima del umbral (14 %). Preferimos un modelo que acierta un poco menos en la UCI a
-uno que se equivoca siempre en la misma dirección con nuestro formulario.
+se siguen completando con la mediana. Preferimos un modelo que acierta un poco menos en
+la UCI a uno que se equivoca siempre en la misma dirección con nuestro formulario.
 
-Queda algo del mismo problema. La curva de la frecuencia respiratoria se aprende solo
-con el 28 % de los pacientes que la tenían anotada, y no tiene la forma que uno
-esperaría: en el modelo final, 32 rpm resta riesgo comparado con 19 rpm.
+Quedaba algo del mismo problema. Sin el indicador, la curva de la frecuencia
+respiratoria se aprendía solo con el 28 % de los pacientes que la tenían anotada, y
+tenía la forma contraria a la que uno espera: frente a 18 rpm, 32 rpm restaba 0,28 al
+logit y 40 rpm, 0,52. Un paciente que respira rápido recibía un descuento. Así que
+sacamos la FR del triaje (la sigue usando el diagnóstico, y el formulario la sigue
+pidiendo). En validación cruzada el AUC baja de 0.6967 a 0.6932, una diferencia de
+0.0035 con un desvío de 0.005 entre pliegues: es ruido. En la prueba queda igual (0.728).
+
+Con los dos cambios y los umbrales nuevos, las bandas de la demo separan a los
+pacientes: en rojo Elena (P009, 67 %) y Héctor (P001, 30 %); en amarillo P003, P005,
+P004, P002 y P006 (15 % a 19 %); en verde P007 y P008 (4 %).
 
 ## Técnicas adicionales
 
@@ -221,7 +241,8 @@ La clasificación multiclase sintética suma al diagnostico que después
 alimenta al RAG. La verificamos con las métricas sobre test (0.78, no trivial) y
 con el caso de discriminación de condición del benchmark.
 
-Y agregamos el análisis de fairness por sexo, que está en `metrics.json`.
+Y agregamos el análisis de fairness por sexo, con los dos umbrales, que está en
+`metrics.json`.
 
 ## Limitaciones
 

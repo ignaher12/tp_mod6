@@ -69,14 +69,16 @@ que dice dónde ver cada punto de la consigna.
     un aviso arriba: se puede confirmar, pero el resultado no es confiable. Los
     rangos vienen del servidor.
   - Glucemia y peso dicen "solo triaje", porque el modelo de diagnóstico no los usa.
+    La frecuencia respiratoria dice "solo diagnóstico", porque el triaje no la usa.
 - **Detrás de escena.** Para el paciente seleccionado, siete pasos. Cada uno dice
   qué parte del sistema es (Formulario, Modelo ML, RAG o Agente pendiente), su
   resultado en una línea y cuánto tardó en el servidor. Un clic abre el detalle.
   "Abrir todo" los abre todos.
   1. **Formulario validado.** Qué datos faltaron y con qué valor los estimó cada
      modelo, y qué datos están fuera de rango.
-  2. **Modelo de triaje.** El riesgo sobre una barra con las tres bandas y sus
-     umbrales. "¿Por qué?": el aporte de cada dato, con barras hacia arriba o hacia
+  2. **Modelo de triaje.** El puntaje de 0 a 100 sobre una barra con las tres
+     bandas, un tercio cada una: amarillo desde el umbral de Youden y rojo desde el
+     20 % de mayor riesgo del entrenamiento. "¿Por qué?": el aporte de cada dato, con barras hacia arriba o hacia
      abajo, y la cuenta que muestra que los aportes suman el puntaje del modelo.
      "Ficha del modelo": datos, objetivo, muestras, métricas y fairness por sexo.
   3. **Modelo de diagnóstico.** La probabilidad de cada clase, con una línea en el
@@ -164,7 +166,7 @@ Sobre los antecedentes:
   valor de un diagnóstico (`"neumonia"`).
 - Una lista vacía significa que no se encontraron antecedentes relevantes.
 
-Caso exitoso: el ejemplo de arriba devuelve banda **ROJO** (0,20), **Neumonía** como
+Caso exitoso: el ejemplo de arriba devuelve banda **ROJO** (0,30), **Neumonía** como
 diagnóstico más probable y las notas N002, N004, N001 y N050. El reranker descartó
 N051, una fisura de costilla.
 
