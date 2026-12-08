@@ -1,0 +1,30 @@
+[project]
+name = "tp-mod6"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Nicolas Dartayeta", email = "nicodarta1305@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "deepagents>=0.7.46",
+    "langchain>=1.5.2",
+    "langchain-community>=0.4.2",
+    "langchain-text-splitters>=1.2.0",
+    "pypdf>=7.3.1",
+    "ragas>=0.4.4",
+    "scikit-learn>=1.9.1",
+]
+
+[project.scripts]
+tp-mod6 = "tp_mod6:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+]
