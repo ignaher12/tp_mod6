@@ -2,7 +2,8 @@
 
 El HTML (demo/triaje.html) consume este backend por fetch, asi la inferencia
 corre sobre los pipelines de scikit-learn entrenados (unica fuente de verdad;
-sin logica de modelo duplicada en JavaScript).
+sin logica de modelo duplicada en JavaScript). Tambien busca los antecedentes
+del paciente con el RAG, que necesita Ollama corriendo.
 
 Levantar:
     uv run python demo/server.py
@@ -16,12 +17,17 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
 
+from tp_mod6.contratos import Diagnostico, FormularioPaciente
 from tp_mod6.modelo import predecir_diagnostico, predecir_riesgo
-from tp_mod6.contratos import Diagnostico
+from tp_mod6.rag.busqueda import Fuente, buscar_antecedentes, crear_indice
+from tp_mod6.rag.datos import cargar_notas, cargar_pacientes
 
 DEMO_DIR = Path(__file__).resolve().parent
+
+# Provisorio: en los casos de prueba, con k=4, las notas relevantes sacan >= 0,383
+# y las irrelevantes <= 0,330. Se revisa al diseñar el agente.
+PUNTAJE_MINIMO = 0.35
 
 NOTA_DIAGNOSTICO = (
     "Orientacion diagnostica (modelo sintetico, POC). No es un "
@@ -36,28 +42,21 @@ CLASE_CORTA = {
     Diagnostico.NINGUNA.value: "Ninguna",
 }
 
+INDICE = crear_indice(cargar_notas())
+
 app = FastAPI(
     title="Sala de Triaje · API",
     description="Ejecuta el modelo de triaje (riesgo de mortalidad) y el de "
-    "orientación diagnóstica sobre los datos del paciente. Demo académica.",
+    "orientación diagnóstica sobre los datos del paciente, y busca sus "
+    "antecedentes en el historial de notas clínicas. Demo académica.",
     version="1.0.0",
 )
 
 
-class Paciente(BaseModel):
-    """Datos del paciente al momento de la consulta (claves amigables)."""
-
-    edad: float | None = None
-    sexo: float | None = None
-    frecuencia_cardiaca: float | None = None
-    temperatura: float | None = None
-    frecuencia_respiratoria: float | None = None
-    saturacion_o2: float | None = None
-    presion_sistolica: float | None = None
-    presion_diastolica: float | None = None
-    glasgow: float | None = None
-    glucemia: float | None = None
-    peso: float | None = None
+def _nombre_fuente(fuente: Fuente) -> str:
+    if isinstance(fuente, Diagnostico):
+        return fuente.nombre
+    return "Motivo de consulta"
 
 
 @app.get("/", include_in_schema=False)
@@ -65,13 +64,26 @@ def index() -> FileResponse:
     return FileResponse(DEMO_DIR / "triaje.html")
 
 
+@app.get("/api/pacientes")
+def pacientes() -> list[FormularioPaciente]:
+    """Los pacientes de prueba (data/pacientes.json)."""
+    return cargar_pacientes()
+
+
 @app.post("/api/predecir")
-def predecir(p: Paciente) -> dict[str, object]:
-    """Devuelve triaje (banda + prioridad) y ranking diagnóstico del paciente."""
-    datos = {k: v for k, v in p.model_dump().items() if v is not None}
+def predecir(form: FormularioPaciente) -> dict[str, object]:
+    """Devuelve triaje (banda + prioridad), ranking diagnóstico y antecedentes."""
+    datos = form.datos_modelo()
 
     t = predecir_riesgo(datos)
     d = predecir_diagnostico(datos)
+    recuperadas = buscar_antecedentes(
+        INDICE,
+        form.id_paciente,
+        form.motivo_consulta,
+        d.diagnosticos_a_buscar(),
+        puntaje_minimo=PUNTAJE_MINIMO,
+    )
 
     ranking = sorted(
         (
@@ -102,6 +114,17 @@ def predecir(p: Paciente) -> dict[str, object]:
             "ranking": ranking,
             "nota": NOTA_DIAGNOSTICO,
         },
+        "antecedentes": [
+            {
+                "id_nota": r.nota.id_nota,
+                "fecha": r.nota.fecha.isoformat(),
+                "diagnostico": r.nota.diagnostico,
+                "texto": r.nota.texto,
+                "puntaje": r.puntaje,
+                "encontrada_por": [_nombre_fuente(f) for f in r.encontrada_por],
+            }
+            for r in recuperadas
+        ],
     }
 
 
