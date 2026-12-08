@@ -48,6 +48,7 @@ El trabajo se divide en dos partes que se desarrollan por separado y se integran
 | **Python 3.13** | Se empezó con 3.14, pero `ragas` depende de `scikit-network`, que no tiene versión compilada para 3.14 y no se puede compilar. |
 | **Pydantic** para validar datos en ejecución | Los datos que pasan de una parte a otra se definen como modelos de Pydantic, que rechazan campos faltantes o de tipo incorrecto. |
 | **Pyrefly** en modo estricto para revisar tipos sin ejecutar | Exige que cada función declare los tipos de sus parámetros y de lo que devuelve, y detecta errores de tipos antes de correr el código. Se configura en `pyproject.toml` y se corre con `uv run pyrefly check`. |
+| **transformers** y **torch** para el reranker | Corren el reranker de la búsqueda en la computadora, con la GPU de Apple (MPS) si está, o con el procesador (sección 6.2). |
 | **ipykernel** como dependencia de desarrollo | Para usar el entorno del proyecto desde notebooks. El código del proyecto no lo necesita. |
 
 Si dos ramas agregan dependencias a la vez, git marca conflicto en `uv.lock`. El [README](../README.md#dependencias) explica cómo resolverlo.
@@ -90,7 +91,7 @@ Además del clasificador de diagnóstico, la parte del modelo incluye un segundo
 
 ## 5. Búsqueda de antecedentes (RAG)
 
-El código está en `src/tp_mod6/rag/`: `busqueda.py` arma el índice y hace las búsquedas, y `consultas.py` tiene el texto de búsqueda de cada diagnóstico.
+El código está en `src/tp_mod6/rag/`: `busqueda.py` arma el índice y hace las búsquedas, `consultas.py` tiene el texto de búsqueda de cada diagnóstico y `reranker.py`, el modelo que revisa las notas que trae el motivo de consulta.
 
 ### 5.1 Entradas
 
@@ -114,13 +115,14 @@ Cada nota tiene `id_nota`, `id_paciente`, `fecha`, `texto` y, de forma opcional,
 
 ### 5.3 Cómo se busca
 
-`buscar_antecedentes()` hace búsquedas separadas y después junta los resultados:
+`buscar_antecedentes()` hace búsquedas separadas, junta los resultados y después los revisa con un reranker:
 
 1. **Una búsqueda por el motivo de consulta**, si se pasa.
 2. **Una búsqueda por cada diagnóstico** que se pase, usando su texto de búsqueda. Para `ninguna` no se busca nada.
 3. **En cada búsqueda, primero se descartan las notas de otros pacientes** y recién después se comparan los textos.
 4. **Se juntan los resultados.** Si dos búsquedas encuentran la misma nota, aparece una sola vez, con el puntaje más alto de los dos, y en `encontrada_por` figuran las dos búsquedas.
-5. **Se ordenan de mayor a menor puntaje** y se descartan las notas por debajo de `puntaje_minimo`.
+5. **Se ordenan de mayor a menor puntaje** y se descartan las notas por debajo de `puntaje_minimo`. Estas son las candidatas (`buscar_candidatos()`).
+6. **El reranker revisa las candidatas que trajo solo la búsqueda por motivo** y descarta las que puntúa debajo de `UMBRAL_RERANKER` (0,64, en `reranker.py`). Las demás pasan directo. Por qué y cómo se eligió el umbral está en la sección 6.2.
 
 **Decisiones:**
 
@@ -128,7 +130,8 @@ Cada nota tiene `id_nota`, `id_paciente`, `fecha`, `texto` y, de forma opcional,
 - **Búsquedas separadas, no un solo texto combinado.** Si el motivo y el diagnóstico se pegan en una sola consulta, el embedding mezcla los dos temas y no se puede saber por qué apareció cada nota. Con búsquedas separadas, `encontrada_por` dice qué búsqueda encontró cada nota. Eso sirve al médico para entender el resumen y sirve para evaluar cada búsqueda por separado.
 - **Se puede buscar solo por motivo, solo por diagnóstico o por ambos.** Se pidió así para poder comparar las tres variantes en la evaluación. Basta con pasar o no pasar cada argumento.
 - **Se buscan todas las enfermedades probables, no solo la más probable.** Si el modelo da 40 % insuficiencia cardíaca y 35 % neumonía, se buscan las dos. `PrediccionDiagnostico.diagnosticos_a_buscar()` devuelve las enfermedades con probabilidad de al menos 20 % (`PROBABILIDAD_MINIMA_BUSQUEDA` en `contratos.py`), de más a menos probable, y nunca incluye `ninguna`. El 20 % es un valor inicial; se puede ajustar con la evaluación. `buscar_antecedentes()` recibe la lista como argumento, así que para evaluar se le puede pasar cualquier otra.
-- **"No se encontraron antecedentes relevantes."** La consigna pide informar este caso. Ocurre cuando ninguna nota supera `puntaje_minimo`. La página de demostración usa un valor provisorio (sección 9).
+- **"No se encontraron antecedentes relevantes."** La consigna pide informar este caso. Ocurre cuando no queda ninguna nota: ninguna supera `puntaje_minimo`, o el reranker descarta todas. Con P008 pasa lo segundo (sección 6.2).
+- **Las dos etapas se pueden correr por separado.** `buscar_antecedentes()` sin `reranker` devuelve las candidatas, que es la búsqueda que había antes del reranker. Así la evaluación compara las dos sobre las mismas candidatas, y la página mide el tiempo de cada etapa.
 
 ### 5.4 Texto de búsqueda de cada diagnóstico
 
@@ -164,12 +167,12 @@ Es una prueba de que el código funciona, no una evaluación. La evaluación se 
 2. **Criterio de relevancia acordado antes de escribir las notas.** Para neumonía, por ejemplo, es relevante una neumonía anterior, pero también factores de riesgo como EPOC o tabaquismo, o un antibiótico reciente.
 3. **Historiales de distinto largo.** Algunos pacientes con muchas notas sobre otros problemas de salud mezcladas, para que la búsqueda tenga que separar lo relevante. Algunos pacientes sin antecedentes relevantes, para probar el caso "no se encontraron antecedentes".
 4. **Medir las tres variantes:** solo motivo, solo diagnóstico y ambos. Para cada una: de las notas que debía encontrar, cuántas encontró, y de las que devolvió, cuántas eran correctas.
-5. **Ajustar con los resultados** el texto de búsqueda de cada diagnóstico (sección 5.4) y el `puntaje_minimo`.
+5. **Ajustar con los resultados** el texto de búsqueda de cada diagnóstico (sección 5.4), el `puntaje_minimo` y el umbral del reranker (sección 6.2).
 6. **Evaluar el resumen final con `ragas`**, para medir si lo que dice el resumen está respaldado por las notas que cita.
 
 ### 6.1 Resultados de la búsqueda
 
-Los puntos 1 a 4 están hechos. `src/tp_mod6/rag/evaluacion.py` corre la búsqueda para cada caso de prueba con la configuración de la página (`k=4`, `PUNTAJE_MINIMO`) y mide recall y precisión, en total y por paciente. Se corre con `uv run python -m tp_mod6.rag.evaluacion`, y la página la muestra en la pestaña Evaluación.
+Los puntos 1 a 4 están hechos. `src/tp_mod6/rag/evaluacion.py` corre la búsqueda para cada caso de prueba con la configuración de la página (`k=4`, `PUNTAJE_MINIMO`) y mide recall y precisión, en total y por paciente. Se corre con `uv run python -m tp_mod6.rag.evaluacion`, y la página la muestra en la pestaña Evaluación. Esta sección mide la búsqueda por embeddings sola, sin reranker; la sección 6.2 la compara con el reranker.
 
 La primera medición se hizo con historiales de 3 a 10 notas. Después se agregaron notas irrelevantes, muchas parecidas a la consulta actual (sección 8), y se volvió a medir sin cambiar nada de la búsqueda:
 
@@ -196,10 +199,51 @@ La primera medición se hizo con historiales de 3 a 10 notas. Después se agrega
 | 0,45 | 71 % | 71 % | 75 % | 72 % |
 
   Subir el mínimo pierde notas relevantes al mismo ritmo que descarta irrelevantes. Con `k=6` vuelven N012 y N047, pero entran más irrelevantes. No se cambió `PUNTAJE_MINIMO` ni `k`.
-- **Qué significa.** La similitud entre embeddings mide si dos textos hablan de los mismos síntomas, no si una nota anterior importa para la consulta de hoy. La búsqueda sirve para no perder antecedentes (recall alto), pero sus resultados necesitan otro filtro antes de llegar al resumen, por ejemplo que el agente decida, nota por nota, si es relevante con el criterio de este apartado.
+- **Qué significa.** La similitud entre embeddings mide si dos textos hablan de los mismos síntomas, no si una nota anterior importa para la consulta de hoy. La búsqueda sirve para no perder antecedentes (recall alto), pero sus resultados necesitan otro filtro antes de llegar al resumen. Ese filtro es el reranker de la sección 6.2.
 - **Los motivos y los diagnósticos siguen complementándose.** Juntos encuentran más notas relevantes que cada uno por separado. En P006 el motivo no encuentra ninguna de las dos notas relevantes (fibrilación auricular, colesterol), y en P007 solo el motivo encuentra los dolores de espalda anteriores, porque el modelo predice "ninguna".
 - **Los números con el historial corto eran optimistas.** El puntaje mínimo se eligió mirando esos mismos 9 casos, y el texto de búsqueda de cada diagnóstico se escribió conociendo las notas. Las notas nuevas se escribieron sin mirar los puntajes, y por eso muestran mejor cómo rendiría la búsqueda con historiales reales.
 - **Recall y precisión totales cuentan las notas de todos los pacientes juntas.** Si se promediara por paciente, P008 (sin notas relevantes) no tendría recall definido.
+
+### 6.2 Evaluación: búsqueda sin reranker vs con reranker
+
+La sección 6.1 muestra que la similitud entre embeddings no separa las notas relevantes de los negativos difíciles. Se probó agregar un **reranker**: un segundo modelo que lee la consulta y la nota juntas y estima, de 0 a 1, si la nota es relevante. Los embeddings se calculan por separado para cada texto, así que solo miden si los dos hablan de los mismos síntomas. El reranker puede notar que una fisura de costilla con dolor al respirar no explica una fiebre con tos. La pregunta era si vale la pena: se adoptaba solo si mejoraba el modo "ambos" (más precisión sin perder mucho recall, y P008 de nuevo sin antecedentes).
+
+**Cómo se midió.**
+
+- Los mismos 9 pacientes y las mismas notas relevantes marcadas a mano (`data/casos_prueba.json`).
+- Las mismas candidatas: cada búsqueda trae sus `k=4` notas más parecidas con puntaje de al menos 0,35, como en la sección 6.1. El reranker solo puede sacar notas, nunca agregar. Con `k=6` el resultado con reranker fue el mismo, así que se dejó `k=4`.
+- El reranker tiene un umbral: debajo, la nota se descarta. Se elige el umbral con mejor F1 (el promedio armónico de recall y precisión). Varios umbrales seguidos dan el mismo F1, y se toma el centro de ese rango (`elegir_umbral()` en `evaluacion.py`).
+- **El umbral se elige mirando los mismos pacientes que se evalúan, y eso es optimista.** Por eso se mide también dejando un paciente afuera: para cada paciente, el umbral se elige con los otros 8 y se aplica a él (*leave-one-patient-out*). Ese número es la estimación honesta. Después, el umbral de la demo se fija con los 9 pacientes.
+- Todo se corre con un comando, que imprime la tabla y el detalle por paciente: `uv run python -m tp_mod6.rag.evaluacion`. La pestaña Evaluación de la página muestra la misma tabla.
+
+**Qué revisa el reranker.** El primer diseño pasaba por el reranker todas las candidatas. Falló: el reranker puntúa casi en 0 los factores de riesgo, porque una nota de tabaquismo o de hipertensión no habla de lo mismo que "neumonía" ni que "me duele el costado". En el modo "ambos", dejando un paciente afuera, el recall bajó de 92 % a 58 % con Qwen y a 67 % con bge. Pero los factores de riesgo los trae la búsqueda por diagnóstico, y el ruido lo trae la búsqueda por motivo (sección 6.1). Por eso **el reranker revisa solo las candidatas que trajo únicamente la búsqueda por motivo**, comparándolas con el motivo de consulta. Las que encontró una búsqueda por diagnóstico pasan directo (`revisar_con_reranker()` en `busqueda.py`).
+
+**Resultados.** Recall / precisión, sobre todas las notas de los 9 pacientes:
+
+| Con qué se busca | Sin reranker | Con reranker, umbral elegido con los otros 8 (honesto) | Con reranker, umbral elegido con los 9 (optimista) | P008 sin reranker | P008 con reranker |
+|---|---|---|---|---|---|
+| Solo el motivo de consulta | 62 % / 42 % | 38 % / 38 % | 62 % / 44 % | 4 notas | 4 notas |
+| Solo los diagnósticos | 79 % / 83 % | igual: no hay notas que revisar | igual | nada | nada |
+| Los dos (la demo) | 92 % / 51 % | **88 % / 84 %** | 88 % / 84 % (umbral 0,64) | 4 notas | **nada** |
+
+- **En "ambos", el reranker sube la precisión de 51 % a 84 % y P008 vuelve a "no se encontraron antecedentes".** Sin reranker devuelve 43 notas, 21 irrelevantes. Con reranker devuelve 25, 4 irrelevantes. Descarta 17 negativos difíciles, entre ellos la fisura costal de P001 (N051: embeddings 0,54, reranker 0,07), el vértigo de P006 (N092: 0,54 y 0,11) y las cuatro notas de P008 (la más alta, la disfonía N111, saca 0,12).
+- **Pierde una nota relevante: la disfagia con aspiración de P009 (N044).** Es un factor de riesgo de neumonía que solo encontró la búsqueda por motivo, y el reranker le da 0,000. Siguen faltando N012 y N047, que no llegan a ser candidatas (sección 6.1).
+- **Siguen pasando 4 negativos difíciles**, todos traídos por la búsqueda por diagnóstico, que el reranker no revisa: la infección urinaria con fiebre de P001 (N050), la pielonefritis de P002 (N059), el cansancio por duelo de P004 (N076) y la erisipela con fiebre de P009 (N121).
+- **El número honesto es igual al optimista en "ambos", pero la evidencia es poca.** El umbral queda entre la irrelevante revisada más alta (la presbicia de P006, N094, con 0,34) y la relevante revisada más baja que queda (el lumbago anterior de P007, N034, con 0,95). Todo el rango de 0,34 a 0,95 da el mismo resultado, y por eso el umbral elegido con 8 pacientes casi no cambia. Pero las únicas notas relevantes que dependen del reranker son las dos de P007: si un paciente nuevo tuviera un antecedente relevante que el reranker puntúa 0,5, se perdería.
+- **Con solo el motivo, el reranker empeora** (de 62 % / 42 % a 38 % / 38 %): descarta los factores de riesgo que la búsqueda por motivo había encontrado. Por eso no se usa en ese modo.
+
+**Modelos comparados.** Los dos corren en la computadora (Apple M4, con la GPU por MPS). Latencia medida puntuando los 226 pares consulta-nota de los 9 pacientes:
+
+| Modelo | Tamaño | Cómo puntúa | Latencia por par | "Ambos", umbral elegido con los otros 8 | "Ambos", con los 9 |
+|---|---|---|---|---|---|
+| `BAAI/bge-reranker-v2-m3` | 568 M parámetros, 2,3 GB | cross-encoder (XLM-RoBERTa) | 40-70 ms | 83 % / 83 % | 88 % / 84 % |
+| `Qwen/Qwen3-Reranker-0.6B` (elegido) | 0,6 B parámetros, 1,2 GB | modelo de lenguaje que responde "yes" o "no" a una instrucción | 150-220 ms | 88 % / 84 % | 88 % / 84 % |
+
+Con los 9 pacientes dan lo mismo. Dejando un paciente afuera, bge pierde además N034: le da 0,62, y sin P007 el umbral queda en 0,66. Qwen le da 0,95. Qwen separa mejor las notas relevantes del ruido (0,95 contra 0,34; bge, 0,62 contra 0,31), y por eso se eligió aunque es unas 3 veces más lento. Qwen recibe una instrucción en inglés con el criterio de relevancia de la sección 6 (episodio anterior, factor de riesgo o tratamiento reciente), con el formato de su ficha en Hugging Face (`INSTRUCCION` en `reranker.py`). Se probó también reescribir las consultas en lenguaje natural ("Hoy se sospecha neumonía. Antecedentes que importan: ..."): no mejoró ninguno de los dos modelos.
+
+**Latencia.** El reranker revisa de 0 a 4 notas por paciente y tarda de 0,1 a 0,5 s (mediana 0,4 s), menos que la búsqueda por embeddings (unos 0,6 s). La primera vez descarga el modelo (1,2 GB); después tarda unos 4 segundos en cargarse al arrancar el servidor.
+
+**Veredicto.** El reranker vale la pena en el modo que usa la demo. Con el umbral elegido sin mirar al paciente evaluado, la precisión sube de 51 % a 84 %, el recall baja de 92 % a 88 % (una nota de 24) y P008 vuelve a ser el caso "no se encontraron antecedentes relevantes" que pide la consigna. Funciona porque se usa solo donde ayuda: revisa lo que trae la búsqueda por motivo, que es la que trae notas con los mismos síntomas por otra causa, y no toca los factores de riesgo que trae la búsqueda por diagnóstico. Los límites: son 9 pacientes inventados, las dos notas que confirman que el umbral no descarta antecedentes reales son del mismo paciente, y los 4 negativos difíciles que trae la búsqueda por diagnóstico siguen pasando.
 
 ## 7. Formulario del paciente
 
@@ -270,11 +314,12 @@ flowchart LR
     P[Página] -->|FormularioPaciente| S[POST /api/predecir]
     S --> T[predecir_riesgo]
     S --> D[predecir_diagnostico]
-    D -->|diagnosticos_a_buscar| B[buscar_antecedentes]
+    D -->|diagnosticos_a_buscar| B[buscar_candidatos]
     S -->|motivo de consulta| B
+    B -->|candidatas| R[revisar_con_reranker]
     T --> P
     D --> P
-    B -->|antecedentes| P
+    R -->|antecedentes| P
 ```
 
 **Decisiones:**
@@ -283,9 +328,9 @@ flowchart LR
 - **El servidor recibe un `FormularioPaciente`.** Antes recibía un modelo propio con los signos vitales. Con el formulario compartido, el servidor valida el pedido con las mismas reglas que el resto del código: por ejemplo, rechaza un motivo de consulta vacío.
 - **El motivo de consulta se puede editar en el mostrador.** Llega prellenado, igual que los signos vitales. Así se puede probar en vivo cómo cambian los antecedentes con otro motivo.
 - **Un solo pedido devuelve triaje, diagnóstico y antecedentes.** La búsqueda necesita los diagnósticos que predice el modelo, así que las tres cosas se calculan juntas en el servidor.
-- **El índice de notas se arma una vez, al arrancar el servidor.** Calcular el embedding de las 47 notas tarda unos segundos. Hacerlo en cada pedido haría lenta la página.
+- **El índice de notas y el reranker se cargan una vez, al arrancar el servidor.** Calcular el embedding de las 126 notas y cargar el reranker tarda unos segundos. Hacerlo en cada pedido haría lenta la página.
 - **Los antecedentes se muestran como notas citadas.** Cada nota aparece con su ID y su fecha ("N002 · 2023-07-03"), igual que las va a citar el resumen. También se muestra su diagnóstico, si tiene, y qué búsqueda la encontró, con el nombre para mostrar ("Motivo de consulta", "Neumonía"). El texto de la nota se despliega al tocarla, para que el panel no quede largo.
-- **`PUNTAJE_MINIMO` provisorio de 0,35** (en `src/tp_mod6/rag/busqueda.py`, para que la página y la evaluación usen el mismo valor). En los casos de prueba, con `k=4`, las notas relevantes sacan al menos 0,370 y las irrelevantes como mucho 0,330. Con 0,35 la página devuelve exactamente las notas marcadas en `casos_prueba.json` para los 9 pacientes, y ninguna para P008. Se midió con pocos pacientes, así que es un valor para la demo. Se vuelve a revisar al diseñar el agente.
+- **`PUNTAJE_MINIMO` de 0,35 y `UMBRAL_RERANKER` de 0,64** (en `busqueda.py` y `reranker.py`, para que la página y la evaluación usen los mismos valores). El puntaje mínimo se eligió con el historial corto (sección 6.1) y no se cambió. El umbral del reranker se eligió con los 9 pacientes (sección 6.2).
 
 ## 10. Página explicativa
 
@@ -293,27 +338,28 @@ La página no solo muestra el resultado: muestra qué hizo el sistema para llega
 
 **Decisiones:**
 
-- **Un panel "Detrás de escena" con seis pasos en orden.** Formulario validado, modelo de triaje, modelo de diagnóstico, qué se busca y por qué, búsqueda en el historial y resumen. Es el mismo orden en que corre el servidor, así el panel es también el diagrama del sistema. Antes de atender a nadie, los seis pasos ya aparecen vacíos con una línea que dice qué hace cada uno.
+- **Un panel "Detrás de escena" con siete pasos en orden.** Formulario validado, modelo de triaje, modelo de diagnóstico, qué se busca y por qué, búsqueda en el historial, reranker y resumen. Es el mismo orden en que corre el servidor, así el panel es también el diagrama del sistema. Antes de atender a nadie, los siete pasos ya aparecen vacíos con una línea que dice qué hace cada uno.
 - **Cada paso dice qué parte del sistema es** con una etiqueta: Formulario, Modelo ML, RAG o Agente pendiente. Así se ve de un vistazo dónde están los dos modelos y dónde el RAG.
 - **Todo lo secundario está plegado.** Cada paso muestra su resultado en una línea, y el detalle se abre con un clic. La página tiene mucha información; plegada, la vista inicial sigue siendo simple.
-- **Se mide el tiempo de cada paso en el servidor** con `time.perf_counter()`, solo alrededor de la llamada que hace el trabajo. La búsqueda tarda cientos de milisegundos porque calcula embeddings con Ollama; los modelos, pocos milisegundos.
+- **Se mide el tiempo de cada paso en el servidor** con `time.perf_counter()`, solo alrededor de la llamada que hace el trabajo. La búsqueda tarda cientos de milisegundos porque calcula embeddings con Ollama, y el reranker de 0,1 a 0,5 s; los modelos, pocos milisegundos.
 - **La sala de espera se mantuvo.** Ordenar a los pacientes por el riesgo que da el modelo es la forma más directa de ver qué hace el triaje.
 - **Se puede atender a cualquier paciente, en cualquier orden.** Antes había que llamarlos en orden. Ahora el mostrador lista los pacientes con el caso que muestra cada uno, así se puede ir directo al caso grave o al que no tiene antecedentes.
 - **El formulario marca los problemas mientras se escribe.** Un dato vacío dice que el modelo lo va a estimar; uno fuera de rango se pone en rojo con un aviso. Los rangos los manda el servidor desde la configuración del modelo, así no hay dos copias. La página igual confía en el servidor: el paso 1 muestra lo que informaron los modelos, no lo que calculó el navegador.
 - **Explicación exacta de cada predicción.** Los dos modelos son una regresión logística después de un imputador y un escalador. El puntaje de la regresión (logit) es una suma: el intercepto más coeficiente × valor escalado de cada dato. Cada término es el aporte de ese dato, y la suma da exactamente el puntaje del modelo; no es una aproximación como SHAP o LIME. El código está en `src/tp_mod6/modelo/explicacion.py`, usa los pasos del propio pipeline para imputar y escalar, y un test comprueba con los 9 pacientes que los aportes reconstruyen la probabilidad que da el modelo. La página muestra los 6 aportes más grandes y la cuenta completa debajo.
 - **En el triaje, "se midió o no" es un aporte aparte.** El imputador del modelo de triaje agrega columnas que indican si faltaba cada dato, porque en los datos de terapia intensiva no medir un signo vital predice la mortalidad. Ese aporte se muestra separado del aporte del valor ("Frec. respiratoria: se midió" y "Frec. respiratoria 32 rpm"). Juntarlos en uno escondería por qué una frecuencia respiratoria alta parece bajar el riesgo.
 - **En el diagnóstico se explica la clase más probable.** El modelo multinomial tiene un puntaje por clase, y la probabilidad sale de compararlos (softmax). Se explica el puntaje de la clase que ganó, que es la pregunta natural: ¿por qué neumonía?
-- **Se muestran todas las notas del paciente, también las descartadas.** Ver solo las notas que quedaron no deja ver si la búsqueda filtra bien. Con todas las notas, ordenadas por puntaje, con la línea del puntaje mínimo y las descartadas en gris, se ve qué separa la búsqueda y con qué margen. `puntuar_historial()` (`busqueda.py`) repite la búsqueda sin límite de notas ni puntaje mínimo para conocer el puntaje de todas, y marca como antecedente solo lo que devolvió `buscar_antecedentes()`. La búsqueda de la página no cambió. Una nota puede quedar arriba de la línea y descartada, si no estuvo entre las 4 más parecidas de ninguna búsqueda (pasa en P003); la página lo dice.
+- **Se muestran todas las notas del paciente, también las descartadas.** Ver solo las notas que quedaron no deja ver si la búsqueda filtra bien. Con todas las notas, ordenadas por puntaje, con la línea del puntaje mínimo y las descartadas en gris, se ve qué separa la búsqueda y con qué margen. `puntuar_historial()` (`busqueda.py`) repite la búsqueda sin límite de notas ni puntaje mínimo para conocer el puntaje de todas, y marca cuáles fueron candidatas y cuáles quedaron como antecedente. Una nota puede quedar arriba de la línea y descartada, si no estuvo entre las 4 más parecidas de ninguna búsqueda (pasa en P003); la página lo dice.
+- **El reranker es un paso aparte, el 6.** Muestra cada nota que revisó, de mayor a menor puntaje del reranker, con una barra, la línea del umbral, su puntaje de embeddings y si quedó o se descartó. Debajo, las candidatas que pasaron directo y qué búsqueda las encontró. Así se ve qué negativos difíciles sacó: en P001, la fisura costal (N051) saca 0,54 de embeddings, casi lo mismo que la nota relevante N001 (0,55), y 0,07 de reranker. El paso 5 muestra las candidatas; los antecedentes son el resultado del paso 6.
 - **Se muestran los textos con que se buscó.** El motivo de consulta y el texto de cada enfermedad que llegó al 20 %, con el 20 % marcado en el gráfico de probabilidades. Así se ve por qué se buscó cada enfermedad y con qué palabras.
 - **Una ficha por modelo, leída de los archivos de métricas.** Cada ficha dice si los datos son reales o sintéticos, qué predice, cuántas muestras tiene y sus métricas sobre los datos de evaluación. Los números se leen de `artefactos/*metrics.json` (`src/tp_mod6/modelo/fichas.py`), así no quedan desactualizados si se vuelve a entrenar. La ficha del triaje incluye el recall por sexo, el análisis de fairness que pide la extensión.
-- **Una pestaña de Evaluación.** Junta las dos fichas y la evaluación del RAG (sección 6.1). La evaluación se calcula una vez, al arrancar el servidor, con el mismo código que se corre desde la terminal.
+- **Una pestaña de Evaluación.** Junta las dos fichas y la evaluación del RAG (secciones 6.1 y 6.2): por modo, sin reranker, con reranker dejando un paciente afuera y con reranker con el umbral elegido con los 9, y si P008 devuelve algo; por paciente, cuántas notas relevantes encontró cada variante y qué descartó el reranker, con las relevantes perdidas en rojo. La evaluación se calcula una vez, al arrancar el servidor, con el mismo código que se corre desde la terminal.
 - **El resumen aparece como paso pendiente.** Lo va a armar el agente, que todavía se está diseñando. Mostrar el paso, marcado como pendiente, deja claro dónde va a entrar sin simular un resultado.
 
 ### 10.1 Tipos de la API
 
 Cada endpoint declara su pedido y su respuesta con modelos de Pydantic, y FastAPI los publica en `/docs`.
 
-- **Los tipos del dominio van en su módulo.** `PrediccionRiesgo` y `PrediccionDiagnostico` en `contratos.py`; `Explicacion` y `FichaModelo` en `modelo/`; `Consulta`, `NotaPuntuada` y `ResultadoModo` en `rag/`. En `demo/server.py` quedan solo los tipos que arman la respuesta de la página (`Resultado`, `Sistema`, `PacienteDemo`).
+- **Los tipos del dominio van en su módulo.** `PrediccionRiesgo` y `PrediccionDiagnostico` en `contratos.py`; `Explicacion` y `FichaModelo` en `modelo/`; `Consulta`, `NotaPuntuada` y `ResultadoModo` (con los resultados sin y con reranker) en `rag/`. En `demo/server.py` quedan solo los tipos que arman la respuesta de la página (`Resultado`, `Sistema`, `PacienteDemo`).
 - **La respuesta reusa los tipos existentes** en vez de copiarlos a diccionarios: los antecedentes son `NotaRecuperada` y cada nota trae su `Nota` completa. La página traduce los valores de `Diagnostico` a nombres con la tabla que manda `GET /api/sistema`.
 - **`predecir_riesgo()` devuelve un `PrediccionRiesgo`.** Antes devolvía un diccionario, y quien lo leía tenía que suponer el tipo de cada valor (el benchmark usaba `cast`). Ahora Pyrefly revisa cada lectura.
 - **Los predictores reciben `SignosVitales`, no un diccionario.** Antes recibían un `dict[str, object]`: aceptaban claves amigables o nombres de columna, y una clave mal escrita se tomaba como dato faltante sin avisar. Con `SignosVitales`, Pyrefly marca un nombre mal escrito o un valor de otro tipo en quien llama. Adentro, cada predictor lee los valores con `SignosVitales.valores()` y los pasa a columnas del modelo con `UI_TO_MODEL`, sin pasar por un diccionario sin tipo. Se borró `FormularioPaciente.datos_modelo()`.
@@ -326,10 +372,10 @@ Cada endpoint declara su pedido y su respuesta con modelos de Pydantic, y FastAP
 
 ## 11. Pendientes
 
-El formulario del paciente (sección 7), los pacientes, notas y casos de prueba (sección 8), la página de demostración (secciones 9 y 10) y la evaluación de las tres variantes de búsqueda (sección 6.1) ya están hechos.
+El formulario del paciente (sección 7), los pacientes, notas y casos de prueba (sección 8), la página de demostración (secciones 9 y 10) la evaluación de las tres variantes de búsqueda (sección 6.1) y el reranker con su evaluación (sección 6.2) ya están hechos.
 
 | Tema | Qué falta | Quién |
 |---|---|---|
-| Agente | Escribir el agente que recibe el formulario, llama al modelo y a la búsqueda y arma el resumen para el médico. Mostrarlo en el paso 6 de la página, hoy pendiente. | Los dos |
-| Ajustes | Elegir el texto de búsqueda de cada diagnóstico y el `puntaje_minimo` con los casos de prueba de la sección 8. Revisar el 0,35 provisorio de la página. | Responsable del RAG |
-| Evaluación | Evaluar el resumen con `ragas` (sección 6). Probar la búsqueda con casos que no se usaron para elegir el puntaje mínimo. | Responsable del RAG |
+| Agente | Escribir el agente que recibe el formulario, llama al modelo y a la búsqueda y arma el resumen para el médico. Mostrarlo en el paso 7 de la página, hoy pendiente. | Los dos |
+| Ajustes | Elegir el texto de búsqueda de cada diagnóstico y el `puntaje_minimo` con los casos de prueba de la sección 8. Los 4 negativos difíciles que trae la búsqueda por diagnóstico (N050, N059, N076, N121) siguen pasando: el reranker no los revisa (sección 6.2). | Responsable del RAG |
+| Evaluación | Evaluar el resumen con `ragas` (sección 6). Probar la búsqueda con casos que no se usaron para elegir el puntaje mínimo ni el umbral del reranker, sobre todo antecedentes relevantes que solo encuentre el motivo de consulta: hoy solo P007 los tiene (sección 6.2). | Responsable del RAG |
