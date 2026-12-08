@@ -14,9 +14,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TypedDict
+from typing import Literal, TypedDict
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from tp_mod6.contratos import CampoVital, DatoFueraDeRango, SignosVitales
 
@@ -147,17 +147,27 @@ def _observado(r: Resultado) -> str:
     return out
 
 
-def correr() -> list[dict[str, object]]:
-    filas: list[dict[str, object]] = []
+class Fila(BaseModel):
+    """Un renglón del reporte del benchmark."""
+
+    id: str
+    categoria: str
+    entrada: str
+    esperado: str
+    observado: str
+    resultado: Literal["PASS", "FAIL"]
+
+
+def correr() -> list[Fila]:
+    filas: list[Fila] = []
     for c in CASOS:
         r = evaluar(c.entrada)
-        ok = c.check(r)
-        filas.append({
-            "id": c.id, "categoria": c.categoria,
-            "entrada": _resumen_entrada(c.entrada),
-            "esperado": c.esperado, "observado": _observado(r),
-            "resultado": "PASS" if ok else "FAIL",
-        })
+        filas.append(Fila(
+            id=c.id, categoria=c.categoria,
+            entrada=_resumen_entrada(c.entrada),
+            esperado=c.esperado, observado=_observado(r),
+            resultado="PASS" if c.check(r) else "FAIL",
+        ))
     return filas
 
 
@@ -185,9 +195,9 @@ def _metricas_resumen() -> str:
     return "\n".join(lineas)
 
 
-def _markdown(filas: list[dict[str, object]]) -> str:
+def _markdown(filas: list[Fila]) -> str:
     total = len(filas)
-    ok = sum(1 for f in filas if f["resultado"] == "PASS")
+    ok = sum(1 for f in filas if f.resultado == "PASS")
     out = ["# Benchmark de la salida de los modelos", ""]
     out.append(f"Resultado: **{ok}/{total} casos PASS**.")
     out.append("")
@@ -200,8 +210,8 @@ def _markdown(filas: list[dict[str, object]]) -> str:
     out.append("|---|---|---|---|---|---|")
     for f in filas:
         out.append(
-            f"| {f['id']} | {f['categoria']} | {f['entrada']} | "
-            f"{f['esperado']} | {f['observado']} | **{f['resultado']}** |"
+            f"| {f.id} | {f.categoria} | {f.entrada} | "
+            f"{f.esperado} | {f.observado} | **{f.resultado}** |"
         )
     out.append("")
     out.append(
@@ -220,12 +230,12 @@ def main() -> None:
     doc.parent.mkdir(parents=True, exist_ok=True)
     doc.write_text(md, encoding="utf-8")
 
-    ok = sum(1 for f in filas if f["resultado"] == "PASS")
+    ok = sum(1 for f in filas if f.resultado == "PASS")
     print(f"Benchmark: {ok}/{len(filas)} PASS\n")
     for f in filas:
-        print(f"[{f['resultado']}] {f['categoria']}")
-        print(f"       esperado : {f['esperado']}")
-        print(f"       observado: {f['observado']}")
+        print(f"[{f.resultado}] {f.categoria}")
+        print(f"       esperado : {f.esperado}")
+        print(f"       observado: {f.observado}")
     print(f"\nReporte escrito en {doc}")
 
 
