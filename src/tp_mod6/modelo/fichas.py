@@ -65,8 +65,13 @@ def ficha_triaje() -> FichaModelo:
         fuente=ds.fuente,
         muestras=f"{ds.n_total} pacientes: {ds.n_train} para entrenar y "
         f"{ds.n_test} para evaluar. Murió el {_coma(ds.tasa_mortalidad * 100, 0)} %.",
-        algoritmo="Regresión logística, con imputación de faltantes, escalado y clases "
-        "balanceadas.",
+        algoritmo="Regresión logística. Si falta un dato, se usa la mediana. Cada signo vital "
+        "pasa por una curva suave (spline), así el riesgo puede subir cuando el valor es muy "
+        "bajo y también cuando es muy alto. El Glasgow se agrupa en 5 categorías (3, 4-8, 9-12, "
+        "13-14 y 15), porque 3 suele ser el paciente sedado y no el más grave. Se suma si se "
+        "midieron la frecuencia respiratoria, la saturación, la presión, la glucemia y el peso. "
+        "No se le da más peso a los que murieron, así la probabilidad está calibrada: de cada "
+        "100 pacientes con 20 %, mueren unos 20.",
         evaluacion=f"Sobre los {ds.n_test} pacientes de evaluación, con el umbral de la "
         f"banda roja ({_coma(lr.umbral)}).",
         metricas=[
@@ -86,8 +91,9 @@ def ficha_triaje() -> FichaModelo:
         comparacion=f"Se comparó con HistGradientBoosting: ROC AUC {_coma(hgb.roc_auc)} y "
         f"recall {_coma(hgb.recall_fallece)}. Se eligió la regresión logística porque rinde "
         "igual o mejor y se puede explicar.",
-        limitacion="Se entrenó con pacientes de terapia intensiva: sirve para ordenar la "
-        "fila, no como probabilidad literal de morir.",
+        limitacion="Se entrenó con pacientes de terapia intensiva, donde murió el 14 %: la "
+        "probabilidad vale como tal en esa población. En una sala de espera sirve para ordenar "
+        "la fila.",
     )
 
 

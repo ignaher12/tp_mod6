@@ -198,6 +198,9 @@ button.link{border:none;background:none;padding:0;color:var(--accent);font-size:
 .gauge .mk{position:absolute;top:-6px;width:3px;height:24px;background:var(--fg);border-radius:2px;transform:translateX(-1px)}
 .gauge .mk b{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:.74rem;white-space:nowrap}
 .gauge .th{position:absolute;top:15px;font-size:.66rem;color:var(--muted);transform:translateX(-50%);white-space:nowrap}
+/* los umbrales pueden quedar cerca (7 % y 13 %): cada etiqueta va del lado de afuera de su marca */
+.gauge .th.a{transform:translateX(-100%);padding-right:3px}
+.gauge .th.r{transform:none;padding-left:3px}
 
 /* ranking diagnóstico */
 .dx{display:flex;flex-direction:column;gap:6px}
@@ -508,7 +511,7 @@ function step(n,titulo,tag,resultado,ms,detalle,clase=""){
                :`<div class="step static ${clase}"><div class="cab">${cab}</div></div>`;
 }
 
-/* Barras de aporte: coeficiente × dato ya imputado y escalado. Suman exacto el puntaje (logit). */
+/* Barras de aporte, una por dato: la suma de coeficiente × columna escalada sobre las columnas que el modelo arma con ese dato. Suman exacto el puntaje (logit). */
 function aportes(expl, cierre){
   const top=expl.aportes.slice(0,6), max=Math.max(...top.map(a=>Math.abs(a.aporte)),1e-9);
   const etiqueta=a=>{const c=CAMPO[a.campo];
@@ -525,7 +528,7 @@ function aportes(expl, cierre){
     <div class="axis"><span>Dato del paciente</span><span class="ends"><span>↓ baja</span><span>sube ↑</span></span><span></span></div>
     ${filas}${medido}
     <div class="eq tnum">Base ${dec(expl.intercepto)} ${suma>=0?"+":"−"} aportes ${dec(Math.abs(suma))} = puntaje ${dec(expl.logit)} ${cierre}.
-      Cada aporte es coeficiente × valor escalado; los ${expl.aportes.length} aportes suman exacto el puntaje del modelo. Se muestran los ${top.length} más grandes.</div>
+      Cada aporte sale de multiplicar los coeficientes del modelo por el dato ya transformado y escalado; los ${expl.aportes.length} aportes suman exacto el puntaje del modelo. Se muestran los ${top.length} más grandes.</div>
   </div>`;
 }
 
@@ -593,7 +596,7 @@ function renderScene(){
   const ua=t.umbral_amarillo*100, ur=t.umbral_rojo*100, pr=Math.min(100,t.probabilidad*100);
   const d2=`<div><h4>Riesgo y banda</h4><div class="gauge"><span class="g1" style="width:${ua}%"></span><span class="g2" style="width:${ur-ua}%"></span><span class="g3" style="flex:1"></span>
       <span class="mk" style="left:${pr}%"><b>${pct(t.probabilidad)}</b></span>
-      <span class="th" style="left:${ua}%">${pct(t.umbral_amarillo)}</span><span class="th" style="left:${ur}%">${pct(t.umbral_rojo)}</span></div>
+      <span class="th a" style="left:${ua}%">${pct(t.umbral_amarillo)}</span><span class="th r" style="left:${ur}%">${pct(t.umbral_rojo)}</span></div>
       <div class="small muted">Verde por debajo de ${pct(t.umbral_amarillo)}, rojo desde ${pct(t.umbral_rojo)}. El umbral rojo es el que mejor equilibra sensibilidad y especificidad (índice de Youden) en los datos de entrenamiento.</div></div>
     <div><h4>¿Por qué ${pct(t.probabilidad)}? Aporte de cada dato</h4>${aportes(t.explicacion,`→ probabilidad ${pct(t.probabilidad)}`)}</div>
     <details class="sdet-card"><summary>Ficha del modelo: datos, objetivo y métricas</summary><div>${ficha(SISTEMA.triaje)}</div></details>`;
