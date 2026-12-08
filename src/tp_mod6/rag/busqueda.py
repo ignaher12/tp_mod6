@@ -15,7 +15,11 @@ from pydantic import BaseModel
 from tp_mod6.contratos import Diagnostico
 from tp_mod6.rag.consultas import texto_busqueda
 
-MODELO_EMBEDDINGS = "nomic-embed-text-v2-moe"
+MODELO_EMBEDDINGS = "qwen3-embedding:4b"
+INSTRUCCION_BUSQUEDA = (
+    "Dada la consulta de un paciente, recuperar las notas clínicas de su historial "
+    "relevantes para la consulta"
+)
 
 type Fuente = Literal["motivo_consulta"] | Diagnostico
 """Qué búsqueda encontró una nota: el motivo de consulta o un diagnóstico."""
@@ -35,21 +39,20 @@ class NotaRecuperada(BaseModel):
     encontrada_por: list[Fuente]
 
 
-class _EmbeddingsNomic(OllamaEmbeddings):
-    """nomic-embed-text-v2 espera un prefijo que indique si el texto es consulta o documento."""
+class _EmbeddingsQwen(OllamaEmbeddings):
+    """Qwen3-Embedding espera que la consulta lleve una instrucción con la tarea.
+
+    Las notas se indexan sin prefijo.
+    """
 
     @override
     def embed_query(self, text: str) -> list[float]:
-        return super().embed_query(f"search_query: {text}")
-
-    @override
-    def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        return super().embed_documents([f"search_document: {t}" for t in texts])
+        return super().embed_query(f"Instruct: {INSTRUCCION_BUSQUEDA}\nQuery: {text}")
 
 
 def crear_indice(notas: list[Nota]) -> InMemoryVectorStore:
     """Calcula el embedding de cada nota y las guarda en un índice en memoria."""
-    indice = InMemoryVectorStore(_EmbeddingsNomic(model=MODELO_EMBEDDINGS))
+    indice = InMemoryVectorStore(_EmbeddingsQwen(model=MODELO_EMBEDDINGS))
     indice.add_documents(
         [Document(page_content=n.texto, metadata=n.model_dump()) for n in notas],
         ids=[n.id_nota for n in notas],

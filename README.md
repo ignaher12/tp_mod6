@@ -13,7 +13,7 @@ uv sync
 El RAG calcula los embeddings en la computadora con [Ollama](https://ollama.com/). Instalarlo y descargar el modelo:
 
 ```bash
-ollama pull nomic-embed-text-v2-moe
+ollama pull qwen3-embedding:4b
 ```
 
 ## Organización
