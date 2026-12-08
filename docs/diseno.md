@@ -164,12 +164,61 @@ Es una prueba de que el código funciona, no una evaluación. La evaluación se 
 5. **Ajustar con los resultados** el texto de búsqueda de cada diagnóstico (sección 5.4) y el `puntaje_minimo`.
 6. **Evaluar el resumen final con `ragas`**, para medir si lo que dice el resumen está respaldado por las notas que cita.
 
-## 7. Pendientes
+## 7. Formulario del paciente
+
+El formulario es `FormularioPaciente`, en `contratos.py`. Tiene:
+
+- `id_paciente`: con este ID se buscan las notas del paciente.
+- `motivo_consulta`: texto libre, obligatorio y no vacío. Es la entrada de la búsqueda por motivo (sección 5.1).
+- Los signos vitales que usa el modelo: `edad`, `sexo`, `frecuencia_cardiaca`, `temperatura`, `frecuencia_respiratoria`, `saturacion_o2`, `presion_sistolica`, `presion_diastolica` y `glasgow`.
+
+`datos_modelo()` devuelve solo los signos vitales cargados, en el formato que recibe `predecir_diagnostico()`.
+
+**Decisiones:**
+
+- **Los signos vitales tienen los mismos nombres que la entrada del modelo.** Así el formulario pasa directo al modelo, sin traducir nombres. No se cambió `predecir_diagnostico()`.
+- **Los signos vitales son opcionales.** Si falta uno, el modelo lo completa con un valor típico y lo informa en `features_faltantes`. La consigna pide señalar la información faltante, y eso solo es posible si el formulario admite datos sin cargar.
+- **`sexo` es 0 o 1.** 0 es mujer y 1 es hombre, igual que en los datos del modelo. Otro valor lo rechaza Pydantic.
+- **El formulario no revisa rangos.** Una temperatura de 65 °C se acepta en el formulario y el modelo la informa en `fuera_de_rango`. Los rangos se definen en un solo lugar, la configuración del modelo.
+
+## 8. Datos de prueba
+
+Los datos inventados están en `data/` y se cargan con las funciones de `src/tp_mod6/rag/datos.py`:
+
+| Archivo | Contenido | Función |
+|---|---|---|
+| `pacientes.json` | 8 formularios, P001 a P008 | `cargar_pacientes()` |
+| `notas.json` | 41 notas clínicas, N001 a N041 | `cargar_notas()` |
+| `casos_prueba.json` | Para cada paciente, el diagnóstico esperado y las notas que la búsqueda debería encontrar | `cargar_casos()` |
+
+| Paciente | Diagnóstico esperado | Notas | Relevantes |
+|---|---|---|---|
+| P001 | Neumonía | 5 | EPOC con tabaquismo, una neumonía anterior que no se nombra, EPOC reagudizado con antibiótico reciente |
+| P002 | Neumonía | 4 | Asma, infección respiratoria alta hace dos semanas |
+| P003 | Insuficiencia cardíaca | 10 | Hipertensión, infarto, ecocardiograma con fracción de eyección baja, control y una internación por descompensación |
+| P004 | Insuficiencia cardíaca | 5 | Fibrilación auricular, hipertensión mal controlada, ecocardiograma reciente con edemas |
+| P005 | ACV | 5 | Hipertensión y diabetes, un episodio transitorio que no se nombra como AIT, tabaquismo |
+| P006 | ACV | 4 | Fibrilación auricular sin anticoagular, colesterol alto |
+| P007 | Ninguna | 5 | Dos episodios anteriores de lumbalgia, el mismo motivo de la consulta actual |
+| P008 | Ninguna | 3 | Ninguna |
+
+**Decisiones:**
+
+- **Dos pacientes por clase.** Alcanza para mostrar cada caso de la consigna, y los datos se pueden escribir y revisar a mano.
+- **Los signos vitales se eligieron para que el modelo prediga la clase esperada.** Se tomaron valores típicos de cada clase según las distribuciones del modelo (`DISTRIBUCIONES` en la configuración del diagnóstico) y se comprobó con `predecir_diagnostico()`. Las confianzas van de 0,77 a 0,94. Un test vuelve a comprobarlo, para detectar si un cambio en el modelo cambia las predicciones.
+- **El motivo de consulta está escrito como lo diría el paciente**, sin palabras técnicas ("me falta el aire cuando camino media cuadra"). Las notas, en cambio, usan el lenguaje del médico. Así la búsqueda por motivo tiene que unir los dos lenguajes, como pasaría en la realidad.
+- **Las notas mezclan antecedentes relevantes con consultas que no tienen relación** (lumbalgia, vacunas, dermatología, controles). Si todas las notas fueran relevantes, la búsqueda no tendría nada que separar.
+- **Algunas notas relevantes no nombran la enfermedad** (N002, N014, N026) y otras no tienen diagnóstico cargado. Así se prueba que la búsqueda encuentra una nota por su contenido y no por el nombre de la enfermedad (sección 5.4).
+- **Las notas relevantes se marcaron con el criterio de la sección 6**: un episodio anterior de la misma enfermedad, un factor de riesgo o un medicamento reciente relacionado. No se usó el campo `diagnostico` de la nota.
+- **Los dos pacientes "ninguna" prueban cosas distintas.** P007 no tiene antecedentes de las tres enfermedades, pero consulta por un dolor de espalda que ya tuvo: prueba que la búsqueda por motivo encuentra antecedentes aunque el modelo prediga "ninguna". P008 consulta por dolor de garganta y su historial no tiene nada relacionado: es el caso "no se encontraron antecedentes relevantes" que pide la consigna.
+- **Las fechas y los antecedentes son coherentes con la edad y los signos vitales** de cada paciente. Por ejemplo, P003 tiene 76 años y su historial de diez notas va de la hipertensión en 2015 a la internación por insuficiencia cardíaca en 2024.
+
+## 9. Pendientes
+
+El formulario del paciente (sección 7) y los pacientes, notas y casos de prueba (sección 8) ya están hechos.
 
 | Tema | Qué falta | Quién |
 |---|---|---|
-| Formulario del paciente | El modelo ya define los signos vitales que pide (ver [clasificadores.md](clasificadores.md)). Falta agregar `id_paciente` y `motivo_consulta` (texto, obligatorio), y definir el formulario completo como modelo de Pydantic en `contratos.py`. | Los dos |
-| Pacientes de prueba | Inventar pacientes con signos vitales y notas coherentes entre sí, con el mismo `id_paciente` en los dos lados. | Los dos |
-| Agente | Escribir el agente que llama al modelo y a la búsqueda y arma el resumen para el médico. | Los dos |
-| Notas y casos de prueba | Escribir el historial inventado y las marcas de relevancia (sección 6). | Responsable del RAG |
-| Ajustes | Elegir el texto de búsqueda de cada diagnóstico y el `puntaje_minimo` según la evaluación. | Responsable del RAG |
+| Agente | Escribir el agente que recibe el formulario, llama al modelo y a la búsqueda y arma el resumen para el médico. | Los dos |
+| Ajustes | Elegir el texto de búsqueda de cada diagnóstico y el `puntaje_minimo` con los casos de prueba de la sección 8. | Responsable del RAG |
+| Evaluación | Medir las tres variantes de búsqueda y evaluar el resumen con `ragas` (sección 6). | Responsable del RAG |
