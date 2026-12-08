@@ -41,11 +41,11 @@ disponible todavía y correlaciona con la muerte: dejarla
 inflaba las métricas.
 
 Las vitales respiratorias (FR y SpO₂) faltan seguido en el dataset, así que las
-completamos con la mediana del entrenamiento y además guardamos un indicador de
-"no se midió". Primero usamos MICE, que estima cada dato a partir de los demás, pero
-en combinaciones poco comunes inventaba valores absurdos (un peso de 189 kg) sin
-predecir mejor, así que pasamos a la mediana. Ese
-indicador terminó siendo lo más predictivo del modelo (ver el hallazgo).
+completamos con la mediana del entrenamiento. Primero usamos MICE, que estima cada
+dato a partir de los demás, pero en combinaciones poco comunes inventaba valores
+absurdos (un peso de 189 kg) sin predecir mejor, así que pasamos a la mediana. Durante
+un tiempo guardamos también un indicador de "no se midió", que resultó lo más
+predictivo del modelo. Al final lo sacamos (ver el hallazgo).
 
 Después mejoramos la forma del modelo con experimentos de validación cruzada
 ([experimentos/triaje/README.md](../experimentos/triaje/README.md)). Sigue siendo una
@@ -57,7 +57,6 @@ regresión logística y una suma de aportes, uno por dato, pero:
 - el Glasgow va en 5 categorías (3, 4-8, 9-12, 13-14, 15), porque el riesgo no es
   monótono: un Glasgow 3 es casi siempre un paciente sedado tras una cirugía (11 % de
   mortalidad) y un 5, un daño neurológico grave (44 %);
-- el indicador de "no se midió" queda solo para FR, SpO₂, presión, glucemia y peso;
 - la penalización es más fuerte (C = 0,02), para que los splines no sobreajusten;
 - sacamos `class_weight="balanced"`. Ese peso subía todas las probabilidades unos 32
   puntos por encima de la tasa real. Sin él, las probabilidades están calibradas: de
@@ -65,7 +64,7 @@ regresión logística y una suma de aportes, uno por dato, pero:
 
 El umbral de corte lo elegimos con el índice de Youden, que prioriza capturar la
 clase "fallece", y de ahí salen las bandas ROJO, AMARILLO y VERDE. Como las
-probabilidades ahora están calibradas, el umbral bajó de 0,52 a 0,13: el modelo no
+probabilidades ahora están calibradas, el umbral bajó de 0,52 a 0,14: el modelo no
 cambió de opinión sobre quién está más grave, solo dejó de inflar los números. Los
 porcentajes que muestra la página son más bajos por eso.
 
@@ -102,22 +101,26 @@ que es lo que necesitamos para las bandas y para la orientación.
 
 | Modelo | Recall (muere) | Precisión | ROC-AUC | Brier |
 |---|---|---|---|---|
-| LogReg, umbral Youden (0.13) | 0.74 | 0.25 | 0.75 | 0.109 |
-| LogReg, umbral 0.5 | 0.05 | 0.50 | 0.75 | 0.109 |
+| LogReg, umbral Youden (0.14) | 0.68 | 0.27 | 0.73 | 0.112 |
+| LogReg, umbral 0.5 | 0.04 | 0.67 | 0.73 | 0.112 |
+| Con indicadores de "no se midió" (descartado), Youden (0.13) | 0.74 | 0.25 | 0.75 | 0.109 |
 | Modelo anterior, umbral Youden (0.52) | 0.65 | 0.23 | 0.70 | 0.225 |
 | HistGradientBoosting (comparación) | 0.26 | 0.27 | 0.69 | |
 
 La métrica que miramos es el recall de la clase "muere": el error que tenemos que evitar
 es mandar al fondo de la fila a alguien con mucho riesgo de mortalidad.
-Con el umbral de Youden capturamos el 74 % de los que
-mueren (antes, el 65 %), a costa de muchos falsos positivos (precisión 0.25), que para un triaje
+Con el umbral de Youden capturamos el 68 % de los que
+mueren (antes, el 65 %), a costa de muchos falsos positivos (precisión 0.27), que para un triaje
 está bien: preferimos sobre-priorizar. Con umbral 0.5 el modelo casi no marca a nadie,
 porque con probabilidades calibradas pocos pacientes de UCI llegan al 50 %: por eso
 el umbral sale de Youden. El HistGradientBoosting tiene mejor
 precisión pero un recall malo (0.26), por eso nos quedamos con la logística. El
-AUC subió de 0.70 a 0.75 (IC 95 % de la diferencia: 0.013 a 0.075). Con 101 muertes en
-la prueba es un número ruidoso; en validación cruzada la mejora es de 0.68 a 0.72, y eso
-es lo que esperamos para pacientes nuevos. Sigue siendo un AUC modesto, aceptable
+AUC subió de 0.70 a 0.73 (IC 95 % de la diferencia: −0.024 a 0.073). Con 101 muertes en
+la prueba es un número ruidoso; en validación cruzada la mejora es de 0.680 a 0.697, y
+eso es lo que esperamos para pacientes nuevos. Con los indicadores de "no se midió" el
+AUC era 0.75 en la prueba y 0.716 en validación cruzada; los sacamos igual (ver el
+hallazgo). El número de la prueba del modelo final es una segunda mirada a la prueba:
+la decisión la tomamos antes, con la validación cruzada. Sigue siendo un AUC modesto, aceptable
 dado que usamos solo signos vitales, sin análisis de laboratorio.
 
 El Brier (error cuadrático de la probabilidad) bajó a la mitad, por la calibración:
@@ -125,7 +128,7 @@ El Brier (error cuadrático de la probabilidad) bajó a la mitad, por la calibra
 ![Calibración del triaje](img/triaje_calibracion.png)
 
 Y el modelo nuevo no sobreajusta más que el anterior: con todo el entrenamiento, la
-AUC de entrenamiento queda 0.027 por encima de la de validación (antes, 0.022).
+AUC de entrenamiento queda 0.025 por encima de la de validación (antes, 0.022).
 
 ![Curva de aprendizaje del triaje](img/triaje_curva_aprendizaje.png)
 
@@ -133,12 +136,14 @@ AUC de entrenamiento queda 0.027 por encima de la de validación (antes, 0.022).
 
 ![Matriz de confusión del triaje](img/triaje_confusion.png)
 
-También miramos fairness, y acá la mejora no es pareja. El recall por sexo da 0.70
-en mujeres (53 muertes) y 0.79 en hombres (48 muertes); con el modelo anterior era
-0.66 y 0.65. Las mujeres no pierden nada, pero la brecha creció de 0.01 a 0.09, unas
-4 muertes. La validación cruzada muestra lo mismo: la ROC-AUC sube de 0.69 a 0.74 en
-hombres y de 0.67 a 0.68 en mujeres. No sabemos todavía qué dato explica la
-diferencia; está anotado en los pendientes del experimento.
+También miramos fairness, y acá la mejora no es pareja. El recall por sexo da 0.62
+en mujeres (53 muertes) y 0.75 en hombres (48 muertes); con el modelo anterior era
+0.66 y 0.65. La brecha creció de 0.01 a 0.13, y las mujeres quedan un poco por debajo
+del modelo anterior. La validación cruzada muestra lo mismo: la ROC-AUC sube de 0.69 a
+0.73 en hombres y baja de 0.67 a 0.66 en mujeres. Sacar los indicadores le costó más a
+las mujeres: con ellos, la ROC-AUC en mujeres era 0.68 y el recall en la prueba, 0.70.
+No sabemos todavía qué dato explica la diferencia; está anotado en los pendientes del
+experimento.
 
 ### Diagnóstico (test: 600 muestras)
 
@@ -179,17 +184,34 @@ Se reproduce con `uv run pytest` y `uv run python -m tp_mod6.modelo.benchmark`.
 ## Hallazgo
 
 Cuando le sacamos la frecuencia respiratoria a un paciente (P009), el riesgo
-estimado subió de 58 % a 73 %. No es un error: el indicador `faltante_RespRate_first`
-es el predictor más fuerte del modelo. Es un caso de MNAR (Missignes not a Random), 
-es decir, que la faltante de datos posiblemente tenga una explicacion a la hora de 
-recabar la informacion del dataset, en este caso, es probable que no medir frecuencia
-respiratoria se relacione con pacientes más graves.
-Nos pareció un buen ejemplo de por qué conviene modelar la ausencia del dato y no solo su valor.
+estimado subió de 58 % a 73 %. No era un error: el indicador `faltante_RespRate_first`
+era el predictor más fuerte del modelo, a la par de la edad. Es un caso de MNAR
+(*missing not at random*): que falte el dato tiene que ver con el resultado. En el
+entrenamiento, la frecuencia respiratoria falta en el 72 % de los pacientes, y esos
+pacientes murieron más: 16,5 % contra 7,5 % de los que la tenían anotada.
+
+Al principio nos pareció un buen ejemplo de por qué conviene modelar la ausencia del
+dato. Después vimos el problema. Esa diferencia describe cómo anotaba la frecuencia
+respiratoria esa terapia intensiva, no al paciente. Nuestro formulario siempre la pide,
+así que todos los pacientes de la demo la tenían "anotada" y el modelo les bajaba el
+riesgo a todos. Es un cambio de población (*dataset shift*): una relación que vale en
+los datos de entrenamiento y no donde se usa el modelo.
+
+Por eso sacamos los indicadores, aunque el AUC en validación cruzada bajó de 0.716 a
+0.697 (el modelo con indicadores ganaba en 22 de los 25 pliegues). Los datos que faltan
+se siguen completando con la mediana. Sin el descuento, los pacientes de la demo
+suben: siete de los nueve quedan en rojo, cinco de ellos entre 15 % y 18 %, apenas
+encima del umbral (14 %). Preferimos un modelo que acierta un poco menos en la UCI a
+uno que se equivoca siempre en la misma dirección con nuestro formulario.
+
+Queda algo del mismo problema. La curva de la frecuencia respiratoria se aprende solo
+con el 28 % de los pacientes que la tenían anotada, y no tiene la forma que uno
+esperaría: en el modelo final, 32 rpm resta riesgo comparado con 19 rpm.
 
 ## Técnicas adicionales
 
-Metimos imputación por mediana con indicador de faltante, que deja predecir con datos
-incompletos y aprovecha la señal de la ausencia. Y splines con penalización, que dejan
+Metimos imputación por mediana, que deja predecir con datos incompletos. Probamos
+también un indicador de faltante y lo sacamos (ver el hallazgo). Y splines con penalización, que dejan
 que el riesgo suba en los dos extremos de un signo vital sin perder la explicación
 exacta: cada aporte sigue saliendo de un solo dato. Lo verificamos con el
 caso "dato faltante" del benchmark, que devuelve predicción y reporta los campos
