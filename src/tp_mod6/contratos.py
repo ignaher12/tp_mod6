@@ -4,8 +4,9 @@ Cualquier cambio en este archivo afecta a las dos partes.
 """
 
 from enum import StrEnum
+from typing import Literal
 
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel, Field, computed_field
 
 PROBABILIDAD_MINIMA_BUSQUEDA = 0.2
 """Probabilidad desde la cual se buscan antecedentes de una enfermedad."""
@@ -75,3 +76,31 @@ class PrediccionDiagnostico(BaseModel):
             if d is not Diagnostico.NINGUNA and p >= probabilidad_minima
         ]
         return sorted(candidatos, key=lambda d: self.probabilidades[d], reverse=True)
+
+
+class FormularioPaciente(BaseModel):
+    """Lo que el paciente carga antes de la consulta.
+
+    Los signos vitales usan las mismas claves que `predecir_diagnostico()`. Son
+    opcionales: si falta alguno, el modelo lo imputa y el resumen lo informa.
+    """
+
+    id_paciente: str
+    motivo_consulta: str = Field(min_length=1)
+    """Qué le pasa al paciente, en sus palabras."""
+    edad: int | None = None
+    sexo: Literal[0, 1] | None = None
+    """0 = mujer, 1 = hombre, como en los datos del modelo."""
+    frecuencia_cardiaca: float | None = None
+    temperatura: float | None = None
+    frecuencia_respiratoria: float | None = None
+    saturacion_o2: float | None = None
+    presion_sistolica: float | None = None
+    presion_diastolica: float | None = None
+    glasgow: int | None = None
+
+    def datos_modelo(self) -> dict[str, object]:
+        """Signos vitales cargados, en el formato que recibe `predecir_diagnostico()`."""
+        return self.model_dump(
+            exclude={"id_paciente", "motivo_consulta"}, exclude_none=True
+        )
