@@ -11,8 +11,10 @@ diagnostico_metrics.json.
 from __future__ import annotations
 
 import json
+from typing import cast
 
 import joblib
+import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
@@ -60,7 +62,9 @@ def _cargar() -> pd.DataFrame:
     return df
 
 
-def _metricas_multiclase(y_true, y_pred, proba, clases) -> dict:
+def _metricas_multiclase(
+    y_true: pd.Series, y_pred: np.ndarray, proba: np.ndarray, clases: list[str]
+) -> dict[str, object]:
     # roc_auc_score exige labels ordenadas y columnas de proba en ese orden
     orden = sorted(clases)
     idx = [clases.index(c) for c in orden]
@@ -100,7 +104,7 @@ def main() -> None:
     lr = construir_pipeline_lr()
     lr.fit(X_train, y_train)
     proba_lr = pd.DataFrame(lr.predict_proba(X_test), columns=lr.classes_)[clases].to_numpy()
-    pred_lr = lr.predict(X_test)
+    pred_lr = np.asarray(lr.predict(X_test))
     met_lr = _metricas_multiclase(y_test, pred_lr, proba_lr, clases)
 
     # --- Comparacion: Random Forest ---------------------------------------
@@ -113,7 +117,7 @@ def main() -> None:
     proba_rf = pd.DataFrame(
         rf.predict_proba(imp.transform(X_test)), columns=rf.classes_
     )[clases].to_numpy()
-    pred_rf = rf.predict(imp.transform(X_test))
+    pred_rf = np.asarray(rf.predict(imp.transform(X_test)))
     met_rf = _metricas_multiclase(y_test, pred_rf, proba_rf, clases)
 
     # --- Persistencia ------------------------------------------------------
@@ -136,8 +140,8 @@ def main() -> None:
 
     metrics = {
         "modelo_primario": "LogisticRegression multinomial (impute+scale, balanced)",
-        "n_train": int(len(X_train)),
-        "n_test": int(len(X_test)),
+        "n_train": len(X_train),
+        "n_test": len(X_test),
         "logistic_regression": met_lr,
         "comparacion_random_forest": met_rf,
         "referencias": config.REFERENCIAS,
@@ -150,9 +154,10 @@ def main() -> None:
     print(f"  accuracy={met_lr['accuracy']}  balanced_acc={met_lr['balanced_accuracy']}"
           f"  f1_macro={met_lr['f1_macro']}  AUC_ovr={met_lr['roc_auc_ovr_macro']}")
     print("  recall por clase:")
+    reporte = cast("dict[str, dict[str, float]]", met_lr["classification_report"])
     for c in clases:
-        print(f"    {c:<14} recall={met_lr['classification_report'][c]['recall']:.3f}"
-              f"  precision={met_lr['classification_report'][c]['precision']:.3f}")
+        print(f"    {c:<14} recall={reporte[c]['recall']:.3f}"
+              f"  precision={reporte[c]['precision']:.3f}")
     print(f"\n=== Random Forest (comparacion) ===")
     print(f"  accuracy={met_rf['accuracy']}  f1_macro={met_rf['f1_macro']}"
           f"  AUC_ovr={met_rf['roc_auc_ovr_macro']}")

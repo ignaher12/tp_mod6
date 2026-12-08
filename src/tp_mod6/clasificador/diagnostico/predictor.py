@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from functools import lru_cache
+from typing import Any
 
 import joblib
 import pandas as pd
@@ -16,7 +17,7 @@ from . import config
 
 
 @lru_cache(maxsize=1)
-def _cargar_modelo():
+def _cargar_modelo() -> tuple[Any, dict[str, Any]]:
     if not config.MODEL_PATH.exists() or not config.META_PATH.exists():
         raise FileNotFoundError(
             "Modelo de diagnostico no entrenado. Ejecutar primero:\n"
@@ -29,13 +30,13 @@ def _cargar_modelo():
     return modelo, meta
 
 
-def _normalizar_entrada(datos: dict) -> dict:
+def _normalizar_entrada(datos: dict[str, object]) -> dict[str, float]:
     out: dict[str, float] = {}
     for clave, valor in datos.items():
         if valor is None or valor == "":
             continue
         col = config.UI_TO_MODEL.get(clave, clave)
-        if col in config.MODEL_FEATURES:
+        if col in config.MODEL_FEATURES and isinstance(valor, (int, float, str)):
             try:
                 out[col] = float(valor)
             except (TypeError, ValueError):
@@ -43,8 +44,9 @@ def _normalizar_entrada(datos: dict) -> dict:
     return out
 
 
-def _validar(valores: dict) -> tuple[list[str], list[str]]:
-    faltantes, fuera = [], []
+def _validar(valores: dict[str, float]) -> tuple[list[str], list[str]]:
+    faltantes: list[str] = []
+    fuera: list[str] = []
     for col in config.MODEL_FEATURES:
         amigable = config.MODEL_TO_UI.get(col, col)
         if col not in valores:
@@ -56,7 +58,7 @@ def _validar(valores: dict) -> tuple[list[str], list[str]]:
     return faltantes, fuera
 
 
-def predecir_diagnostico(datos_paciente: dict) -> dict:
+def predecir_diagnostico(datos_paciente: dict[str, object]) -> dict[str, object]:
     """Devuelve probabilidades por condicion para orientacion del medico.
 
     Parametros

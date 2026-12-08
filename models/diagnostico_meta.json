@@ -25,14 +25,14 @@
   "clases": [
     "ninguna",
     "neumonia",
-    "paro_cardiaco",
+    "insuficiencia_cardiaca",
     "acv"
   ],
   "clase_a_etiqueta": {
-    "ninguna": "Ninguna",
     "neumonia": "Neumonía",
-    "paro_cardiaco": "Paro cardíaco",
-    "acv": "ACV"
+    "insuficiencia_cardiaca": "Insuficiencia cardíaca",
+    "acv": "Accidente cerebrovascular (ACV)",
+    "ninguna": "Ninguna de las anteriores"
   },
   "rangos": {
     "Age": [
@@ -76,7 +76,7 @@
     "ninguna": 0.4,
     "neumonia": 0.25,
     "acv": 0.2,
-    "paro_cardiaco": 0.15
+    "insuficiencia_cardiaca": 0.15
   },
   "distribuciones": {
     "ninguna": {
@@ -181,38 +181,38 @@
         2.8
       ]
     },
-    "paro_cardiaco": {
+    "insuficiencia_cardiaca": {
       "Age": [
-        64,
-        15
+        70,
+        12
       ],
       "HR": [
-        null,
-        null
+        95,
+        18
       ],
       "Temp": [
-        36.6,
-        0.9
+        36.8,
+        0.5
       ],
       "RespRate": [
-        23,
-        8
+        24,
+        6
       ],
       "SaO2": [
-        89,
-        7
+        92,
+        4
       ],
       "NISysABP": [
-        92,
-        20
+        132,
+        26
       ],
       "NIDiasABP": [
-        60,
+        82,
         15
       ],
       "GCS": [
-        12,
-        3.2
+        14.8,
+        0.6
       ]
     }
   },
@@ -224,6 +224,6 @@
     "NEWS2": "Royal College of Physicians, National Early Warning Score 2 (2017)",
     "CURB-65": "British Thoracic Society / NICE QS110; IDSA-ATS 2019 (AAFP)",
     "ACV": "AHA/ASA 2019 Guideline, Early Management of Acute Ischemic Stroke",
-    "paro": "GWTG-Resuscitation; registro sueco de signos previos al paro intrahospitalario"
+    "insuficiencia_cardiaca": "ESC 2021 Guidelines for acute and chronic heart failure"
   }
 }

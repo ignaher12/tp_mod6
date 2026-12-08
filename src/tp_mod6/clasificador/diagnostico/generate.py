@@ -25,14 +25,6 @@ def _muestra_clase(clase: str, n: int, rng: np.random.Generator) -> pd.DataFrame
     datos["Gender"] = rng.integers(0, 2, size=n).astype(float)
 
     for feat, (media, sd) in dist.items():
-        if clase == "paro_cardiaco" and feat == "HR":
-            # Mezcla bimodal: ~55% taquicardia, ~45% bradicardia (peri-paro)
-            taqui = rng.normal(122, 22, size=n)
-            bradi = rng.normal(50, 12, size=n)
-            es_taqui = rng.random(n) < 0.55
-            datos["HR"] = np.clip(np.where(es_taqui, taqui, bradi),
-                                  *config.RANGOS["HR"])
-            continue
         valores = rng.normal(media, sd, size=n)
         lo, hi = config.RANGOS[feat]
         datos[feat] = np.clip(valores, lo, hi)
@@ -46,24 +38,29 @@ def _muestra_clase(clase: str, n: int, rng: np.random.Generator) -> pd.DataFrame
     return df
 
 
-def generar(n_total=config.N_MUESTRAS, seed=config.RANDOM_STATE) -> pd.DataFrame:
+def generar(
+    n_total: int = config.N_MUESTRAS, seed: int = config.RANDOM_STATE
+) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
-    partes = []
+    partes: list[pd.DataFrame] = []
     for clase, prop in config.PROPORCIONES.items():
-        n = int(round(n_total * prop))
+        n = round(n_total * prop)
         partes.append(_muestra_clase(clase, n, rng))
     df = pd.concat(partes, ignore_index=True)
 
     # Ruido de etiqueta: cambiar al azar una fraccion de las etiquetas
     if config.LABEL_NOISE > 0:
-        n_flip = int(round(len(df) * config.LABEL_NOISE))
+        n_flip = round(len(df) * config.LABEL_NOISE)
         idx_flip = rng.choice(len(df), size=n_flip, replace=False)
-        df.loc[idx_flip, config.TARGET] = rng.choice(config.CLASES, size=n_flip)
+        etiquetas = df[config.TARGET].to_numpy(copy=True)
+        etiquetas[idx_flip] = rng.choice(config.CLASES, size=n_flip)
+        df[config.TARGET] = etiquetas
 
     # Faltantes simulados en FR y SpO2 (realismo: no siempre se miden)
     for feat, rate in config.MISSING_RATE.items():
-        mask = rng.random(len(df)) < rate
-        df.loc[mask, feat] = np.nan
+        col = df[feat].to_numpy(dtype=float, copy=True)
+        col[rng.random(len(df)) < rate] = np.nan
+        df[feat] = col
 
     # Reordenar columnas y barajar filas
     df = df[config.MODEL_FEATURES + [config.TARGET]]

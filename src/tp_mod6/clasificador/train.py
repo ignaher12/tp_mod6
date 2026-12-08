@@ -15,6 +15,7 @@ import json
 
 import joblib
 import numpy as np
+import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.experimental import enable_iterative_imputer  # noqa: F401
 from sklearn.impute import IterativeImputer
@@ -68,7 +69,7 @@ def construir_pipeline_lr() -> Pipeline:
     )
 
 
-def _umbral_youden(y_true, proba) -> float:
+def _umbral_youden(y_true: pd.Series, proba: np.ndarray) -> float:
     """Umbral que maximiza el indice J de Youden (tpr - fpr).
 
     Apropiado para clases desbalanceadas: prioriza capturar la clase positiva
@@ -79,7 +80,7 @@ def _umbral_youden(y_true, proba) -> float:
     return float(thr[int(np.argmax(j))])
 
 
-def _metricas(y_true, proba, umbral) -> dict:
+def _metricas(y_true: pd.Series, proba: np.ndarray, umbral: float) -> dict[str, object]:
     pred = (proba >= umbral).astype(int)
     tn, fp, fn, tp = confusion_matrix(y_true, pred, labels=[0, 1]).ravel()
     return {
@@ -97,11 +98,11 @@ def _metricas(y_true, proba, umbral) -> dict:
 
 def _importancias_lr(pipe: Pipeline) -> dict[str, float]:
     """Coeficientes de la LR mapeados a nombres de feature (explicabilidad)."""
-    imputer: SimpleImputer = pipe.named_steps["imputer"]
+    imputer: IterativeImputer = pipe.named_steps["imputer"]
     base = list(config.MODEL_FEATURES)
     # add_indicator agrega columnas 'faltante_<feature>' para las que tenian NaN
     if imputer.indicator_ is not None:
-        ind = [f"faltante_{base[i]}" for i in imputer.indicator_.features_]
+        ind: list[str] = [f"faltante_{base[i]}" for i in imputer.indicator_.features_]
     else:
         ind = []
     nombres = base + ind
@@ -110,9 +111,11 @@ def _importancias_lr(pipe: Pipeline) -> dict[str, float]:
     return {n: round(float(c), 4) for n, c in pares}
 
 
-def _fairness_por_sexo(X_test, y_test, proba, umbral) -> dict:
+def _fairness_por_sexo(
+    X_test: pd.DataFrame, y_test: pd.Series, proba: np.ndarray, umbral: float
+) -> dict[str, dict[str, object]]:
     pred = (proba >= umbral).astype(int)
-    out = {}
+    out: dict[str, dict[str, object]] = {}
     for val, etiqueta in [(0.0, "mujer"), (1.0, "hombre")]:
         mask = (X_test["Gender"] == val).to_numpy()
         if mask.sum() == 0:
@@ -193,9 +196,9 @@ def main() -> None:
     metrics = {
         "dataset": {
             "fuente": "PhysioNet/CinC Challenge 2012 (Kaggle: death-classification-icu)",
-            "n_total": int(len(X)),
-            "n_train": int(len(X_train)),
-            "n_test": int(len(X_test)),
+            "n_total": len(X),
+            "n_train": len(X_train),
+            "n_test": len(X_test),
             "tasa_mortalidad": round(float(y.mean()), 4),
             "llenado_pct": resumen_faltantes(X).to_dict(),
         },

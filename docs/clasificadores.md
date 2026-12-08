@@ -7,7 +7,7 @@ modelos independientes**, cada uno con una interfaz estable para que el agente
 | Modelo | Función | Datos | Interfaz |
 |---|---|---|---|
 | **A · Triaje** | Riesgo de mortalidad → banda y prioridad de turno | **Real** (ICU PhysioNet 2012) | `predecir_riesgo(dict)` |
-| **B · Orientación diagnóstica** | Probabilidad de {Neumonía, Paro cardíaco, ACV, Ninguna} | **Sintético** (fundamentado en guías) | `predecir_diagnostico(dict)` |
+| **B · Orientación diagnóstica** | Probabilidad de {Neumonía, Insuficiencia cardíaca, ACV, Ninguna} | **Sintético** (fundamentado en guías) | `predecir_diagnostico(dict)` |
 
 Ambos reciben el mismo diccionario de datos del paciente (claves amigables), por
 lo que el agente recolecta una sola vez y alimenta a los dos.
@@ -80,8 +80,10 @@ muerte.** Calibrarlo requeriría datos de la población objetivo real.
 ## Modelo B · Orientación diagnóstica (multiclase)
 
 ### Por qué un dataset sintético (decisión documentada)
-No existe un dataset público que cubra las 4 clases
-{neumonía, paro cardíaco, ACV, ninguna} con las vitales que captura la UI.
+Las 4 clases provienen del contrato compartido con la parte de RAG
+(`src/tp_mod6/contratos.py`, enum `Diagnostico`). No existe un dataset público
+que cubra {neumonía, insuficiencia cardíaca, ACV, ninguna} con las vitales que
+captura la UI.
 Se evaluaron fuentes reales (MI/ECG, stroke/EEG, heart-disease) y **ninguna**
 cubre las 4 clases con features compatibles; combinarlas haría que el modelo
 aprenda *de qué fuente viene la fila*, no la condición.
@@ -89,7 +91,7 @@ aprenda *de qué fuente viene la fila*, no la condición.
 Taguear un dataset real con **reglas clínicas** sobre las vitales produciría un
 **target tautológico**: el modelo re-aprende la regla y las métricas son
 artificialmente altas (antipatrón de *label leakage*). Además, 3 de las 4
-condiciones (ACV, paro, y en parte neumonía) **no son separables de vitales de
+condiciones (ACV, insuficiencia cardíaca, y en parte neumonía) **no son separables de vitales de
 ingreso** de forma inequívoca.
 
 Por eso se genera un dataset sintético con **distribuciones condicionales
@@ -103,21 +105,22 @@ clasificación es **no-trivial y honesta**, y las probabilidades sirven como
 | **Ninguna** | Vitales dentro de rango normal (NEWS2). |
 | **Neumonía** | Fiebre, taquipnea (FR ≥ 30), hipoxemia, taquicardia (CURB-65 / IDSA-ATS). |
 | **ACV** | HTA (≈75 % de los ACV isquémicos), conciencia reducida; temp y SpO₂ normales; mayor edad (AHA/ASA 2019). |
-| **Paro cardíaco** | FC anormal (taqui o bradicardia — mezcla bimodal), hipotensión (TAS ≤ 90), hipoxia, conciencia reducida (registros GWTG-R / sueco). |
+| **Insuficiencia cardíaca** | Disnea/taquipnea, hipoxemia por congestión pulmonar, taquicardia compensadora, TAS normal-a-elevada, conciencia conservada, **sin fiebre** (clave vs neumonía) (ESC 2021). |
 
 **Referencias:**
 - NEWS2 — Royal College of Physicians (2017).
 - CURB-65 — British Thoracic Society / NICE QS110; IDSA-ATS 2019 (AAFP).
 - ACV — AHA/ASA 2019, *Early Management of Acute Ischemic Stroke*.
-- Paro — *Get With The Guidelines-Resuscitation*; registro sueco de signos
-  previos al paro intrahospitalario.
+- Insuficiencia cardíaca — ESC 2021, *Guidelines for the diagnosis and
+  treatment of acute and chronic heart failure*.
 
 Las medias y desvíos exactos por clase están en
 `src/tp_mod6/clasificador/diagnostico/config.py` (`DISTRIBUCIONES`) y se copian
 a `models/diagnostico_meta.json`.
 
 ### Generación
-- 3.000 muestras; proporciones: ninguna 40 %, neumonía 25 %, ACV 20 %, paro 15 %.
+- 3.000 muestras; proporciones: ninguna 40 %, neumonía 25 %, ACV 20 %,
+  insuficiencia cardíaca 15 %.
 - **Solapamiento deliberado** (desvíos amplios, medias cercanas).
 - **Ruido de etiqueta:** 10 % de las filas con etiqueta cambiada al azar (simula
   ambigüedad diagnóstica y evita separabilidad artificial).
@@ -127,12 +130,13 @@ a `models/diagnostico_meta.json`.
 ### Resultados (test, 20 %)
 | Modelo | Accuracy | Balanced acc. | F1 macro | AUC (OvR) |
 |---|---|---|---|---|
-| Regresión Logística (primario) | 0.82 | 0.80 | 0.80 | 0.92 |
-| Random Forest (comparación) | 0.85 | — | 0.83 | 0.92 |
+| Regresión Logística (primario) | 0.78 | 0.76 | 0.76 | 0.91 |
+| Random Forest (comparación) | 0.79 | — | 0.77 | 0.90 |
 
-Recall por clase (LR): ninguna 0.90, ACV 0.82, neumonía 0.75, **paro 0.70**
-(la más difícil — comparte hipoxia con neumonía y conciencia reducida con ACV,
-lo cual es clínicamente esperable). Matriz de confusión en
+Recall por clase (LR): ninguna 0.89, neumonía 0.76, ACV 0.70,
+**insuficiencia cardíaca 0.68** (la más difícil — comparte taquipnea e hipoxia
+con la neumonía y se distingue sobre todo por la ausencia de fiebre, lo cual es
+clínicamente esperable). Matriz de confusión en
 `models/diagnostico_metrics.json`.
 
 ### Limitación
@@ -160,7 +164,8 @@ predecir_riesgo(datos)
 #  'features_faltantes': [], 'fuera_de_rango': [], 'valido': True}
 
 predecir_diagnostico(datos)
-# {'probabilidades': {'Ninguna': .., 'Neumonía': .., 'Paro cardíaco': .., 'ACV': ..},
+# {'probabilidades': {'Ninguna de las anteriores': .., 'Neumonía': ..,
+#                     'Insuficiencia cardíaca': .., 'Accidente cerebrovascular (ACV)': ..},
 #  'prediccion': 'Neumonía', 'confianza': 0.96, ..., 'nota': 'Orientacion ...'}
 ```
 

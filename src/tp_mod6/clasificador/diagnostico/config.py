@@ -3,25 +3,31 @@
 IMPORTANTE (documentacion para la entrega)
 ------------------------------------------
 Este clasificador usa un dataset SINTETICO. No existe un dataset publico que
-cubra las 4 clases {neumonia, paro cardiaco, ACV, ninguna} con las vitales que
-captura la UI. Taguear un dataset real con reglas clinicas habria producido un
-target tautologico (el modelo re-aprende la regla). En su lugar se generan datos
-con distribuciones por clase SOLAPADAS y con ruido, fundamentadas en guias
-clinicas; asi la tarea de clasificacion es no-trivial y honesta.
+cubra las 4 clases del contrato {neumonia, insuficiencia_cardiaca, ACV, ninguna}
+con las vitales que captura la UI. Taguear un dataset real con reglas clinicas
+habria producido un target tautologico (el modelo re-aprende la regla). En su
+lugar se generan datos con distribuciones por clase SOLAPADAS y con ruido,
+fundamentadas en guias clinicas; asi la tarea de clasificacion es no-trivial y
+honesta.
 
-Las medias/desvios por clase estan fundamentados en:
+Las clases provienen del contrato compartido `tp_mod6.contratos.Diagnostico`
+(acordado con la parte de RAG). Las medias/desvios por clase estan fundamentados
+en:
   - NEWS2 (Royal College of Physicians) para rangos normales/anormales de
     FR, SpO2, temperatura, FC, TAS y conciencia.
   - CURB-65 / IDSA-ATS para neumonia: FR>=30, hipoxemia, fiebre, taquicardia.
   - AHA/ASA 2019 (ACV isquemico): HTA en ~75% de los casos, conciencia reducida,
     temperatura y SpO2 habitualmente normales, edad mayor.
-  - Registros GWTG-R / sueco (signos previos al paro): FC<=60 o >=100,
-    hipotension (TAS<=90), hipoxia, conciencia reducida.
+  - ESC 2021 (insuficiencia cardiaca aguda): disnea/taquipnea, hipoxemia por
+    congestion pulmonar, taquicardia compensadora, TAS normal-a-elevada,
+    conciencia habitualmente conservada, SIN fiebre (clave vs neumonia).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+
+from tp_mod6.contratos import Diagnostico
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 SYNTH_DIR = PROJECT_ROOT / "data" / "synthetic"
@@ -36,13 +42,14 @@ RANDOM_STATE = 42
 N_MUESTRAS = 3000
 
 TARGET = "condicion"
-CLASES = ["ninguna", "neumonia", "paro_cardiaco", "acv"]
-CLASE_A_ETIQUETA = {
-    "ninguna": "Ninguna",
-    "neumonia": "Neumonía",
-    "paro_cardiaco": "Paro cardíaco",
-    "acv": "ACV",
-}
+# Clases y nombres para mostrar vienen del contrato compartido (enum Diagnostico)
+CLASES = [
+    Diagnostico.NINGUNA.value,
+    Diagnostico.NEUMONIA.value,
+    Diagnostico.INSUFICIENCIA_CARDIACA.value,
+    Diagnostico.ACV.value,
+]
+CLASE_A_ETIQUETA = {d.value: d.nombre for d in Diagnostico}
 
 # Features del modelo (nombres base, sin sufijo _first)
 MODEL_FEATURES = [
@@ -89,16 +96,16 @@ PROPORCIONES = {
     "ninguna": 0.40,
     "neumonia": 0.25,
     "acv": 0.20,
-    "paro_cardiaco": 0.15,
+    "insuficiencia_cardiaca": 0.15,
 }
 
 # Distribuciones condicionales por clase: feature -> (media, desvio).
 # Clip final a RANGOS. El solapamiento entre clases es DELIBERADO y amplio:
 # los desvios son grandes y las medias cercanas para que la clasificacion
 # tenga incertidumbre genuina (accuracy realista ~0.80, no trivial). Esto
-# refleja que las condiciones comparten signos (p.ej. hipoxia en neumonia y
-# paro, conciencia reducida en ACV y paro).
-# HR de paro_cardiaco se genera como mezcla bimodal (ver generate.py).
+# refleja que las condiciones comparten signos: neumonia e insuficiencia
+# cardiaca comparten taquipnea e hipoxia (se distinguen por la fiebre);
+# ACV e insuficiencia comparten edad mayor.
 DISTRIBUCIONES = {
     "ninguna": {
         "Age": (45, 20), "HR": (78, 14), "Temp": (36.8, 0.5),
@@ -115,11 +122,13 @@ DISTRIBUCIONES = {
         "RespRate": (19, 5), "SaO2": (95, 3.5), "NISysABP": (165, 28),
         "NIDiasABP": (96, 18), "GCS": (12.5, 2.8),
     },
-    "paro_cardiaco": {
-        # HR -> mezcla bimodal definida en generate.py
-        "Age": (64, 15), "HR": (None, None), "Temp": (36.6, 0.9),
-        "RespRate": (23, 8), "SaO2": (89, 7), "NISysABP": (92, 20),
-        "NIDiasABP": (60, 15), "GCS": (12, 3.2),
+    "insuficiencia_cardiaca": {
+        # Insuficiencia cardiaca aguda descompensada: disnea/taquipnea, hipoxia
+        # por congestion, taquicardia compensadora, TAS normal-a-elevada,
+        # conciencia conservada, SIN fiebre.
+        "Age": (70, 12), "HR": (95, 18), "Temp": (36.8, 0.5),
+        "RespRate": (24, 6), "SaO2": (92, 4), "NISysABP": (132, 26),
+        "NIDiasABP": (82, 15), "GCS": (14.8, 0.6),
     },
 }
 
@@ -134,5 +143,5 @@ REFERENCIAS = {
     "NEWS2": "Royal College of Physicians, National Early Warning Score 2 (2017)",
     "CURB-65": "British Thoracic Society / NICE QS110; IDSA-ATS 2019 (AAFP)",
     "ACV": "AHA/ASA 2019 Guideline, Early Management of Acute Ischemic Stroke",
-    "paro": "GWTG-Resuscitation; registro sueco de signos previos al paro intrahospitalario",
+    "insuficiencia_cardiaca": "ESC 2021 Guidelines for acute and chronic heart failure",
 }

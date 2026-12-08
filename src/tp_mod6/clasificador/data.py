@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pandas as pd
 
 from . import config
 
 
 def cargar_datos(
-    x_path=config.X_PATH, y_path=config.Y_PATH
+    x_path: Path = config.X_PATH, y_path: Path = config.Y_PATH
 ) -> tuple[pd.DataFrame, pd.Series]:
     """Devuelve (X, y) con las features del modelo y el target binario.
 
