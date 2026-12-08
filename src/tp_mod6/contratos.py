@@ -81,11 +81,14 @@ class PrediccionDiagnostico(BaseModel):
 class FormularioPaciente(BaseModel):
     """Lo que el paciente carga antes de la consulta.
 
-    Los signos vitales usan las mismas claves que `predecir_diagnostico()`. Son
-    opcionales: si falta alguno, el modelo lo imputa y el resumen lo informa.
+    Los signos vitales usan las mismas claves que `predecir_riesgo()` y
+    `predecir_diagnostico()`. Son opcionales: si falta alguno, el modelo lo imputa
+    y el resumen lo informa.
     """
 
     id_paciente: str
+    nombre: str
+    """Solo para mostrar. Ningún modelo lo usa."""
     motivo_consulta: str = Field(min_length=1)
     """Qué le pasa al paciente, en sus palabras."""
     edad: int | None = None
@@ -98,9 +101,13 @@ class FormularioPaciente(BaseModel):
     presion_sistolica: float | None = None
     presion_diastolica: float | None = None
     glasgow: int | None = None
+    glucemia: float | None = None
+    """Solo la usa el triaje. El modelo de diagnóstico la ignora."""
+    peso: float | None = None
+    """Solo lo usa el triaje. El modelo de diagnóstico lo ignora."""
 
     def datos_modelo(self) -> dict[str, object]:
-        """Signos vitales cargados, en el formato que recibe `predecir_diagnostico()`."""
+        """Signos vitales cargados, en el formato que reciben los dos modelos."""
         return self.model_dump(
-            exclude={"id_paciente", "motivo_consulta"}, exclude_none=True
+            exclude={"id_paciente", "nombre", "motivo_consulta"}, exclude_none=True
         )

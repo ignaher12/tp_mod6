@@ -1,55 +1,70 @@
 [
   {
     "id_paciente": "P001",
+    "nombre": "Héctor Ramírez",
     "motivo_consulta": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo.",
     "edad": 68, "sexo": 1,
     "frecuencia_cardiaca": 108, "temperatura": 38.9, "frecuencia_respiratoria": 28,
-    "saturacion_o2": 89, "presion_sistolica": 112, "presion_diastolica": 68, "glasgow": 15
+    "saturacion_o2": 89, "presion_sistolica": 112, "presion_diastolica": 68, "glasgow": 15,
+    "glucemia": 134
   },
   {
     "id_paciente": "P002",
+    "nombre": "Valeria Domínguez",
     "motivo_consulta": "Empecé con un resfrío y ahora tengo fiebre alta, escalofríos y una tos que no me deja dormir. Me siento muy cansada y agitada.",
     "edad": 47, "sexo": 0,
     "frecuencia_cardiaca": 104, "temperatura": 38.7, "frecuencia_respiratoria": 26,
-    "saturacion_o2": 92, "presion_sistolica": 116, "presion_diastolica": 72, "glasgow": 15
+    "saturacion_o2": 92, "presion_sistolica": 116, "presion_diastolica": 72, "glasgow": 15,
+    "peso": 63
   },
   {
     "id_paciente": "P003",
+    "nombre": "Osvaldo Fernández",
     "motivo_consulta": "Me falta el aire cuando camino media cuadra y a la noche tengo que dormir con tres almohadas. Se me hinchan mucho los tobillos.",
     "edad": 76, "sexo": 1,
     "frecuencia_cardiaca": 102, "temperatura": 36.6, "frecuencia_respiratoria": 25,
-    "saturacion_o2": 91, "presion_sistolica": 148, "presion_diastolica": 88, "glasgow": 15
+    "saturacion_o2": 91, "presion_sistolica": 148, "presion_diastolica": 88, "glasgow": 15,
+    "glucemia": 118, "peso": 85
   },
   {
     "id_paciente": "P004",
+    "nombre": "Norma Acosta",
     "motivo_consulta": "Estoy muy cansada, me agito con cualquier cosa y subí tres kilos en una semana. Tengo las piernas hinchadas.",
     "edad": 81, "sexo": 0,
     "frecuencia_cardiaca": 96, "temperatura": 36.7, "frecuencia_respiratoria": 24,
-    "saturacion_o2": 92, "presion_sistolica": 136, "presion_diastolica": 82, "glasgow": 15
+    "saturacion_o2": 92, "presion_sistolica": 136, "presion_diastolica": 82, "glasgow": 15,
+    "peso": 71
   },
   {
     "id_paciente": "P005",
+    "nombre": "Rubén Castillo",
     "motivo_consulta": "Mi marido amaneció con la boca torcida y no puede mover bien el brazo derecho. Le cuesta hablar.",
     "edad": 72, "sexo": 1,
     "frecuencia_cardiaca": 86, "temperatura": 36.9, "frecuencia_respiratoria": 18,
-    "saturacion_o2": 96, "presion_sistolica": 186, "presion_diastolica": 106, "glasgow": 13
+    "saturacion_o2": 96, "presion_sistolica": 186, "presion_diastolica": 106, "glasgow": 13,
+    "glucemia": 212, "peso": 88
   },
   {
     "id_paciente": "P006",
+    "nombre": "Graciela Benítez",
     "motivo_consulta": "De golpe se me durmió el lado izquierdo de la cara y la pierna, y veo borroso. Estoy mareada.",
     "edad": 66, "sexo": 0,
     "frecuencia_cardiaca": 94, "temperatura": 37.0, "frecuencia_respiratoria": 18,
-    "saturacion_o2": 95, "presion_sistolica": 174, "presion_diastolica": 98, "glasgow": 13
+    "saturacion_o2": 95, "presion_sistolica": 174, "presion_diastolica": 98, "glasgow": 13,
+    "glucemia": 121, "peso": 76
   },
   {
     "id_paciente": "P007",
+    "nombre": "Silvia Moreno",
     "motivo_consulta": "Me volvió el dolor de espalda abajo, me agarró levantando unas cajas y no me puedo agachar.",
     "edad": 52, "sexo": 0,
     "frecuencia_cardiaca": 76, "temperatura": 36.7, "frecuencia_respiratoria": 15,
-    "saturacion_o2": 98, "presion_sistolica": 126, "presion_diastolica": 80, "glasgow": 15
+    "saturacion_o2": 98, "presion_sistolica": 126, "presion_diastolica": 80, "glasgow": 15,
+    "peso": 70
   },
   {
     "id_paciente": "P008",
+    "nombre": "Tomás Ledesma",
     "motivo_consulta": "Me duele la garganta hace dos días y me cuesta tragar. No tengo otra cosa.",
     "edad": 29, "sexo": 1,
     "frecuencia_cardiaca": 82, "temperatura": 37.3,
