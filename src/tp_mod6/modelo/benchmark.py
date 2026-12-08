@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TypedDict, cast
+from typing import TypedDict
 
 from . import config
 from .diagnostico.predictor import predecir_diagnostico
@@ -38,12 +38,12 @@ def evaluar(entrada: dict[str, object]) -> Resultado:
     t = predecir_riesgo(entrada)
     d = predecir_diagnostico(entrada)
     return Resultado(
-        banda=cast(str, t["banda"]),
-        prioridad=cast(int, t["prioridad"]),
-        prob=cast(float, t["probabilidad"]),
-        valido=cast(bool, t["valido"]),
-        faltantes=cast("list[str]", t["features_faltantes"]),
-        fuera=cast("list[str]", t["fuera_de_rango"]),
+        banda=t.banda,
+        prioridad=t.prioridad,
+        prob=t.probabilidad,
+        valido=t.valido,
+        faltantes=t.features_faltantes,
+        fuera=t.fuera_de_rango,
         dx_top=d.prediccion.nombre,
         confianza=d.confianza,
     )

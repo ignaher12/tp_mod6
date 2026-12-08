@@ -2,7 +2,8 @@
 
 Esta es la funcion estable que el agente (LangChain) envuelve como tool.
 No requiere conocer scikit-learn: recibe un dict con nombres amigables y
-devuelve un dict con la probabilidad, la banda de triaje y los datos faltantes.
+devuelve un `PrediccionRiesgo` con la probabilidad, la banda de triaje y los datos
+faltantes.
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ from typing import Any
 
 import joblib
 import pandas as pd
+
+from tp_mod6.contratos import Banda, PrediccionRiesgo
 
 from . import config
 from .explicacion import Explicacion, explicar
@@ -69,7 +72,7 @@ def _fila(valores: dict[str, float]) -> pd.DataFrame:
     )
 
 
-def _banda(proba: float, meta: dict[str, Any]) -> str:
+def _banda(proba: float, meta: dict[str, Any]) -> Banda:
     b = meta["bandas"]
     if proba >= b["_umbral_rojo"]:
         return "ROJO"
@@ -78,7 +81,7 @@ def _banda(proba: float, meta: dict[str, Any]) -> str:
     return "VERDE"
 
 
-def predecir_riesgo(datos_paciente: dict[str, object]) -> dict[str, object]:
+def predecir_riesgo(datos_paciente: dict[str, object]) -> PrediccionRiesgo:
     """Predice el riesgo de mortalidad y asigna banda/prioridad de triaje.
 
     Parametros
@@ -91,13 +94,8 @@ def predecir_riesgo(datos_paciente: dict[str, object]) -> dict[str, object]:
 
     Retorna
     -------
-    dict con:
-        probabilidad : float      probabilidad estimada de fallecer [0-1]
-        banda : str               ROJO / AMARILLO / VERDE
-        prioridad : int           1 (mas urgente) .. 3 (menos)
-        features_faltantes : list nombres de datos no provistos (imputados)
-        fuera_de_rango : list     datos con valores no fisiologicos
-        valido : bool             False si hay valores fuera de rango
+    PrediccionRiesgo (ver tp_mod6.contratos): probabilidad, banda, prioridad,
+    datos faltantes y datos fuera de rango.
     """
     modelo, meta = _cargar_modelo()
 
@@ -107,14 +105,13 @@ def predecir_riesgo(datos_paciente: dict[str, object]) -> dict[str, object]:
     proba = float(modelo.predict_proba(_fila(valores))[0, 1])
     banda = _banda(proba, meta)
 
-    return {
-        "probabilidad": round(proba, 4),
-        "banda": banda,
-        "prioridad": meta["banda_prioridad"][banda],
-        "features_faltantes": faltantes,
-        "fuera_de_rango": fuera,
-        "valido": len(fuera) == 0,
-    }
+    return PrediccionRiesgo(
+        probabilidad=round(proba, 4),
+        banda=banda,
+        prioridad=meta["banda_prioridad"][banda],
+        features_faltantes=faltantes,
+        fuera_de_rango=fuera,
+    )
 
 
 def explicar_riesgo(datos_paciente: dict[str, object]) -> Explicacion:

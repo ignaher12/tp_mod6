@@ -13,7 +13,7 @@ Dos modelos independientes, cada uno con interfaz estable para el agente:
 
 from pydantic import BaseModel
 
-from tp_mod6.contratos import PrediccionDiagnostico
+from tp_mod6.contratos import PrediccionDiagnostico, PrediccionRiesgo
 
 from .diagnostico import explicar_diagnostico, predecir_diagnostico
 from .predictor import explicar_riesgo, predecir_riesgo
@@ -31,7 +31,7 @@ __all__ = [
 class Prediccion(BaseModel):
     """Salida de los dos modelos para un paciente."""
 
-    triaje: dict[str, object]
+    triaje: PrediccionRiesgo
     diagnostico: PrediccionDiagnostico
 
 

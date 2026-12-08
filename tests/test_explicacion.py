@@ -23,7 +23,7 @@ def test_aportes_del_triaje_dan_la_probabilidad(paciente: FormularioPaciente) ->
 
     assert e.intercepto + sum(a.aporte for a in e.aportes) == pytest.approx(e.logit)
     probabilidad = 1 / (1 + math.exp(-e.logit))
-    assert probabilidad == pytest.approx(predecir_riesgo(datos)["probabilidad"], abs=1e-4)
+    assert probabilidad == pytest.approx(predecir_riesgo(datos).probabilidad, abs=1e-4)
 
 
 @pytest.mark.parametrize("paciente", PACIENTES, ids=[p.id_paciente for p in PACIENTES])

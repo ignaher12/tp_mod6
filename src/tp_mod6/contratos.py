@@ -33,6 +33,43 @@ class Diagnostico(StrEnum):
             case Diagnostico.NINGUNA:
                 return "Ninguna de las anteriores"
 
+    @property
+    def corto(self) -> str:
+        """Nombre corto, para gráficos y tablas."""
+        match self:
+            case Diagnostico.NEUMONIA:
+                return "Neumonía"
+            case Diagnostico.INSUFICIENCIA_CARDIACA:
+                return "Insuf. cardíaca"
+            case Diagnostico.ACV:
+                return "ACV"
+            case Diagnostico.NINGUNA:
+                return "Ninguna"
+
+
+type Banda = Literal["ROJO", "AMARILLO", "VERDE"]
+"""Banda de triaje: ROJO es la más urgente."""
+
+
+class PrediccionRiesgo(BaseModel):
+    """Salida del modelo de triaje."""
+
+    probabilidad: float
+    """Probabilidad estimada de morir durante la internación, de 0 a 1."""
+    banda: Banda
+    prioridad: int
+    """1 (más urgente) a 3 (menos urgente)."""
+    features_faltantes: list[str]
+    """Datos del formulario que no se cargaron; el modelo los imputó."""
+    fuera_de_rango: list[str]
+    """Datos con valores imposibles para una persona, como 'temperatura=65.0 (rango 25-45)'."""
+
+    @computed_field
+    @property
+    def valido(self) -> bool:
+        """False si algún dato está fuera de rango."""
+        return not self.fuera_de_rango
+
 
 class PrediccionDiagnostico(BaseModel):
     """Salida del clasificador de diagnóstico."""
