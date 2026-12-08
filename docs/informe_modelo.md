@@ -1,8 +1,6 @@
 # Informe · parte de Machine Learning
 
-Esta es la parte del informe que nos toca a nosotros, los modelos. El RAG, el
-agente y el resumen final los hace el resto del equipo, así que acá va solo lo
-que depende del ML. El detalle técnico está en [clasificadores.md](clasificadores.md)
+El detalle técnico está en [clasificadores.md](clasificadores.md)
 y la evaluación completa en [benchmark_resultados.md](benchmark_resultados.md).
 
 ## El problema y para quién
@@ -24,9 +22,6 @@ como tool:
 - `predecir_diagnostico`: estima la probabilidad de cada condición (Neumonía,
   Insuficiencia cardíaca, ACV, Ninguna) para que el médico la use de orientación.
 
-Lo que queda afuera de esta parte: la búsqueda de notas (RAG), la orquestación
-del agente y el armado del resumen.
-
 ## De dónde salen los datos
 
 | Modelo | Fuente | Target |
@@ -42,7 +37,7 @@ anormales), CURB-65 e IDSA-ATS (neumonía), AHA/ASA 2019 (ACV) y ESC 2021
 
 En triaje usamos solo las variables que están al momento de la consulta.
 Sacamos la columna `time` (el período de seguimiento), porque no está
-disponible todavía y correlaciona de forma tramposa con la muerte: dejarla
+disponible todavía y correlaciona con la muerte: dejarla
 inflaba las métricas.
 
 Las vitales respiratorias (FR y SpO₂) faltan seguido en el dataset, así que las
@@ -58,7 +53,7 @@ datos reales con reglas clínicas nos daba un target circular (el modelo
 re-aprende la regla y las métricas salen infladas). Generamos entonces datos con
 distribuciones que se solapan y con ruido de etiqueta, para que la clasificación
 tenga incertidumbre de verdad. Las clases salen del enum compartido
-`Diagnostico` (`src/tp_mod6/contratos.py`), que acordamos con la parte de RAG.
+`Diagnostico`.
 
 ## El flujo
 
@@ -78,9 +73,8 @@ flowchart LR
 
 En los dos modelos usamos regresión logística como modelo principal, y
 comparamos contra otro algoritmo para ver si convenía algo más complejo. La
-logística nos sirve además porque es interpretable (los coeficientes dicen qué
-pesa) y da probabilidades, que es lo que necesitamos para las bandas y para la
-orientación.
+logística nos sirve además porque es interpretable y da probabilidades, 
+que es lo que necesitamos para las bandas y para la orientación.
 
 ### Triaje (test: 720 pacientes, 14 % muertes)
 
@@ -90,12 +84,13 @@ orientación.
 | LogReg, umbral Youden (0.52) | 0.62 | 0.23 | 0.70 |
 | HistGradientBoosting (comparación) | 0.26 | 0.27 | 0.69 |
 
-La métrica que miramos es el recall de la clase "muere": el error caro es mandar
-a casa a alguien grave. Con el umbral de Youden capturamos el 62 % de los que
+La métrica que miramos es el recall de la clase "muere": el error que tenemos que evitar
+es mandar al fondo de la fila a alguien con mucho riesgo de mortalidad. 
+Con el umbral de Youden capturamos el 62 % de los que
 mueren, a costa de muchos falsos positivos (precisión 0.23), que para un triaje
 está bien: preferimos sobre-priorizar. El HistGradientBoosting tiene mejor
 precisión pero un recall malo (0.26), por eso nos quedamos con la logística. El
-AUC de 0.70 es modesto, pero es honesto: usamos solo vitales, sin análisis de
+AUC de 0.70 es modesto, pero es aceptable dado que usamos solo signos vitales, sin análisis de
 laboratorio.
 
 ![Curva ROC del triaje](img/triaje_roc.png)
@@ -121,8 +116,8 @@ logística por interpretabilidad.
 ![Recall por clase](img/diagnostico_recall.png)
 
 La confusión más grande es entre insuficiencia cardíaca y neumonía (13 insuf.
-que da como neumonía y 19 al revés). Tiene sentido clínico: las dos cursan con
-taquipnea e hipoxia, y se separan sobre todo por la fiebre. Que el modelo se
+que da como neumonía y 19 al revés). Tiene sentido clínicamente, las dos tienen sintomas de
+taquipnea e hipoxia, y se separan sobre todo por fiebre. Que el modelo se
 confunda ahí confirma que el dataset sintético no es trivial.
 
 ### Con qué validamos
@@ -141,19 +136,20 @@ Se reproduce con `uv run pytest` y `uv run python -m tp_mod6.modelo.benchmark`.
 
 Cuando le sacamos la frecuencia respiratoria a un paciente, el riesgo estimado
 subió de 58 % a 82 %. No es un error: el indicador `faltante_RespRate_first`
-es el predictor más fuerte del modelo. Es un caso de missingness informativa, o
-sea que en los datos de UCI el hecho de no medir una vital correlaciona con que
-el paciente esté más grave. Nos pareció un buen ejemplo de por qué conviene
-modelar la ausencia del dato y no solo su valor.
+es el predictor más fuerte del modelo. Es un caso de MNAR (Missignes not a Random), 
+es decir, que la faltante de datos posiblemente tenga una explicacion a la hora de 
+recabar la informacion del dataset, en este caso, es probable que no medir frecuencia
+respiratoria se relacione con pacientes más graves.
+Nos pareció un buen ejemplo de por qué conviene modelar la ausencia del dato y no solo su valor.
 
 ## Técnicas adicionales
 
 Metimos imputación MICE con indicador de faltante, que deja predecir con datos
-incompletos y encima aprovecha la señal de la ausencia. Lo verificamos con el
+incompletos y aprovecha la señal de la ausencia. Lo verificamos con el
 caso "dato faltante" del benchmark, que devuelve predicción y reporta los campos
 que faltan.
 
-La clasificación multiclase sintética suma la orientación diagnóstica que después
+La clasificación multiclase sintética suma al diagnostico que después
 alimenta al RAG. La verificamos con las métricas sobre test (0.78, no trivial) y
 con el caso de discriminación de condición del benchmark.
 
@@ -166,6 +162,5 @@ es alta. Por eso sus probabilidades absolutas no están calibradas para una
 población de preconsulta, y conviene usarlas para ordenar la fila (el ranking
 relativo) más que como probabilidad literal de muerte.
 
-El modelo de diagnóstico es sintético. Sirve como prueba de concepto y para
-mostrar el flujo, pero no es una herramienta clínica: su salida es orientación
-para el médico, nunca un diagnóstico.
+El modelo de diagnostico es sintetico, es una prueba de concepto para mostrar el flujo, 
+logicamente no es una herramienta clinica.
