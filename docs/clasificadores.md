@@ -17,7 +17,7 @@ lo que el agente recolecta una sola vez y alimenta a los dos.
 ## Modelo A · Triaje por riesgo de mortalidad
 
 ### Datos y variable objetivo
-- **Fuente:** PhysioNet/CinC Challenge 2012 — *Predicting Mortality of ICU
+- **Fuente:** PhysioNet/CinC Challenge 2012, *Predicting Mortality of ICU
   Patients* (vía Kaggle: `fdemoribajolin/death-classification-icu`).
 - **Filas:** 3.600. **Variable objetivo:** `In-hospital_death` (0/1).
 - **Balance:** 14,0 % fallecen / 86,0 % sobreviven (desbalanceado).
@@ -49,6 +49,16 @@ variable, porque resultó predictivo (ver hallazgo).
 
 Métrica priorizada: **recall de la clase "fallece"** (el error costoso es
 mandar a casa a alguien grave). Números exactos en `artefactos/metrics.json`.
+
+Matriz de confusión (umbral Youden, test n=720):
+
+| Real \ Predicho | Sobrevive | Fallece |
+|---|---|---|
+| **Sobrevive** | 408 | 211 |
+| **Fallece** | 38 | 63 |
+
+![Curva ROC del triaje](img/triaje_roc.png)
+![Matriz de confusión del triaje](img/triaje_confusion.png)
 
 ### Bandas de triaje
 A partir del umbral de Youden se definen tres bandas sobre la probabilidad:
@@ -108,10 +118,10 @@ clasificación es **no-trivial y honesta**, y las probabilidades sirven como
 | **Insuficiencia cardíaca** | Disnea/taquipnea, hipoxemia por congestión pulmonar, taquicardia compensadora, TAS normal-a-elevada, conciencia conservada, **sin fiebre** (clave vs neumonía) (ESC 2021). |
 
 **Referencias:**
-- NEWS2 — Royal College of Physicians (2017).
-- CURB-65 — British Thoracic Society / NICE QS110; IDSA-ATS 2019 (AAFP).
-- ACV — AHA/ASA 2019, *Early Management of Acute Ischemic Stroke*.
-- Insuficiencia cardíaca — ESC 2021, *Guidelines for the diagnosis and
+- NEWS2: Royal College of Physicians (2017).
+- CURB-65: British Thoracic Society / NICE QS110; IDSA-ATS 2019 (AAFP).
+- ACV: AHA/ASA 2019, *Early Management of Acute Ischemic Stroke*.
+- Insuficiencia cardíaca: ESC 2021, *Guidelines for the diagnosis and
   treatment of acute and chronic heart failure*.
 
 Las medias y desvíos exactos por clase están en
@@ -134,10 +144,20 @@ a `artefactos/diagnostico_meta.json`.
 | Random Forest (comparación) | 0.79 | — | 0.77 | 0.90 |
 
 Recall por clase (LR): ninguna 0.89, neumonía 0.76, ACV 0.70,
-**insuficiencia cardíaca 0.68** (la más difícil — comparte taquipnea e hipoxia
-con la neumonía y se distingue sobre todo por la ausencia de fiebre, lo cual es
-clínicamente esperable). Matriz de confusión en
-`artefactos/diagnostico_metrics.json`.
+**insuficiencia cardíaca 0.68** (la más difícil: comparte taquipnea e hipoxia
+con la neumonía y se distingue sobre todo por la ausencia de fiebre).
+
+Matriz de confusión (test n=600):
+
+| Real \ Predicho | Ninguna | Neumonía | Insuf. card. | ACV |
+|---|---|---|---|---|
+| **Ninguna** | 200 | 5 | 12 | 9 |
+| **Neumonía** | 8 | 115 | 19 | 9 |
+| **Insuf. card.** | 9 | 13 | 67 | 9 |
+| **ACV** | 11 | 7 | 19 | 88 |
+
+![Matriz de confusión del diagnóstico](img/diagnostico_confusion.png)
+![Recall por clase](img/diagnostico_recall.png)
 
 ### Limitación
 Modelo **sintético**: válido como prueba de concepto y para demostrar el flujo,

@@ -1,61 +1,66 @@
-# Informe breve · Parte de Machine Learning
+# Informe · parte de Machine Learning
 
-Sección del informe correspondiente a los **modelos** del asistente de
-preconsulta (Tema 1). Las partes de RAG, agente y resumen final son del resto
-del equipo; aquí se documenta lo que depende del ML. El detalle técnico está en
-[clasificadores.md](clasificadores.md) y los resultados en
-[benchmark_resultados.md](benchmark_resultados.md).
+Esta es la parte del informe que nos toca a nosotros, los modelos. El RAG, el
+agente y el resumen final los hace el resto del equipo, así que acá va solo lo
+que depende del ML. El detalle técnico está en [clasificadores.md](clasificadores.md)
+y la evaluación completa en [benchmark_resultados.md](benchmark_resultados.md).
 
-## Problema y usuarios
+## El problema y para quién
 
-Antes de una consulta, el paciente carga sus signos vitales. El sistema debe
-**priorizar la atención** según el riesgo y **orientar al profesional** sobre la
-posible condición, para que el médico revise con más contexto. Usuarios: el
-paciente (carga/corrige datos en el mostrador) y el médico (recibe el triaje y
-la orientación diagnóstica como insumo, no como decisión).
+Antes de la consulta el paciente carga sus signos vitales. Con eso buscamos dos
+cosas: ordenar la fila por riesgo, para que el más grave no quede esperando, y
+darle al médico una orientación de qué podría tener, para que revise con más
+contexto. Los usuarios son el paciente, que carga y corrige sus datos en el
+mostrador, y el médico, que recibe el triaje y la orientación como insumo. La
+decisión la toma siempre el médico; el sistema no diagnostica.
 
-## Alcance de esta parte
+## Qué hicimos
 
-Dos modelos independientes, cada uno con una interfaz estable que el agente
-consume como *tool* (`predecir_riesgo`, `predecir_diagnostico`):
+Son dos modelos separados, cada uno con una función estable que el agente usa
+como tool:
 
-1. **Triaje** — estima el riesgo de mortalidad y asigna banda y prioridad de
-   turno. Ordena la fila.
-2. **Orientación diagnóstica** — estima la probabilidad de cada condición
-   {Neumonía, Insuficiencia cardíaca, ACV, Ninguna} para revisión del médico.
+- `predecir_riesgo`: estima el riesgo de mortalidad y asigna una banda y una
+  prioridad de turno. Es lo que ordena la cola.
+- `predecir_diagnostico`: estima la probabilidad de cada condición (Neumonía,
+  Insuficiencia cardíaca, ACV, Ninguna) para que el médico la use de orientación.
 
-Fuera de alcance de esta parte: recuperación de notas (RAG), orquestación del
-agente y redacción del resumen final.
+Lo que queda afuera de esta parte: la búsqueda de notas (RAG), la orquestación
+del agente y el armado del resumen.
 
-## Fuentes de datos
+## De dónde salen los datos
 
 | Modelo | Fuente | Target |
 |---|---|---|
-| Triaje | **PhysioNet/CinC Challenge 2012** (vía Kaggle `death-classification-icu`), 3.600 pacientes de UCI | `In-hospital_death` (0/1) |
-| Diagnóstico | **Dataset sintético** (3.000 muestras) fundamentado en guías clínicas | `condicion` (4 clases del contrato `Diagnostico`) |
+| Triaje | PhysioNet/CinC Challenge 2012 (Kaggle `death-classification-icu`), 3.600 pacientes de UCI | `In-hospital_death` (0/1) |
+| Diagnóstico | Dataset sintético (3.000 muestras) fundamentado en guías clínicas | `condicion` (4 clases) |
 
-Guías que fundamentan las distribuciones del dataset sintético: **NEWS2** (RCP),
-**CURB-65 / IDSA-ATS** (neumonía), **AHA/ASA 2019** (ACV), **ESC 2021**
+Para armar el dataset sintético nos basamos en NEWS2 (rangos normales y
+anormales), CURB-65 e IDSA-ATS (neumonía), AHA/ASA 2019 (ACV) y ESC 2021
 (insuficiencia cardíaca).
 
-## Decisiones de implementación
+## Decisiones que tomamos
 
-- **Solo variables disponibles al momento de la consulta.** En triaje se usan
-  los signos vitales que captura el formulario; se **excluye `time`** (período de
-  seguimiento) por ser fuga de información.
-- **Imputación MICE + indicador de faltante.** Las vitales respiratorias (FR,
-  SpO₂) faltan seguido; se imputan con `IterativeImputer` y se conserva un
-  indicador de "no medido", que resultó predictivo.
-- **Umbral y bandas de triaje.** El umbral se elige por el índice de Youden
-  (prioriza capturar la clase "fallece"); de ahí salen las bandas ROJO/AMARILLO/VERDE.
-- **Diagnóstico sintético, no tautológico.** No existe dataset real con las 4
-  clases y las vitales de la UI; taguear datos reales con reglas habría dado un
-  target circular. Se generan datos con **distribuciones solapadas + ruido de
-  etiqueta** para que la clasificación tenga incertidumbre genuina.
-- **Contrato compartido.** Las clases provienen del enum `tp_mod6.contratos.Diagnostico`,
-  acordado con la parte de RAG.
+En triaje usamos solo las variables que están al momento de la consulta.
+Sacamos la columna `time` (el período de seguimiento), porque no está
+disponible todavía y correlaciona de forma tramposa con la muerte: dejarla
+inflaba las métricas.
 
-## Diagrama del flujo (parte ML)
+Las vitales respiratorias (FR y SpO₂) faltan seguido en el dataset, así que las
+imputamos con MICE y además guardamos un indicador de "no se midió". Ese
+indicador terminó siendo lo más predictivo del modelo (ver el hallazgo).
+
+El umbral de corte lo elegimos con el índice de Youden, que prioriza capturar la
+clase "fallece", y de ahí salen las bandas ROJO, AMARILLO y VERDE.
+
+El diagnóstico lo hicimos con datos sintéticos a propósito. No encontramos un
+dataset real que tuviera las 4 clases con las vitales que capturamos, y taguear
+datos reales con reglas clínicas nos daba un target circular (el modelo
+re-aprende la regla y las métricas salen infladas). Generamos entonces datos con
+distribuciones que se solapan y con ruido de etiqueta, para que la clasificación
+tenga incertidumbre de verdad. Las clases salen del enum compartido
+`Diagnostico` (`src/tp_mod6/contratos.py`), que acordamos con la parte de RAG.
+
+## El flujo
 
 ```mermaid
 flowchart LR
@@ -71,49 +76,96 @@ flowchart LR
 
 ## Evaluación
 
-**Modelo sobre datos de evaluación** (test 20 %):
+En los dos modelos usamos regresión logística como modelo principal, y
+comparamos contra otro algoritmo para ver si convenía algo más complejo. La
+logística nos sirve además porque es interpretable (los coeficientes dicen qué
+pesa) y da probabilidades, que es lo que necesitamos para las bandas y para la
+orientación.
 
-- Triaje: ROC-AUC ≈ 0.70, recall(fallece) ≈ 0.62 (umbral Youden); fairness por
-  sexo (recall mujer ≈ 0.64 / hombre ≈ 0.60).
-- Diagnóstico: accuracy ≈ 0.78, F1-macro ≈ 0.76, AUC-ovr ≈ 0.91.
+### Triaje (test: 720 pacientes, 14 % muertes)
 
-**Benchmark de la salida (5 casos, 5/5 PASS):** caso típico, dato faltante,
-evidencia insuficiente (análogo del modelo), restricción incumplida y
-discriminación de condición. Entrada/esperado/observado/resultado en
-[benchmark_resultados.md](benchmark_resultados.md).
+| Modelo | Recall (muere) | Precisión | ROC-AUC |
+|---|---|---|---|
+| LogReg, umbral 0.5 | 0.66 | 0.22 | 0.70 |
+| LogReg, umbral Youden (0.52) | 0.62 | 0.23 | 0.70 |
+| HistGradientBoosting (comparación) | 0.26 | 0.27 | 0.69 |
 
-**Archivos usados para validar:**
+La métrica que miramos es el recall de la clase "muere": el error caro es mandar
+a casa a alguien grave. Con el umbral de Youden capturamos el 62 % de los que
+mueren, a costa de muchos falsos positivos (precisión 0.23), que para un triaje
+está bien: preferimos sobre-priorizar. El HistGradientBoosting tiene mejor
+precisión pero un recall malo (0.26), por eso nos quedamos con la logística. El
+AUC de 0.70 es modesto, pero es honesto: usamos solo vitales, sin análisis de
+laboratorio.
 
-- `tests/test_benchmark.py` — verifica los 5 casos.
-- `tests/test_modelo.py` — umbrales de métricas, guarda anti-fuga (`time`), determinismo.
-- `src/tp_mod6/modelo/benchmark.py` — genera el reporte.
-- `artefactos/metrics.json`, `artefactos/diagnostico_metrics.json` — métricas sobre test.
+![Curva ROC del triaje](img/triaje_roc.png)
 
-Reproducir: `uv run pytest` y `uv run python -m tp_mod6.modelo.benchmark`.
+![Matriz de confusión del triaje](img/triaje_confusion.png)
 
-## Hallazgo concreto
+También miramos fairness: el recall por sexo da 0.64 en mujeres y 0.60 en
+hombres, una brecha chica.
 
-Al quitar la **frecuencia respiratoria** de un paciente, el riesgo estimado
-**subió de 58 % a 82 %**. No es un error: el indicador `faltante_RespRate_first`
-es el predictor más fuerte del modelo. Es un caso de **missingness informativa**
-—en los datos de UCI, *no medir* una vital correlaciona con mayor gravedad—, y
-muestra por qué conviene modelar la ausencia del dato, no solo su valor.
+### Diagnóstico (test: 600 muestras)
 
-## Técnicas adicionales (qué aportan y cómo se verificaron)
+| Modelo | Accuracy | F1-macro | AUC-ovr |
+|---|---|---|---|
+| LogReg multinomial | 0.78 | 0.76 | 0.91 |
+| Random Forest (comparación) | 0.79 | 0.77 | 0.90 |
 
-- **Imputación MICE + indicador de faltante:** permite predecir con datos
-  incompletos y aprovecha la señal de la ausencia. Verificado: el caso "dato
-  faltante" del benchmark devuelve predicción y reporta los campos ausentes.
-- **Clasificación multiclase sintética:** agrega la orientación diagnóstica que
-  alimenta al RAG. Verificado: métricas sobre test (no trivial, ~0.78) y el caso
-  de discriminación de condición (ACV) del benchmark.
-- **Análisis de fairness:** recall por subgrupo de sexo, reportado en `metrics.json`.
+Recall por clase: Ninguna 0.89, Neumonía 0.76, ACV 0.70, Insuficiencia cardíaca
+0.68. La logística y el Random Forest dan casi igual, así que nos quedamos con la
+logística por interpretabilidad.
+
+![Matriz de confusión del diagnóstico](img/diagnostico_confusion.png)
+
+![Recall por clase](img/diagnostico_recall.png)
+
+La confusión más grande es entre insuficiencia cardíaca y neumonía (13 insuf.
+que da como neumonía y 19 al revés). Tiene sentido clínico: las dos cursan con
+taquipnea e hipoxia, y se separan sobre todo por la fiebre. Que el modelo se
+confunda ahí confirma que el dataset sintético no es trivial.
+
+### Con qué validamos
+
+- `tests/test_benchmark.py`: los 5 casos de validación.
+- `tests/test_modelo.py`: umbrales de métricas, que `time` no esté entre las
+  features, y determinismo.
+- `src/tp_mod6/modelo/benchmark.py`: genera el reporte de casos.
+- `artefactos/metrics.json` y `artefactos/diagnostico_metrics.json`: las
+  métricas sobre test.
+- `scripts/graficos_eval.py`: genera los gráficos de arriba.
+
+Se reproduce con `uv run pytest` y `uv run python -m tp_mod6.modelo.benchmark`.
+
+## Hallazgo
+
+Cuando le sacamos la frecuencia respiratoria a un paciente, el riesgo estimado
+subió de 58 % a 82 %. No es un error: el indicador `faltante_RespRate_first`
+es el predictor más fuerte del modelo. Es un caso de missingness informativa, o
+sea que en los datos de UCI el hecho de no medir una vital correlaciona con que
+el paciente esté más grave. Nos pareció un buen ejemplo de por qué conviene
+modelar la ausencia del dato y no solo su valor.
+
+## Técnicas adicionales
+
+Metimos imputación MICE con indicador de faltante, que deja predecir con datos
+incompletos y encima aprovecha la señal de la ausencia. Lo verificamos con el
+caso "dato faltante" del benchmark, que devuelve predicción y reporta los campos
+que faltan.
+
+La clasificación multiclase sintética suma la orientación diagnóstica que después
+alimenta al RAG. La verificamos con las métricas sobre test (0.78, no trivial) y
+con el caso de discriminación de condición del benchmark.
+
+Y agregamos el análisis de fairness por sexo, que está en `metrics.json`.
 
 ## Limitaciones
 
-- El modelo de triaje se entrenó en **población de UCI**: sus probabilidades
-  absolutas no están calibradas para preconsulta ambulatoria. Se usa para el
-  **ordenamiento relativo** de la cola, no como probabilidad literal de muerte.
-- El modelo de diagnóstico es **sintético**: válido como prueba de concepto y
-  para demostrar el flujo, pero **no es una herramienta clínica**. Su salida es
-  orientación para el médico, nunca un diagnóstico.
+El modelo de triaje se entrenó con pacientes de UCI, donde la mortalidad de base
+es alta. Por eso sus probabilidades absolutas no están calibradas para una
+población de preconsulta, y conviene usarlas para ordenar la fila (el ranking
+relativo) más que como probabilidad literal de muerte.
+
+El modelo de diagnóstico es sintético. Sirve como prueba de concepto y para
+mostrar el flujo, pero no es una herramienta clínica: su salida es orientación
+para el médico, nunca un diagnóstico.

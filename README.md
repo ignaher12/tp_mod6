@@ -44,6 +44,7 @@ sistema marca el valor fuera de rango (`valido=false`). Más detalle en
 ```bash
 uv run pytest                               # 5 casos de validación + guardas del modelo
 uv run python -m tp_mod6.modelo.benchmark   # regenera docs/benchmark_resultados.md
+uv run python scripts/graficos_eval.py      # regenera los gráficos de docs/img/
 ```
 
 Evaluación documentada en [docs/benchmark_resultados.md](docs/benchmark_resultados.md)
