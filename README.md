@@ -43,7 +43,7 @@ uv run python demo/server.py
 - **http://127.0.0.1:8000/docs** — API con documentación interactiva (Swagger)
 
 Caso exitoso: llamar al paciente #1 (Héctor, P001) y confirmar → banda
-**AMARILLO**, orientación **Neumonía** y los antecedentes N002, N004 y N001.
+**ROJO**, orientación **Neumonía** y los antecedentes N002, N004 y N001.
 Caso problemático: editar su temperatura a `65` → el sistema marca el valor
 fuera de rango (`valido=false`). Caso sin antecedentes: el paciente #8 (Tomás,
 P008). Más detalle en [demo/README.md](demo/README.md).

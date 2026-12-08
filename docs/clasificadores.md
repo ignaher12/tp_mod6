@@ -41,28 +41,63 @@ llenado. Primero se usó `IterativeImputer` (MICE), que estima cada vital faltan
 a partir de las demás. Predice igual (AUC test 0,701 contra 0,703), pero sin límites
 extrapola valores absurdos en combinaciones poco comunes: para un paciente de prueba
 estimó un peso de 122 kg, y 189 kg con otra frecuencia respiratoria. Por eso se
-cambió a la mediana, que es estable y fácil de explicar. Se conserva además un **indicador de "faltante"** por
-variable, porque resultó predictivo (ver hallazgo).
+cambió a la mediana, que es estable y fácil de explicar. Se conserva además un **indicador de "faltante"**
+para FR, SpO₂, presión, glucemia y peso, porque resultó predictivo (ver hallazgo).
+
+### Modelo
+`construir_pipeline_triaje()` en `src/tp_mod6/modelo/pipeline_triaje.py`. Se eligió con
+validación cruzada 5×5 sobre el 80 % de entrenamiento; los 16 intentos están en
+[experimentos/triaje/README.md](../experimentos/triaje/README.md).
+
+| Dato | Transformación (después de la mediana) |
+|---|---|
+| Edad, sexo | el valor |
+| Glasgow | 5 categorías (3, 4-8, 9-12, 13-14, 15): 4 columnas, 3 es la referencia |
+| FC, temperatura, FR, SpO₂, PAS, PAD, glucemia, peso | spline cúbico, 3 nudos en cuantiles (4 columnas) |
+| FR, SpO₂, PAS, glucemia, peso | además, un indicador de "no se midió" |
+
+Después, `StandardScaler` y `LogisticRegression(C=0.02)` sin pesos por clase. Son 43
+columnas y cada una depende de un solo dato, así que la explicación sigue siendo
+exacta: el aporte de un dato es la suma de coeficiente × columna escalada sobre sus
+columnas (`explicacion.py`).
+
+- **Splines:** el riesgo de la FC, la temperatura y la presión tiene forma de U. Una
+  recta no puede subir en los dos extremos; un spline sí.
+- **Glasgow en categorías:** el riesgo no es monótono. Glasgow 3 tiene 11 % de
+  mortalidad (en esta UCI es sobre todo el paciente sedado tras una cirugía), 5 tiene
+  44 % y 15, 11 %.
+- **C = 0,02:** con C = 1 los splines sobreajustaban (brecha entre entrenamiento y
+  validación de 0,054); con C = 0,02, 0,027.
+- **Sin `class_weight="balanced"`:** ese peso subía la probabilidad media 0,32 por
+  encima de la tasa real. Sin él, las probabilidades están calibradas (pendiente de
+  calibración 1,03 en validación cruzada) y el Brier baja de 0,224 a 0,112.
 
 ### Resultados (test, 20 %)
-| Modelo | Umbral | Recall (fallece) | Precisión | ROC-AUC |
-|---|---|---|---|---|
-| Regresión Logística (primario) | 0.5 | 0.68 | 0.22 | **0.70** |
-| Regresión Logística | Youden (~0.52) | 0.65 | 0.23 | 0.70 |
-| HistGradientBoosting (comparación) | 0.5 | 0.26 | 0.27 | 0.69 |
+| Modelo | Umbral | Recall (fallece) | Precisión | ROC-AUC | Brier |
+|---|---|---|---|---|---|
+| Regresión Logística (primario) | Youden (~0.13) | 0.74 | 0.25 | **0.75** | 0.109 |
+| Regresión Logística | 0.5 | 0.05 | 0.50 | 0.75 | 0.109 |
+| Modelo anterior (imputación + escalado, clases balanceadas) | Youden (~0.52) | 0.65 | 0.23 | 0.70 | 0.225 |
+| HistGradientBoosting (comparación) | 0.5 | 0.26 | 0.27 | 0.69 | |
 
 Métrica priorizada: **recall de la clase "fallece"** (el error costoso es
 mandar a casa a alguien grave). Números exactos en `artefactos/metrics.json`.
+El umbral bajó de 0,52 a 0,13 porque las probabilidades ahora están calibradas: con
+umbral 0,5 casi no se marca a nadie, porque pocos pacientes llegan al 50 %. En
+validación cruzada, la ROC-AUC sube de 0,680 a 0,716; en la prueba, de 0,703 a 0,747
+(IC 95 % de la diferencia, 0,013 a 0,075).
 
 Matriz de confusión (umbral Youden, test n=720):
 
 | Real \ Predicho | Sobrevive | Fallece |
 |---|---|---|
-| **Sobrevive** | 408 | 211 |
-| **Fallece** | 38 | 63 |
+| **Sobrevive** | 395 | 224 |
+| **Fallece** | 26 | 75 |
 
 ![Curva ROC del triaje](img/triaje_roc.png)
 ![Matriz de confusión del triaje](img/triaje_confusion.png)
+![Calibración del triaje](img/triaje_calibracion.png)
+![Curva de aprendizaje del triaje](img/triaje_curva_aprendizaje.png)
 
 ### Bandas de triaje
 A partir del umbral de Youden se definen tres bandas sobre la probabilidad:
@@ -73,21 +108,27 @@ A partir del umbral de Youden se definen tres bandas sobre la probabilidad:
 La fila se ordena por `probabilidad` descendente para el ordenamiento fino.
 
 ### Fairness (extensión)
-Recall de la clase "fallece" por sexo (umbral Youden): **mujer ≈ 0.66**,
-**hombre ≈ 0.65**. Brecha pequeña; se reporta como análisis de subgrupos.
+Recall de la clase "fallece" por sexo (umbral Youden): **mujer ≈ 0.70** (53 muertes),
+**hombre ≈ 0.79** (48 muertes). Con el modelo anterior era 0.66 y 0.65. Las mujeres no
+pierden, pero la brecha crece a 0.09 (unas 4 muertes): la mejora del modelo nuevo es
+mayor en hombres (ROC-AUC en validación cruzada de 0.687 a 0.741) que en mujeres (de
+0.673 a 0.682). Se reporta como análisis de subgrupos.
 
 ### Hallazgo concreto
-El predictor más fuerte (mayor |coef|) es **`faltante_RespRate_first`**: que
+El dato que más mueve el puntaje (mayor desvío de su aporte en el entrenamiento,
+`aporte_tipico_lr` en `metrics.json`) es **`faltante_RespRate_first`**: que
 *no se haya medido* la frecuencia respiratoria es más informativo que su valor.
 Es un caso de **missingness informativa** (la decisión de medir correlaciona con
 la gravedad). Documentarlo es parte del valor del trabajo.
 
 ### Limitación importante
 El modelo se entrenó sobre **población de UCI**, donde la mortalidad basal es
-alta (14 %). Por eso sus **probabilidades absolutas no están calibradas** para
-una población de preconsulta ambulatoria (tienden a sobreestimar). **Se usa para
+alta (14 %). Sus probabilidades están **calibradas para esa población**, no para
+una de preconsulta ambulatoria (ahí tenderían a sobreestimar). **Se usa para
 el *ordenamiento relativo* del triaje (ranking), no como probabilidad literal de
-muerte.** Calibrarlo requeriría datos de la población objetivo real.
+muerte.** Calibrarlo para la preconsulta requeriría datos de esa población. Los
+splines extrapolan en línea recta fuera del rango de entrenamiento: un valor
+imposible (temperatura 65) da un riesgo muy alto; se marca como fuera de rango.
 
 ---
 
@@ -185,7 +226,7 @@ datos = SignosVitales(
 )
 
 predecir_riesgo(datos)
-# PrediccionRiesgo(probabilidad=0.5123, banda='AMARILLO', prioridad=2,
+# PrediccionRiesgo(probabilidad=0.2486, banda='ROJO', prioridad=1,
 #   features_faltantes=[], fuera_de_rango=[], valido=True)
 
 predecir_riesgo(datos.model_copy(update={"temperatura": 65})).fuera_de_rango

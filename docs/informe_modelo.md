@@ -47,8 +47,27 @@ en combinaciones poco comunes inventaba valores absurdos (un peso de 189 kg) sin
 predecir mejor, así que pasamos a la mediana. Ese
 indicador terminó siendo lo más predictivo del modelo (ver el hallazgo).
 
+Después mejoramos la forma del modelo con experimentos de validación cruzada
+([experimentos/triaje/README.md](../experimentos/triaje/README.md)). Sigue siendo una
+regresión logística y una suma de aportes, uno por dato, pero:
+
+- cada signo vital pasa por un spline cúbico (una curva suave con 3 nudos), porque la
+  frecuencia cardíaca, la temperatura y la presión tienen riesgo en U: sube cuando el
+  valor es muy bajo y cuando es muy alto;
+- el Glasgow va en 5 categorías (3, 4-8, 9-12, 13-14, 15), porque el riesgo no es
+  monótono: un Glasgow 3 es casi siempre un paciente sedado tras una cirugía (11 % de
+  mortalidad) y un 5, un daño neurológico grave (44 %);
+- el indicador de "no se midió" queda solo para FR, SpO₂, presión, glucemia y peso;
+- la penalización es más fuerte (C = 0,02), para que los splines no sobreajusten;
+- sacamos `class_weight="balanced"`. Ese peso subía todas las probabilidades unos 32
+  puntos por encima de la tasa real. Sin él, las probabilidades están calibradas: de
+  cada 100 pacientes con 20 %, mueren unos 20.
+
 El umbral de corte lo elegimos con el índice de Youden, que prioriza capturar la
-clase "fallece", y de ahí salen las bandas ROJO, AMARILLO y VERDE.
+clase "fallece", y de ahí salen las bandas ROJO, AMARILLO y VERDE. Como las
+probabilidades ahora están calibradas, el umbral bajó de 0,52 a 0,13: el modelo no
+cambió de opinión sobre quién está más grave, solo dejó de inflar los números. Los
+porcentajes que muestra la página son más bajos por eso.
 
 El diagnóstico lo hicimos con datos sintéticos a propósito. No encontramos un
 dataset real que tuviera las 4 clases con las vitales que capturamos, y taguear
@@ -81,27 +100,45 @@ que es lo que necesitamos para las bandas y para la orientación.
 
 ### Triaje (test: 720 pacientes, 14 % muertes)
 
-| Modelo | Recall (muere) | Precisión | ROC-AUC |
-|---|---|---|---|
-| LogReg, umbral 0.5 | 0.68 | 0.22 | 0.70 |
-| LogReg, umbral Youden (0.52) | 0.65 | 0.23 | 0.70 |
-| HistGradientBoosting (comparación) | 0.26 | 0.27 | 0.69 |
+| Modelo | Recall (muere) | Precisión | ROC-AUC | Brier |
+|---|---|---|---|---|
+| LogReg, umbral Youden (0.13) | 0.74 | 0.25 | 0.75 | 0.109 |
+| LogReg, umbral 0.5 | 0.05 | 0.50 | 0.75 | 0.109 |
+| Modelo anterior, umbral Youden (0.52) | 0.65 | 0.23 | 0.70 | 0.225 |
+| HistGradientBoosting (comparación) | 0.26 | 0.27 | 0.69 | |
 
 La métrica que miramos es el recall de la clase "muere": el error que tenemos que evitar
-es mandar al fondo de la fila a alguien con mucho riesgo de mortalidad. 
-Con el umbral de Youden capturamos el 65 % de los que
-mueren, a costa de muchos falsos positivos (precisión 0.23), que para un triaje
-está bien: preferimos sobre-priorizar. El HistGradientBoosting tiene mejor
+es mandar al fondo de la fila a alguien con mucho riesgo de mortalidad.
+Con el umbral de Youden capturamos el 74 % de los que
+mueren (antes, el 65 %), a costa de muchos falsos positivos (precisión 0.25), que para un triaje
+está bien: preferimos sobre-priorizar. Con umbral 0.5 el modelo casi no marca a nadie,
+porque con probabilidades calibradas pocos pacientes de UCI llegan al 50 %: por eso
+el umbral sale de Youden. El HistGradientBoosting tiene mejor
 precisión pero un recall malo (0.26), por eso nos quedamos con la logística. El
-AUC de 0.70 es modesto, pero es aceptable dado que usamos solo signos vitales, sin análisis de
-laboratorio.
+AUC subió de 0.70 a 0.75 (IC 95 % de la diferencia: 0.013 a 0.075). Con 101 muertes en
+la prueba es un número ruidoso; en validación cruzada la mejora es de 0.68 a 0.72, y eso
+es lo que esperamos para pacientes nuevos. Sigue siendo un AUC modesto, aceptable
+dado que usamos solo signos vitales, sin análisis de laboratorio.
+
+El Brier (error cuadrático de la probabilidad) bajó a la mitad, por la calibración:
+
+![Calibración del triaje](img/triaje_calibracion.png)
+
+Y el modelo nuevo no sobreajusta más que el anterior: con todo el entrenamiento, la
+AUC de entrenamiento queda 0.027 por encima de la de validación (antes, 0.022).
+
+![Curva de aprendizaje del triaje](img/triaje_curva_aprendizaje.png)
 
 ![Curva ROC del triaje](img/triaje_roc.png)
 
 ![Matriz de confusión del triaje](img/triaje_confusion.png)
 
-También miramos fairness: el recall por sexo da 0.66 en mujeres y 0.65 en
-hombres, una brecha chica.
+También miramos fairness, y acá la mejora no es pareja. El recall por sexo da 0.70
+en mujeres (53 muertes) y 0.79 en hombres (48 muertes); con el modelo anterior era
+0.66 y 0.65. Las mujeres no pierden nada, pero la brecha creció de 0.01 a 0.09, unas
+4 muertes. La validación cruzada muestra lo mismo: la ROC-AUC sube de 0.69 a 0.74 en
+hombres y de 0.67 a 0.68 en mujeres. No sabemos todavía qué dato explica la
+diferencia; está anotado en los pendientes del experimento.
 
 ### Diagnóstico (test: 600 muestras)
 
@@ -128,6 +165,10 @@ confunda ahí confirma que el dataset sintético no es trivial.
 - `tests/test_benchmark.py`: los 5 casos de validación.
 - `tests/test_modelo.py`: umbrales de métricas, que `time` no esté entre las
   features, y determinismo.
+- `tests/test_explicacion.py`: que los aportes de cada dato reconstruyan la
+  probabilidad del modelo, en los 9 pacientes de la demo y en 60 de la prueba.
+- `experimentos/triaje/`: la validación cruzada de cada cambio al triaje, las curvas
+  de aprendizaje y la calibración.
 - `src/tp_mod6/modelo/benchmark.py`: genera el reporte de casos.
 - `artefactos/metrics.json` y `artefactos/diagnostico_metrics.json`: las
   métricas sobre test.
@@ -137,8 +178,8 @@ Se reproduce con `uv run pytest` y `uv run python -m tp_mod6.modelo.benchmark`.
 
 ## Hallazgo
 
-Cuando le sacamos la frecuencia respiratoria a un paciente, el riesgo estimado
-subió de 58 % a 82 %. No es un error: el indicador `faltante_RespRate_first`
+Cuando le sacamos la frecuencia respiratoria a un paciente (P009), el riesgo
+estimado subió de 58 % a 73 %. No es un error: el indicador `faltante_RespRate_first`
 es el predictor más fuerte del modelo. Es un caso de MNAR (Missignes not a Random), 
 es decir, que la faltante de datos posiblemente tenga una explicacion a la hora de 
 recabar la informacion del dataset, en este caso, es probable que no medir frecuencia
@@ -148,7 +189,9 @@ Nos pareció un buen ejemplo de por qué conviene modelar la ausencia del dato y
 ## Técnicas adicionales
 
 Metimos imputación por mediana con indicador de faltante, que deja predecir con datos
-incompletos y aprovecha la señal de la ausencia. Lo verificamos con el
+incompletos y aprovecha la señal de la ausencia. Y splines con penalización, que dejan
+que el riesgo suba en los dos extremos de un signo vital sin perder la explicación
+exacta: cada aporte sigue saliendo de un solo dato. Lo verificamos con el
 caso "dato faltante" del benchmark, que devuelve predicción y reporta los campos
 que faltan.
 
@@ -161,9 +204,12 @@ Y agregamos el análisis de fairness por sexo, que está en `metrics.json`.
 ## Limitaciones
 
 El modelo de triaje se entrenó con pacientes de UCI, donde la mortalidad de base
-es alta. Por eso sus probabilidades absolutas no están calibradas para una
-población de preconsulta, y conviene usarlas para ordenar la fila (el ranking
-relativo) más que como probabilidad literal de muerte.
+es alta (14 %). Sus probabilidades están calibradas para esa población, no para una
+de preconsulta, así que conviene usarlas para ordenar la fila (el ranking
+relativo) más que como probabilidad literal de muerte. Los splines extrapolan en
+línea recta fuera de los datos de entrenamiento: un valor imposible (temperatura 65)
+da un riesgo muy alto. El sistema lo marca como fuera de rango y no confiable, pero
+el modelo lo usa igual.
 
 El modelo de diagnostico es sintetico, es una prueba de concepto para mostrar el flujo, 
 logicamente no es una herramienta clinica.
