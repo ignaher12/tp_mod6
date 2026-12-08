@@ -25,7 +25,10 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, SplineTran
 from tp_mod6.modelo import config
 from tp_mod6.modelo.pipeline_triaje import construir_pipeline_triaje
 
-FEATURES = config.MODEL_FEATURES
+from .protocolo import COLUMNAS
+
+FEATURES = COLUMNAS
+RANGOS = {**config.RANGOS, "RespRate_first": (3.0, 80.0)}
 CONTINUAS = [c for c in FEATURES if c not in ("Gender", "GCS_first")]
 
 # Transformación de una columna ya imputada.
@@ -61,14 +64,14 @@ def desvio(lo: float, hi: float) -> Transformacion:
 
 
 def _recortar(X: pd.DataFrame) -> pd.DataFrame:
-    lo = pd.Series({c: config.RANGOS[c][0] for c in X.columns})
-    hi = pd.Series({c: config.RANGOS[c][1] for c in X.columns})
+    lo = pd.Series({c: RANGOS[c][0] for c in X.columns})
+    hi = pd.Series({c: RANGOS[c][1] for c in X.columns})
     return X.clip(lower=lo, upper=hi, axis=1)
 
 
 def _fuera_de_rango_a_faltante(X: pd.DataFrame) -> pd.DataFrame:
-    lo = pd.Series({c: config.RANGOS[c][0] for c in X.columns})
-    hi = pd.Series({c: config.RANGOS[c][1] for c in X.columns})
+    lo = pd.Series({c: RANGOS[c][0] for c in X.columns})
+    hi = pd.Series({c: RANGOS[c][1] for c in X.columns})
     return X.where((X >= lo) & (X <= hi))
 
 
@@ -210,9 +213,9 @@ INDICADORES_SIN_DUPLICADOS = [
     "Weight",
 ]
 
-# Lo que quedó: c17, las transformaciones de c15 sin indicadores (ver decision.tsv).
+# Lo que quedó: c18, las transformaciones de c15 sin indicadores y sin la FR (ver decision.tsv).
 # `tp_mod6.modelo.pipeline_triaje` lo escribe sin esta maquinaria.
-T_FINAL = T14
+T_FINAL = {c: t for c, t in T14.items() if c != "RespRate_first"}
 INDICADORES_C15 = INDICADORES_SIN_DUPLICADOS[1:]
 
 CANDIDATOS: list[Candidato] = [
@@ -369,7 +372,7 @@ CANDIDATOS: list[Candidato] = [
         "c14_simple_C0.02",
         "el indicador de FC marca a 50 pacientes sin ninguna vital (mortalidad 6 %): con tan pocos "
         "casos su coeficiente puede ser ruido",
-        lambda: pipeline_aditivo(T_FINAL, INDICADORES_C15, C=0.02, class_weight=None),
+        lambda: pipeline_aditivo(T14, INDICADORES_C15, C=0.02, class_weight=None),
     ),
     Candidato(
         "c16_peso_lineal",
@@ -385,12 +388,19 @@ CANDIDATOS: list[Candidato] = [
         "los indicadores codifican la costumbre de la UCI de no anotar la FR (falta en el 72 %, "
         "mortalidad 16 % sin anotar y 7 % anotada); el formulario siempre la pide: cambio de "
         "población, no señal del paciente",
+        lambda: pipeline_aditivo(T14, [], C=0.02, class_weight=None),
+    ),
+    Candidato(
+        "c18_sin_fr",
+        "c17_sin_indicadores",
+        "sin indicadores, la curva de la FR sale solo del 28 % que la tenía anotada y baja el riesgo "
+        "con FR alta (32 rpm -0,22 de logit, 40 rpm -0,46): no se traslada al formulario",
         lambda: pipeline_aditivo(T_FINAL, [], C=0.02, class_weight=None),
     ),
     Candidato(
         "final",
-        "c17_sin_indicadores",
-        "control: pipeline_triaje.construir_pipeline_triaje, el modelo que se entrega, es c17",
+        "c18_sin_fr",
+        "control: pipeline_triaje.construir_pipeline_triaje, el modelo que se entrega, es c18",
         construir_pipeline_triaje,
     ),
     Candidato(

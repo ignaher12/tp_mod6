@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from tp_mod6.contratos import SignosVitales
 from tp_mod6.modelo import config
+from tp_mod6.modelo import predecir_riesgo
 from tp_mod6.modelo.benchmark import evaluar
 from tp_mod6.modelo.diagnostico import config as dcfg
 from tp_mod6.modelo.diagnostico.train import MetricasDiagnostico
@@ -22,6 +23,19 @@ def test_determinismo() -> None:
         presion_diastolica=85, glasgow=15, glucemia=150, peso=80,
     )
     assert evaluar(entrada)["prob"] == evaluar(entrada)["prob"]
+
+
+def test_triaje_no_usa_la_frecuencia_respiratoria() -> None:
+    # c18: la FR solo la usa el diagnóstico; ni cambia el riesgo ni se informa como faltante.
+    base = SignosVitales(
+        edad=70, sexo=1, frecuencia_cardiaca=95, temperatura=37.0, saturacion_o2=92,
+        presion_sistolica=140, presion_diastolica=85, glasgow=15, glucemia=150, peso=80,
+    )
+    sin_fr = predecir_riesgo(base)
+    con_fr = predecir_riesgo(base.model_copy(update={"frecuencia_respiratoria": 200}))
+    assert sin_fr.probabilidad == con_fr.probabilidad
+    assert "frecuencia_respiratoria" not in sin_fr.features_faltantes
+    assert con_fr.valido and not con_fr.fuera_de_rango
 
 
 def test_metricas_triaje() -> None:

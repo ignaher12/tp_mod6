@@ -28,12 +28,13 @@ RANDOM_STATE = 42
 
 # --- Features del modelo (columnas crudas del dataset) --------------------
 # Orden canonico: el pipeline espera exactamente estas columnas en este orden.
+# La frecuencia respiratoria no está: en PhysioNet solo la tiene anotada el 28 % y su curva
+# aprendida baja el riesgo con FR alta (decisión c18). El formulario la pide para el diagnóstico.
 MODEL_FEATURES: list[str] = [
     "Age",
     "Gender",
     "HR_first",
     "Temp_first",
-    "RespRate_first",
     "SaO2_first",
     "NISysABP_first",
     "NIDiasABP_first",
@@ -49,7 +50,6 @@ UI_TO_MODEL: dict[CampoVital, str] = {
     "sexo": "Gender",  # 0 = mujer, 1 = hombre (codificacion del dataset)
     "frecuencia_cardiaca": "HR_first",
     "temperatura": "Temp_first",
-    "frecuencia_respiratoria": "RespRate_first",
     "saturacion_o2": "SaO2_first",
     "presion_sistolica": "NISysABP_first",
     "presion_diastolica": "NIDiasABP_first",
@@ -66,7 +66,6 @@ RANGOS: dict[str, tuple[float, float]] = {
     "Gender": (0, 1),
     "HR_first": (20, 300),
     "Temp_first": (25, 45),
-    "RespRate_first": (3, 80),
     "SaO2_first": (40, 100),
     "NISysABP_first": (40, 300),
     "NIDiasABP_first": (20, 200),

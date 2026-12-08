@@ -1,4 +1,4 @@
-"""Chequeos de sobreajuste y evaluación sobre el 20 % de prueba: línea de base, c15 y final (c17).
+"""Chequeos de sobreajuste y evaluación sobre el 20 % de prueba: línea de base, c15, c17 y final (c18).
 
 Uso:
     uv run python -m experimentos.triaje.final
@@ -45,18 +45,24 @@ from tp_mod6.modelo import config
 from tp_mod6.modelo.explicacion import explicar
 from tp_mod6.modelo.pipeline_triaje import construir_pipeline_triaje
 
-from .candidatos import INDICADORES_C15, T_FINAL, construir_pipeline_base, pipeline_aditivo
+from .candidatos import INDICADORES_C15, T14, construir_pipeline_base, pipeline_aditivo
 from .protocolo import Particion, particion, pendiente_calibracion, validacion_cruzada
 
 IMG = config.PROJECT_ROOT / "docs" / "img"
 SALIDA = Path(__file__).with_name("resultados_final.json")
 MODELOS: dict[str, Callable[[], Pipeline]] = {
     "base": construir_pipeline_base,
-    "c15": lambda: pipeline_aditivo(T_FINAL, INDICADORES_C15, C=0.02, class_weight=None),
+    "c15": lambda: pipeline_aditivo(T14, INDICADORES_C15, C=0.02, class_weight=None),
+    "c17": lambda: pipeline_aditivo(T14, [], C=0.02, class_weight=None),
     "final": construir_pipeline_triaje,
 }
-NOMBRES = {"base": "Línea de base", "c15": "c15, con indicadores", "final": "Final, sin indicadores"}
-COLORES = {"base": "#f47230", "c15": "#999999", "final": "#257de0"}
+NOMBRES = {
+    "base": "Línea de base",
+    "c15": "c15, con indicadores",
+    "c17": "c17, con FR",
+    "final": "Final (c18), sin FR",
+}
+COLORES = {"base": "#f47230", "c15": "#999999", "c17": "#9b6dd6", "final": "#257de0"}
 TINTA = "#333333"
 GRILLA = "#e5e5e5"
 N_BOOTSTRAP = 2000

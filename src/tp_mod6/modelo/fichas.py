@@ -60,7 +60,9 @@ def ficha_triaje() -> FichaModelo:
         predice="La probabilidad de morir durante la internación (In-hospital_death). "
         "Con ella se asigna la banda de triaje y se ordena la sala.",
         datos="Reales: pacientes de terapia intensiva del PhysioNet/CinC Challenge 2012. "
-        "Se usa el primer valor de cada signo vital, el que habría al llegar.",
+        "Se usa el primer valor de cada signo vital, el que habría al llegar. La frecuencia "
+        "respiratoria no se usa: solo estaba anotada en el 28 % de los pacientes, y en ellos el "
+        "riesgo bajaba con la respiración rápida. La usa el modelo de diagnóstico.",
         sintetico=False,
         fuente=ds.fuente,
         muestras=f"{ds.n_total} pacientes: {ds.n_train} para entrenar y "

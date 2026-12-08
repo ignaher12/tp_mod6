@@ -97,8 +97,10 @@ class Sistema(BaseModel):
     diagnostico: FichaModelo
     rangos: dict[CampoVital, tuple[float, float]]
     """Rango válido de cada dato del formulario."""
+    campos_triaje: list[CampoVital]
+    """Datos que usa el modelo de triaje."""
     campos_diagnostico: list[CampoVital]
-    """Datos que usa el modelo de diagnóstico. El triaje usa todos."""
+    """Datos que usa el modelo de diagnóstico."""
     diagnosticos: dict[Diagnostico, NombreDiagnostico]
     busqueda: ConfigBusqueda
 
@@ -157,7 +159,11 @@ CASOS = {c.id_paciente: c for c in cargar_casos()}
 SISTEMA = Sistema(
     triaje=ficha_triaje(),
     diagnostico=ficha_diagnostico(),
-    rangos={config_triaje.MODEL_TO_UI[c]: r for c, r in config_triaje.RANGOS.items()},
+    rangos={
+        **{config_diagnostico.MODEL_TO_UI[c]: r for c, r in config_diagnostico.RANGOS.items()},
+        **{config_triaje.MODEL_TO_UI[c]: r for c, r in config_triaje.RANGOS.items()},
+    },
+    campos_triaje=list(config_triaje.UI_TO_MODEL),
     campos_diagnostico=list(config_diagnostico.UI_TO_MODEL),
     diagnosticos={d: NombreDiagnostico(nombre=d.nombre, corto=d.corto) for d in Diagnostico},
     busqueda=ConfigBusqueda(

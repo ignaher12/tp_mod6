@@ -1,4 +1,4 @@
-"""Pipeline del modelo de triaje (candidato c17 de experimentos/triaje/decision.tsv).
+"""Pipeline del modelo de triaje (candidato c18 de experimentos/triaje/decision.tsv).
 
 Vive en su propio módulo porque `modelo.pkl` guarda una referencia a `_categoria_glasgow`: tiene
 que poder importarse igual al entrenar (`python -m tp_mod6.modelo.train`) y al predecir.
@@ -27,7 +27,7 @@ def _categoria_glasgow(x: np.ndarray) -> np.ndarray:
 
 
 def _transformador(columna: str) -> BaseEstimator:
-    """Edad y sexo: el valor. Glasgow: 4 columnas, una por categoría (3 es la referencia). Las 8
+    """Edad y sexo: el valor. Glasgow: 4 columnas, una por categoría (3 es la referencia). Las 7
     vitales continuas: spline cúbico con 3 nudos en cuantiles (4 columnas), para que el riesgo
     pueda subir en los dos extremos."""
     if columna in LINEALES:
@@ -47,10 +47,10 @@ def construir_pipeline_triaje() -> Pipeline:
 
     `variables` tiene un transformador por dato, con el nombre de la columna: mediana del
     entrenamiento -> transformación. Que un dato falte no es una columna aparte: en la UCI de
-    PhysioNet, no anotar la frecuencia respiratoria predice más mortalidad, y el formulario siempre
-    la pide (decisión c17). Después, escalado y regresión logística con C=0.02 y sin pesos por clase, así las
-    probabilidades quedan calibradas. Se eligió con validación cruzada: ver
-    experimentos/triaje/README.md.
+    PhysioNet eso dependía de cómo se anotaba, y el formulario siempre pide los datos (decisión
+    c17). La frecuencia respiratoria no entra (decisión c18). Después, escalado y regresión
+    logística con C=0.02 y sin pesos por clase, así las probabilidades quedan calibradas. Se
+    eligió con validación cruzada: ver experimentos/triaje/README.md.
     """
     columnas = [
         (c, make_pipeline(SimpleImputer(strategy="median"), _transformador(c)), [c])

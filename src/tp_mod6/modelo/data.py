@@ -10,9 +10,11 @@ from . import config
 
 
 def cargar_datos(
-    x_path: Path = config.X_PATH, y_path: Path = config.Y_PATH
+    x_path: Path = config.X_PATH,
+    y_path: Path = config.Y_PATH,
+    columnas: list[str] = config.MODEL_FEATURES,
 ) -> tuple[pd.DataFrame, pd.Series]:
-    """Devuelve (X, y) con las features del modelo y el target binario.
+    """Devuelve (X, y) con `columnas` (por defecto, las features del modelo) y el target binario.
 
     No imputa ni escala: los NaN se conservan para que el pipeline
     (imputer) o el modelo nativo (HistGradientBoosting) los manejen.
@@ -27,11 +29,11 @@ def cargar_datos(
     X_full = pd.read_csv(x_path)
     y = pd.read_csv(y_path)[config.TARGET].astype(int)
 
-    faltantes = [c for c in config.MODEL_FEATURES if c not in X_full.columns]
+    faltantes = [c for c in columnas if c not in X_full.columns]
     if faltantes:
         raise KeyError(f"Columnas ausentes en el dataset: {faltantes}")
 
-    X = X_full[config.MODEL_FEATURES].copy()
+    X = X_full[columnas].copy()
     return X, y
 
 

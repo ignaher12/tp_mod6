@@ -21,6 +21,21 @@ from sklearn.model_selection import RepeatedStratifiedKFold, cross_validate, tra
 from tp_mod6.modelo import config
 from tp_mod6.modelo.data import cargar_datos
 
+# Las 11 columnas con que se evaluaron c1 a c17, en su orden: las del modelo entregado más la FR,
+# que c18 sacó. Cada pipeline elige las suyas por nombre.
+COLUMNAS = [
+    "Age",
+    "Gender",
+    "HR_first",
+    "Temp_first",
+    "RespRate_first",
+    "SaO2_first",
+    "NISysABP_first",
+    "NIDiasABP_first",
+    "GCS_first",
+    "Glucose_first",
+    "Weight",
+]
 N_PLIEGUES = 5
 N_REPETICIONES = 5
 N_EVALUACIONES = N_PLIEGUES * N_REPETICIONES
@@ -35,8 +50,8 @@ class Particion:
 
 
 def particion() -> Particion:
-    """La misma partición 80/20 que usa `train.py`."""
-    X, y = cargar_datos()
+    """La misma partición 80/20 que usa `train.py`, con las 11 `COLUMNAS`."""
+    X, y = cargar_datos(columnas=COLUMNAS)
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, stratify=y, random_state=config.RANDOM_STATE
     )

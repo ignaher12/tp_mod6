@@ -20,15 +20,15 @@ from sklearn.model_selection import train_test_split
 
 from tp_mod6.modelo import config
 
-from .candidatos import INDICADORES_C15, T_FINAL, Transformacion, pipeline_aditivo, spline
-from .protocolo import Particion, comparar, evaluar
+from .candidatos import INDICADORES_C15, T14, Transformacion, pipeline_aditivo, spline
+from .protocolo import COLUMNAS, Particion, comparar, evaluar
 
 
 def _particion_extendida() -> Particion:
     """Misma partición que `protocolo.particion()`: depende solo de `y` y de la semilla."""
     X_full = pd.read_csv(config.X_PATH)
     y = pd.read_csv(config.Y_PATH)[config.TARGET].astype(int)
-    X = X_full[config.MODEL_FEATURES].copy()
+    X = X_full[COLUMNAS].copy()
     altura = X_full["Height"].where(X_full["Height"].between(120, 220))
     X["Height"] = altura
     X["IMC"] = X["Weight"] / (altura / 100) ** 2
@@ -50,12 +50,12 @@ def main() -> None:
     warnings.filterwarnings("ignore", category=FutureWarning)
     datos = _particion_extendida()
     print(f"Altura válida en train: {datos.X_train['Height'].notna().mean():.0%}")
-    final = evaluar(_modelo(T_FINAL, INDICADORES_C15), datos)
-    sin_pas = {k: v for k, v in T_FINAL.items() if k not in ("NISysABP_first", "NIDiasABP_first")}
+    final = evaluar(_modelo(T14, INDICADORES_C15), datos)
+    sin_pas = {k: v for k, v in T14.items() if k not in ("NISysABP_first", "NIDiasABP_first")}
     variantes: dict[str, BaseEstimator] = {
-        "+ altura": _modelo({**T_FINAL, "Height": spline(3)}, [*INDICADORES_C15, "Height"]),
+        "+ altura": _modelo({**T14, "Height": spline(3)}, [*INDICADORES_C15, "Height"]),
         "+ IMC (en lugar de peso)": _modelo(
-            {**{k: v for k, v in T_FINAL.items() if k != "Weight"}, "IMC": spline(3)},
+            {**{k: v for k, v in T14.items() if k != "Weight"}, "IMC": spline(3)},
             [*INDICADORES_C15, "IMC"],
         ),
         "presión invasiva si falta la de manguito": _modelo(

@@ -467,14 +467,14 @@ function renderForm(){
     body.querySelectorAll("[data-pid]").forEach(b=>b.addEventListener("click",()=>callPatient(b.dataset.pid)));
     return;
   }
-  const rng=SISTEMA.rangos, enDx=new Set(SISTEMA.campos_diagnostico);
+  const rng=SISTEMA.rangos, enTr=new Set(SISTEMA.campos_triaje), enDx=new Set(SISTEMA.campos_diagnostico);
   $("#fp-title").textContent=actual.nombre;
   $("#fp-mini").textContent=`${actual.id} · ${actual.descripcion}`;
   body.innerHTML=`<form id="form" novalidate><div id="f-warn"></div><div class="form-grid">
     <div class="field full"><label for="f_motivo">Motivo de consulta <span class="req">· obligatorio</span></label>
       <textarea id="f_motivo" rows="3">${esc(actual.motivo_consulta)}</textarea>
       <span class="fh">Lo escribe el paciente. Lo usa la búsqueda de antecedentes.</span></div>
-    ${CAMPOS.map(c=>{const v=actual[c.k]??""; const solo=enDx.has(c.k)?"":' <span class="unit">· solo triaje</span>';
+    ${CAMPOS.map(c=>{const v=actual[c.k]??""; const solo=!enDx.has(c.k)?' <span class="unit">· solo triaje</span>':!enTr.has(c.k)?' <span class="unit">· solo diagnóstico</span>':"";
       if(c.sel) return `<div class="field"><label for="f_${c.k}">${c.l}</label>
         <select id="f_${c.k}" data-k="${c.k}">${c.sel.map(o=>`<option value="${o[0]}" ${String(v)===o[0]?'selected':''}>${o[1]}</option>`).join("")}</select></div>`;
       const [lo,hi]=rng[c.k];
@@ -592,7 +592,7 @@ function renderScene(){
     const est=[ut&&`triaje ${valorTxt(k,ut.valor_usado)}`, ud&&`diagnóstico ${valorTxt(k,ud.valor_usado)}`].filter(Boolean).join(", ");
     return `<dt>${esc(CAMPO[k].l)}</dt><dd>no cargado · el modelo usó un valor estimado (${est})</dd>`;}).join("");
   const filasFuera=fuera.map(o=>`<dt class="bad-t">${esc(CAMPO[o.campo].l)}</dt><dd class="bad-t">${valorTxt(o.campo,o.valor)}: fuera de rango (${num(o.minimo)} a ${num(o.maximo)} ${CAMPO[o.campo].u}). El resultado no es confiable.</dd>`).join("");
-  const cargados=CAMPOS.length-t.features_faltantes.length;
+  const cargados=CAMPOS.length-faltan.length;
   const r1=fuera.length
     ? `<span class="bad-t">Dato fuera de rango: ${fuera.map(o=>`${esc(CAMPO[o.campo].l)} ${valorTxt(o.campo,o.valor)}`).join(", ")}. El resultado no es confiable.</span>`
     : `<span class="ok">Motivo ✓</span> · ${cargados} de ${CAMPOS.length} datos cargados${faltan.length?` · <span style="color:var(--amarillo);font-weight:600">${faltan.length} estimado${faltan.length>1?"s":""}</span>`:""}`;

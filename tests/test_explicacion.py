@@ -68,6 +68,6 @@ def test_dato_no_cargado_usa_un_valor_estimado() -> None:
     p008 = next(p for p in PACIENTES if p.id_paciente == "P008")
     aportes = {a.campo: a for a in explicar_riesgo(p008).aportes}
 
-    assert aportes["frecuencia_respiratoria"].valor is None
-    assert 3 <= aportes["frecuencia_respiratoria"].valor_usado <= 80
+    assert aportes["peso"].valor is None
+    assert 20 <= aportes["peso"].valor_usado <= 400
     assert aportes["temperatura"].valor == aportes["temperatura"].valor_usado == 37.3

@@ -82,14 +82,12 @@ CASOS: list[Caso] = [
     Caso(
         id="dato_faltante",
         categoria="Dato faltante",
-        # mismo paciente pero sin FR ni SpO2
-        entrada=_GRAVE.model_copy(
-            update={"frecuencia_respiratoria": None, "saturacion_o2": None}
-        ),
-        esperado="Devuelve predicción e informa los datos faltantes (FR y SpO2)",
+        # mismo paciente pero sin SpO2 ni glucemia
+        entrada=_GRAVE.model_copy(update={"saturacion_o2": None, "glucemia": None}),
+        esperado="Devuelve predicción e informa los datos faltantes (SpO2 y glucemia)",
         check=lambda r: (
-            "frecuencia_respiratoria" in r["faltantes"]
-            and "saturacion_o2" in r["faltantes"]
+            "saturacion_o2" in r["faltantes"]
+            and "glucemia" in r["faltantes"]
             and r["valido"] and 0.0 <= r["prob"] <= 1.0
         ),
     ),
@@ -130,7 +128,7 @@ def _resumen_entrada(e: SignosVitales) -> str:
     orden: list[tuple[CampoVital, str]] = [
         ("edad", ""), ("frecuencia_cardiaca", "lpm"), ("temperatura", "°C"),
         ("frecuencia_respiratoria", "rpm"), ("saturacion_o2", "%"),
-        ("presion_sistolica", "sis"), ("glasgow", "GCS"),
+        ("presion_sistolica", "sis"), ("glasgow", "GCS"), ("glucemia", "mg/dL"),
     ]
     valores = e.valores()
     partes = [f"{v:g}{u}" for k, u in orden if (v := valores[k]) is not None]
