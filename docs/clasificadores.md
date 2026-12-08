@@ -184,10 +184,15 @@ predecir_riesgo(datos)
 #  'features_faltantes': [], 'fuera_de_rango': [], 'valido': True}
 
 predecir_diagnostico(datos)
-# {'probabilidades': {'Ninguna de las anteriores': .., 'Neumonía': ..,
-#                     'Insuficiencia cardíaca': .., 'Accidente cerebrovascular (ACV)': ..},
-#  'prediccion': 'Neumonía', 'confianza': 0.96, ..., 'nota': 'Orientacion ...'}
+# PrediccionDiagnostico(
+#   probabilidades={Diagnostico.NINGUNA: .., Diagnostico.NEUMONIA: ..,
+#                   Diagnostico.INSUFICIENCIA_CARDIACA: .., Diagnostico.ACV: ..},
+#   features_faltantes=[], fuera_de_rango=[])
+# Calculados: .prediccion (Diagnostico.NEUMONIA), .confianza (0.96), .valido (True)
 ```
+
+`PrediccionDiagnostico` está definido en `src/tp_mod6/contratos.py`, el archivo de
+tipos que comparte con el RAG.
 
 Claves amigables aceptadas: `edad, sexo, frecuencia_cardiaca, temperatura,
 frecuencia_respiratoria, saturacion_o2, presion_sistolica, presion_diastolica,

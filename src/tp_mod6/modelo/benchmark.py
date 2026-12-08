@@ -44,8 +44,8 @@ def evaluar(entrada: dict[str, object]) -> Resultado:
         valido=cast(bool, t["valido"]),
         faltantes=cast("list[str]", t["features_faltantes"]),
         fuera=cast("list[str]", t["fuera_de_rango"]),
-        dx_top=cast(str, d["prediccion"]),
-        confianza=cast(float, d["confianza"]),
+        dx_top=d.prediccion.nombre,
+        confianza=d.confianza,
     )
 
 

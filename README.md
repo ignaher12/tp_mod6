@@ -61,18 +61,23 @@ e [docs/informe_modelo.md](docs/informe_modelo.md).
 El modelo expone interfaces estables en `src/tp_mod6/modelo/`:
 
 ```python
-from tp_mod6.modelo import predecir_riesgo, predecir_diagnostico, predecir
+from tp_mod6.modelo import predecir_diagnostico
+from tp_mod6.rag.busqueda import buscar_antecedentes
 
-predecir_diagnostico(datos)["probabilidades"]
-# {"Neumonía": .., "Insuficiencia cardíaca": ..,
-#  "Accidente cerebrovascular (ACV)": .., "Ninguna de las anteriores": ..}
+p = predecir_diagnostico(datos)      # PrediccionDiagnostico
+p.probabilidades                     # {Diagnostico.NEUMONIA: 0.92, ...}
+p.prediccion, p.confianza            # Diagnostico.NEUMONIA, 0.92
+
+buscar_antecedentes(
+    indice, id_paciente, motivo_consulta,
+    diagnosticos=p.diagnosticos_a_buscar(),
+)
 ```
 
-- Las claves de `probabilidades` son los `.nombre` del enum compartido
-  `Diagnostico` (`src/tp_mod6/contratos.py`): se matchean con `Diagnostico.X.nombre`
-  sin hardcodear texto.
-- El RAG toma la condición más probable para orientar la búsqueda de notas del
-  paciente y aplica su propio umbral de confianza.
+- `predecir_diagnostico()` devuelve un `PrediccionDiagnostico`, definido en
+  `src/tp_mod6/contratos.py`. Las probabilidades usan `Diagnostico` como clave.
+- `diagnosticos_a_buscar()` devuelve las enfermedades con probabilidad de al menos
+  20 %, de más a menos probable, sin incluir `NINGUNA`. Es la entrada del RAG.
 - `predecir(datos)` devuelve triaje + diagnóstico juntos (lo que consume el agente).
 
 La demo muestra el flujo completo hasta donde se enchufa el RAG.

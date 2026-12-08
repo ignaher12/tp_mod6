@@ -13,6 +13,8 @@ from typing import Any
 import joblib
 import pandas as pd
 
+from tp_mod6.contratos import Diagnostico, PrediccionDiagnostico
+
 from . import config
 
 
@@ -58,7 +60,7 @@ def _validar(valores: dict[str, float]) -> tuple[list[str], list[str]]:
     return faltantes, fuera
 
 
-def predecir_diagnostico(datos_paciente: dict[str, object]) -> dict[str, object]:
+def predecir_diagnostico(datos_paciente: dict[str, object]) -> PrediccionDiagnostico:
     """Devuelve probabilidades por condicion para orientacion del medico.
 
     Parametros
@@ -70,14 +72,8 @@ def predecir_diagnostico(datos_paciente: dict[str, object]) -> dict[str, object]
 
     Retorna
     -------
-    dict con:
-        probabilidades : dict   {Neumonía, Paro cardíaco, ACV, Ninguna} -> prob
-        prediccion : str        etiqueta de mayor probabilidad
-        confianza : float       probabilidad de la clase predicha
-        features_faltantes : list
-        fuera_de_rango : list
-        valido : bool
-        nota : str              recordatorio de que es orientativo/sintetico
+    PrediccionDiagnostico (ver tp_mod6.contratos): probabilidad de cada
+    Diagnostico, datos faltantes y datos fuera de rango.
     """
     modelo, meta = _cargar_modelo()
 
@@ -91,19 +87,11 @@ def predecir_diagnostico(datos_paciente: dict[str, object]) -> dict[str, object]
     proba = modelo.predict_proba(fila)[0]
     clases_modelo = list(modelo.classes_)
 
-    probs = {
-        config.CLASE_A_ETIQUETA[c]: round(float(proba[clases_modelo.index(c)]), 4)
-        for c in config.CLASES
-    }
-    pred_clase = max(config.CLASES, key=lambda c: proba[clases_modelo.index(c)])
-
-    return {
-        "probabilidades": probs,
-        "prediccion": config.CLASE_A_ETIQUETA[pred_clase],
-        "confianza": probs[config.CLASE_A_ETIQUETA[pred_clase]],
-        "features_faltantes": faltantes,
-        "fuera_de_rango": fuera,
-        "valido": len(fuera) == 0,
-        "nota": "Orientacion diagnostica (modelo sintetico, POC). No es un "
-                "diagnostico; requiere revision del medico.",
-    }
+    return PrediccionDiagnostico(
+        probabilidades={
+            Diagnostico(c): round(float(proba[clases_modelo.index(c)]), 4)
+            for c in config.CLASES
+        },
+        features_faltantes=faltantes,
+        fuera_de_rango=fuera,
+    )

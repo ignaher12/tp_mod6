@@ -38,7 +38,7 @@ El trabajo se divide en dos partes que se desarrollan por separado y se integran
 - **Por qué carpetas y ramas separadas:** así cada uno trabaja sin tocar los archivos del otro, y git no marca conflictos mientras desarrollan.
 - **Por qué un archivo de tipos compartido:** las dos partes se comunican a través de datos (el diagnóstico, las notas). Si ese formato se define una sola vez y los dos lo importan, cualquier diferencia aparece como error apenas se corre el código, y no recién al integrar.
 - **Datos:** los datos inventados que usan las dos partes van en `data/`. El modelo entrenado y otros archivos que se pueden regenerar van en `artefactos/`, que no se sube a git.
-- **Integración:** cada parte se pasa a `main` con un pull request. Todavía no está decidido quién escribe el agente que junta las dos partes (ver [Pendientes](#7-pendientes)).
+- **Integración:** la parte del modelo está terminada y ya está en `main`. Desde ese momento cualquiera puede modificar cualquier parte, incluido el modelo, para integrarlas. El primer cambio fue alinear la salida del modelo con lo que necesita el RAG (sección 4.1).
 
 ## 3. Entorno y herramientas
 
@@ -67,6 +67,23 @@ El modelo es multiclase y predice una de cuatro clases, definidas en `Diagnostic
 
 - **Insuficiencia cardíaca en vez de paro cardíaco.** La primera propuesta era "paro cardíaco". Se descartó porque una persona en paro cardíaco está inconsciente y no puede completar un formulario, así que no tiene sentido predecirlo con esos datos. La insuficiencia cardíaca sí es un motivo de consulta, y como dura años deja muchos antecedentes en el historial.
 - **Una sola definición de las clases.** Los nombres se escriben una vez, en minúscula y sin tildes, para que nunca falle una comparación entre "neumonía" y "neumonia". El nombre para mostrar al médico, con tildes, se obtiene con `Diagnostico.nombre`. Si alguien agrega una clase y no le da nombre para mostrar, Pyrefly marca error.
+
+Además del clasificador de diagnóstico, la parte del modelo incluye un segundo modelo, `predecir_riesgo()`, que estima el riesgo de mortalidad para ordenar la fila de pacientes. El RAG no lo usa. El detalle de los dos modelos está en [clasificadores.md](clasificadores.md) y en [informe_modelo.md](informe_modelo.md).
+
+### 4.1 Salida del modelo
+
+`predecir_diagnostico()` devuelve un `PrediccionDiagnostico`, definido en `contratos.py`:
+
+- `probabilidades`: la probabilidad de cada una de las 4 clases, con `Diagnostico` como clave.
+- `features_faltantes` y `fuera_de_rango`: los datos del formulario que faltaron o que tienen valores imposibles.
+- `prediccion`, `confianza` y `valido` se calculan a partir de los campos anteriores: la clase más probable, su probabilidad, y si todos los datos están dentro de rango.
+- `diagnosticos_a_buscar()` devuelve las enfermedades que el RAG tiene que buscar (sección 5.3).
+
+**Decisiones:**
+
+- **Las probabilidades usan `Diagnostico` como clave, no el nombre para mostrar.** La primera versión del modelo devolvía un diccionario con claves como `"Neumonía"`. El RAG trabaja con `Diagnostico`, así que habría que traducir de un formato al otro. Con `Diagnostico` como clave, la salida del modelo pasa directo a la búsqueda.
+- **Un modelo de Pydantic en vez de un diccionario.** Con un diccionario, Pyrefly no puede detectar si el código lee una clave que no existe o un valor de otro tipo. Al pasar a `PrediccionDiagnostico`, Pyrefly marcó todos los lugares que leían la salida vieja, y así se actualizaron todos.
+- **Se devuelven las 4 probabilidades, no solo la más alta.** El RAG necesita saber si hay más de una enfermedad probable.
 
 ## 5. Búsqueda de antecedentes (RAG)
 
@@ -107,7 +124,7 @@ Cada nota tiene `id_nota`, `id_paciente`, `fecha`, `texto` y, de forma opcional,
 - **Filtrar por paciente antes de comparar textos.** La consigna exige que no se mezclen pacientes. Una búsqueda solo por similitud podría devolver una nota de otro paciente con síntomas parecidos.
 - **Búsquedas separadas, no un solo texto combinado.** Si el motivo y el diagnóstico se pegan en una sola consulta, el embedding mezcla los dos temas y no se puede saber por qué apareció cada nota. Con búsquedas separadas, `encontrada_por` dice qué búsqueda encontró cada nota. Eso sirve al médico para entender el resumen y sirve para evaluar cada búsqueda por separado.
 - **Se puede buscar solo por motivo, solo por diagnóstico o por ambos.** Se pidió así para poder comparar las tres variantes en la evaluación. Basta con pasar o no pasar cada argumento.
-- **Qué diagnósticos buscar lo decide quien llama.** La propuesta es buscar las enfermedades cuya probabilidad supere un mínimo, y no solo la más probable: si el modelo da 40 % neumonía y 35 % insuficiencia cardíaca, conviene buscar las dos. Esto depende de qué devuelva el modelo (ver [Pendientes](#7-pendientes)).
+- **Se buscan todas las enfermedades probables, no solo la más probable.** Si el modelo da 40 % insuficiencia cardíaca y 35 % neumonía, se buscan las dos. `PrediccionDiagnostico.diagnosticos_a_buscar()` devuelve las enfermedades con probabilidad de al menos 20 % (`PROBABILIDAD_MINIMA_BUSQUEDA` en `contratos.py`), de más a menos probable, y nunca incluye `ninguna`. El 20 % es un valor inicial; se puede ajustar con la evaluación. `buscar_antecedentes()` recibe la lista como argumento, así que para evaluar se le puede pasar cualquier otra.
 - **"No se encontraron antecedentes relevantes."** La consigna pide informar este caso. Ocurre cuando ninguna nota supera `puntaje_minimo`. El valor de ese mínimo todavía no está ajustado.
 
 ### 5.4 Texto de búsqueda de cada diagnóstico
@@ -151,9 +168,8 @@ Es una prueba de que el código funciona, no una evaluación. La evaluación se 
 
 | Tema | Qué falta | Quién |
 |---|---|---|
-| Formulario del paciente | Definir los campos, con nombre, tipo y unidad. Ya se sabe que incluye `motivo_consulta` (texto, obligatorio). Se agrega a `contratos.py`. | Los dos |
-| Salida del modelo | Definir qué devuelve `predecir()`. Propuesta: la probabilidad de cada una de las 4 clases. Se agrega a `contratos.py`. | Los dos |
-| Pacientes compartidos | Usar los mismos IDs de paciente en la tabla del modelo y en las notas, con datos coherentes entre sí. | Los dos |
-| Integración | Decidir quién escribe el agente que llama al modelo y a la búsqueda y arma el resumen. | Los dos |
+| Formulario del paciente | El modelo ya define los signos vitales que pide (ver [clasificadores.md](clasificadores.md)). Falta agregar `id_paciente` y `motivo_consulta` (texto, obligatorio), y definir el formulario completo como modelo de Pydantic en `contratos.py`. | Los dos |
+| Pacientes de prueba | Inventar pacientes con signos vitales y notas coherentes entre sí, con el mismo `id_paciente` en los dos lados. | Los dos |
+| Agente | Escribir el agente que llama al modelo y a la búsqueda y arma el resumen para el médico. | Los dos |
 | Notas y casos de prueba | Escribir el historial inventado y las marcas de relevancia (sección 6). | Responsable del RAG |
 | Ajustes | Elegir el texto de búsqueda de cada diagnóstico y el `puntaje_minimo` según la evaluación. | Responsable del RAG |

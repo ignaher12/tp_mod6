@@ -23,8 +23,12 @@ from tp_mod6.contratos import Diagnostico
 
 DEMO_DIR = Path(__file__).resolve().parent
 
-# nombre para mostrar (del contrato) -> valor del enum, y etiqueta corta para la UI
-NOMBRE_A_CLASE = {d.nombre: d.value for d in Diagnostico}
+NOTA_DIAGNOSTICO = (
+    "Orientacion diagnostica (modelo sintetico, POC). No es un "
+    "diagnostico; requiere revision del medico."
+)
+
+# etiqueta corta para la UI
 CLASE_CORTA = {
     Diagnostico.NEUMONIA.value: "Neumonía",
     Diagnostico.INSUFICIENCIA_CARDIACA.value: "Insuf. cardíaca",
@@ -72,12 +76,12 @@ def predecir(p: Paciente) -> dict[str, object]:
     ranking = sorted(
         (
             {
-                "clase": NOMBRE_A_CLASE[nombre],
-                "corto": CLASE_CORTA[NOMBRE_A_CLASE[nombre]],
-                "nombre": nombre,
+                "clase": clase.value,
+                "corto": CLASE_CORTA[clase.value],
+                "nombre": clase.nombre,
                 "p": prob,
             }
-            for nombre, prob in d["probabilidades"].items()
+            for clase, prob in d.probabilidades.items()
         ),
         key=lambda r: r["p"],
         reverse=True,
@@ -93,10 +97,10 @@ def predecir(p: Paciente) -> dict[str, object]:
             "valido": t["valido"],
         },
         "diagnostico": {
-            "prediccion": d["prediccion"],
-            "confianza": d["confianza"],
+            "prediccion": d.prediccion.nombre,
+            "confianza": d.confianza,
             "ranking": ranking,
-            "nota": d["nota"],
+            "nota": NOTA_DIAGNOSTICO,
         },
     }
 
