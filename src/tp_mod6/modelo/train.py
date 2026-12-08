@@ -107,8 +107,8 @@ class MetricasTriaje(BaseModel):
     comparacion_hist_gradient_boosting: MetricasUmbral
     """Con umbral 0,5."""
     aporte_tipico_lr: dict[str, float]
-    """Desvío, en el entrenamiento, del aporte al logit de cada dato y de cada indicador
-    `faltante_`: cuánto mueve el puntaje de un paciente a otro. De mayor a menor."""
+    """Desvío, en el entrenamiento, del aporte al logit de cada dato: cuánto mueve el puntaje de
+    un paciente a otro. De mayor a menor."""
     fairness_por_sexo_umbral_youden: dict[Literal["mujer", "hombre"], RecallSexo]
 
 
@@ -140,12 +140,12 @@ def _metricas(y_true: pd.Series, proba: np.ndarray, umbral: float) -> MetricasUm
 
 
 def _aporte_tipico(pipe: Pipeline, X: pd.DataFrame) -> dict[str, float]:
-    """Cuánto mueve el logit cada dato (y cada indicador `faltante_`) en `X`: el desvío de su
-    aporte entre pacientes, de mayor a menor. El aporte es el de `explicar()`."""
+    """Cuánto mueve el logit cada dato en `X`: el desvío de su aporte entre pacientes, de mayor a
+    menor. El aporte es el de `explicar()`."""
     escalados: np.ndarray = pipe[:-1].transform(X)
     coefs: np.ndarray = pipe.named_steps["clf"].coef_[0]
     tipicos = {
-        g.nombre: float((escalados[:, g.indices] @ coefs[g.indices]).std()) for g in grupos(pipe)
+        g.columna: float((escalados[:, g.indices] @ coefs[g.indices]).std()) for g in grupos(pipe)
     }
     return {n: round(v, 4) for n, v in sorted(tipicos.items(), key=lambda kv: kv[1], reverse=True)}
 
@@ -231,8 +231,8 @@ def main() -> None:
             tasa_mortalidad=round(float(y.mean()), 4),
             llenado_pct={str(c): float(v) for c, v in resumen_faltantes(X).items()},
         ),
-        modelo_primario="LogisticRegression (splines, Glasgow por categorías, indicadores de "
-        "faltante, C=0.02, sin pesos por clase)",
+        modelo_primario="LogisticRegression (splines, Glasgow por categorías, C=0.02, sin "
+        "pesos por clase)",
         logistic_regression=MetricasLR(umbral_05=met_lr_05, umbral_youden=met_lr_thr),
         comparacion_hist_gradient_boosting=met_hgb_05,
         aporte_tipico_lr=_aporte_tipico(lr, X_train),

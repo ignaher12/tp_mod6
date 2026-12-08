@@ -210,10 +210,10 @@ INDICADORES_SIN_DUPLICADOS = [
     "Weight",
 ]
 
-# Lo que quedó: c15 (ver decision.tsv). `tp_mod6.modelo.pipeline_triaje` lo escribe sin esta
-# maquinaria.
+# Lo que quedó: c17, las transformaciones de c15 sin indicadores (ver decision.tsv).
+# `tp_mod6.modelo.pipeline_triaje` lo escribe sin esta maquinaria.
 T_FINAL = T14
-INDICADORES_FINALES = INDICADORES_SIN_DUPLICADOS[1:]
+INDICADORES_C15 = INDICADORES_SIN_DUPLICADOS[1:]
 
 CANDIDATOS: list[Candidato] = [
     Candidato("base", None, "pipeline actual de train.py", construir_pipeline_base),
@@ -369,7 +369,7 @@ CANDIDATOS: list[Candidato] = [
         "c14_simple_C0.02",
         "el indicador de FC marca a 50 pacientes sin ninguna vital (mortalidad 6 %): con tan pocos "
         "casos su coeficiente puede ser ruido",
-        lambda: pipeline_aditivo(T_FINAL, INDICADORES_FINALES, C=0.02, class_weight=None),
+        lambda: pipeline_aditivo(T_FINAL, INDICADORES_C15, C=0.02, class_weight=None),
     ),
     Candidato(
         "c16_peso_lineal",
@@ -380,9 +380,17 @@ CANDIDATOS: list[Candidato] = [
         ),
     ),
     Candidato(
-        "final",
+        "c17_sin_indicadores",
         "c15_sin_indicador_fc",
-        "control: pipeline_triaje.construir_pipeline_triaje, el modelo que se entrega, es c15",
+        "los indicadores codifican la costumbre de la UCI de no anotar la FR (falta en el 72 %, "
+        "mortalidad 16 % sin anotar y 7 % anotada); el formulario siempre la pide: cambio de "
+        "población, no señal del paciente",
+        lambda: pipeline_aditivo(T_FINAL, [], C=0.02, class_weight=None),
+    ),
+    Candidato(
+        "final",
+        "c17_sin_indicadores",
+        "control: pipeline_triaje.construir_pipeline_triaje, el modelo que se entrega, es c17",
         construir_pipeline_triaje,
     ),
     Candidato(

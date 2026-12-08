@@ -520,7 +520,6 @@ function step(n,titulo,tag,resultado,ms,detalle,clase=""){
 function aportes(expl, cierre){
   const top=expl.aportes.slice(0,6), max=Math.max(...top.map(a=>Math.abs(a.aporte)),1e-9);
   const etiqueta=a=>{const c=CAMPO[a.campo];
-    if(a.medido) return `${c.l}: ${a.valor==null?"no se midió":"se midió"}`;
     if(a.valor==null) return `${c.l}: sin dato (estimado ${valorTxt(a.campo,a.valor_usado)})`;
     return `${c.l} ${valorTxt(a.campo,a.valor)}`;};
   const filas=top.map(a=>{const up=a.aporte>=0, w=Math.abs(a.aporte)/max*50;
@@ -528,10 +527,9 @@ function aportes(expl, cierre){
       <span class="div"><i class="${up?"up":"dn"}" style="width:${w}%"></i></span>
       <span class="av ${up?"up":"dn"}">${up?"+":"−"}${dec(Math.abs(a.aporte))} ${up?"↑":"↓"}</span></div>`;}).join("");
   const suma=expl.aportes.reduce((s,a)=>s+a.aporte,0);
-  const medido=top.some(a=>a.medido)?'<div class="small muted" style="margin-top:6px">"Se midió / no se midió": en los datos reales de terapia intensiva, que un signo vital se haya medido o no también predice la mortalidad, y el modelo lo aprendió.</div>':"";
   return `<div class="why">
     <div class="axis"><span>Dato del paciente</span><span class="ends"><span>↓ baja</span><span>sube ↑</span></span><span></span></div>
-    ${filas}${medido}
+    ${filas}
     <div class="eq tnum">Base ${dec(expl.intercepto)} ${suma>=0?"+":"−"} aportes ${dec(Math.abs(suma))} = puntaje ${dec(expl.logit)} ${cierre}.
       Cada aporte sale de multiplicar los coeficientes del modelo por el dato ya transformado y escalado; los ${expl.aportes.length} aportes suman exacto el puntaje del modelo. Se muestran los ${top.length} más grandes.</div>
   </div>`;
@@ -584,7 +582,7 @@ function renderScene(){
   const faltan=[...new Set([...t.features_faltantes,...d.features_faltantes])];
   // los dos modelos informan los mismos datos fuera de rango: uno por campo
   const fuera=[...new Map([...t.fuera_de_rango,...d.fuera_de_rango].map(o=>[o.campo,o])).values()];
-  const usado=(expl,k)=>expl.aportes.find(a=>a.campo===k&&!a.medido);
+  const usado=(expl,k)=>expl.aportes.find(a=>a.campo===k);
   const filasFalta=faltan.map(k=>{const ut=usado(t.explicacion,k), ud=usado(d.explicacion,k);
     const est=[ut&&`triaje ${valorTxt(k,ut.valor_usado)}`, ud&&`diagnóstico ${valorTxt(k,ud.valor_usado)}`].filter(Boolean).join(", ");
     return `<dt>${esc(CAMPO[k].l)}</dt><dd>no cargado · el modelo usó un valor estimado (${est})</dd>`;}).join("");

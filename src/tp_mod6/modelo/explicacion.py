@@ -8,7 +8,7 @@ aproximación: el intercepto más los aportes da exactamente el logit del modelo
 
 Hay dos formas de pipeline:
 - triaje: `variables` (un `ColumnTransformer` con un transformador por dato, que puede dar varias
-  columnas, y uno por indicador `faltante_<columna>`) -> escalador -> regresión logística;
+  columnas) -> escalador -> regresión logística;
 - diagnóstico: imputador (una columna por dato) -> escalador -> regresión logística.
 """
 
@@ -26,8 +26,6 @@ from sklearn.pipeline import Pipeline
 
 from tp_mod6.contratos import CampoVital, Diagnostico
 
-PREFIJO_FALTANTE = "faltante_"
-
 
 class Aporte(BaseModel):
     campo: CampoVital
@@ -36,8 +34,6 @@ class Aporte(BaseModel):
     """Lo que cargó el paciente. None si no lo cargó."""
     valor_usado: float
     """El valor con que trabajó el modelo: el cargado o el que estimó el imputador."""
-    medido: bool = False
-    """True si es el aporte de que el dato se haya medido o no, y no el de su valor."""
     aporte: float
     """Cuánto suma al logit. Positivo: sube la probabilidad de la clase."""
 
@@ -56,16 +52,10 @@ class Grupo:
 
     columna: str
     """Columna del dato en la entrada del modelo."""
-    medido: bool
-    """True si las columnas indican si el dato se midió, y no su valor."""
     indices: list[int]
     """Posición de las columnas en la entrada de la regresión logística."""
     mediana: float
     """Con qué valor completa el imputador el dato si falta."""
-
-    @property
-    def nombre(self) -> str:
-        return f"{PREFIJO_FALTANTE}{self.columna}" if self.medido else self.columna
 
 
 def grupos(modelo: Pipeline) -> list[Grupo]:
@@ -83,23 +73,17 @@ def _grupos_por_dato(variables: ColumnTransformer) -> list[Grupo]:
     for nombre, cols in variables.output_indices_.items():
         if cols.stop == cols.start:  # `remainder`, sin columnas
             continue
-        medido = nombre.startswith(PREFIJO_FALTANTE)
-        columna = nombre.removeprefix(PREFIJO_FALTANTE)
-        imputador: SimpleImputer = variables.named_transformers_[columna][0]
+        imputador: SimpleImputer = variables.named_transformers_[nombre][0]
         salida.append(
-            Grupo(columna, medido, list(range(cols.start, cols.stop)), float(imputador.statistics_[0]))
+            Grupo(nombre, list(range(cols.start, cols.stop)), float(imputador.statistics_[0]))
         )
     return salida
 
 
 def _grupos_imputador(imputador: SimpleImputer) -> list[Grupo]:
-    columnas = [str(c) for c in imputador.feature_names_in_]
-    medianas = [float(m) for m in imputador.statistics_]
-    indicador = imputador.indicator_
-    con_indicador = [int(i) for i in indicador.features_] if indicador is not None else []
-    return [Grupo(c, False, [i], medianas[i]) for i, c in enumerate(columnas)] + [
-        Grupo(columnas[i], True, [len(columnas) + k], medianas[i])
-        for k, i in enumerate(con_indicador)
+    return [
+        Grupo(str(c), [i], float(m))
+        for i, (c, m) in enumerate(zip(imputador.feature_names_in_, imputador.statistics_))
     ]
 
 
@@ -114,9 +98,6 @@ def explicar(
     `modelo` es el Pipeline entrenado y `campos` da el nombre en el formulario de cada columna de
     `fila`. `clase` es 1 en el triaje (la clase positiva, fallece) o un `Diagnostico` en el
     modelo multiclase.
-
-    Las columnas que indican si faltaba un dato tienen su propio aporte, marcado con
-    `medido=True`.
     """
     clasificador: LogisticRegression = modelo.named_steps["clf"]
     indice = list(clasificador.classes_).index(clase)
@@ -132,7 +113,6 @@ def explicar(
             campo=campos[g.columna],
             valor=valor,
             valor_usado=g.mediana if valor is None else valor,
-            medido=g.medido,
             aporte=float(coeficientes[g.indices] @ escalados[g.indices]),
         )
 

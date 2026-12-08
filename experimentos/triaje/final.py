@@ -1,4 +1,4 @@
-"""Chequeos de sobreajuste y evaluación única sobre el 20 % de prueba: línea de base contra final.
+"""Chequeos de sobreajuste y evaluación sobre el 20 % de prueba: línea de base, c15 y final (c17).
 
 Uso:
     uv run python -m experimentos.triaje.final
@@ -6,8 +6,9 @@ Uso:
 1. Curvas de aprendizaje (AUC de entrenamiento y de validación según el tamaño del entrenamiento).
 2. Umbral de Youden con predicciones fuera de pliegue sobre train (cv=5, como train.py).
 3. Estabilidad: cuánto aporta cada dato al logit en cada uno de los 25 pliegues.
-4. Prueba (una sola vez): ROC-AUC con IC 95 % bootstrap, PR-AUC, Brier, calibración, recall y
-   precisión con el umbral de train, recall por sexo.
+4. Prueba: ROC-AUC con IC 95 % bootstrap, PR-AUC, Brier, calibración, recall y precisión con el
+   umbral de train, recall por sexo. Es la segunda mirada a la prueba: la primera eligió c15; sacar
+   los indicadores (c17) se decidió con validación cruzada y por validez, no por la prueba.
 5. Comprobación de la explicación: intercepto + aportes agrupados por dato = logit del modelo.
 
 Escribe docs/img/triaje_curva_aprendizaje.png, docs/img/triaje_calibracion.png y
@@ -35,24 +36,27 @@ from sklearn.metrics import (
     roc_auc_score,
     roc_curve,
 )
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
 from sklearn.model_selection import cross_val_predict, learning_curve
 from sklearn.pipeline import Pipeline
 
 from tp_mod6.modelo import config
-from tp_mod6.modelo.explicacion import explicar, grupos
+from tp_mod6.modelo.explicacion import explicar
 from tp_mod6.modelo.pipeline_triaje import construir_pipeline_triaje
 
-from .candidatos import construir_pipeline_base
+from .candidatos import INDICADORES_C15, T_FINAL, construir_pipeline_base, pipeline_aditivo
 from .protocolo import Particion, particion, pendiente_calibracion, validacion_cruzada
 
 IMG = config.PROJECT_ROOT / "docs" / "img"
 SALIDA = Path(__file__).with_name("resultados_final.json")
 MODELOS: dict[str, Callable[[], Pipeline]] = {
     "base": construir_pipeline_base,
+    "c15": lambda: pipeline_aditivo(T_FINAL, INDICADORES_C15, C=0.02, class_weight=None),
     "final": construir_pipeline_triaje,
 }
-NOMBRES = {"base": "Modelo actual", "final": "Modelo nuevo"}
-COLORES = {"base": "#f47230", "final": "#257de0"}
+NOMBRES = {"base": "Línea de base", "c15": "c15, con indicadores", "final": "Final, sin indicadores"}
+COLORES = {"base": "#f47230", "c15": "#999999", "final": "#257de0"}
 TINTA = "#333333"
 GRILLA = "#e5e5e5"
 N_BOOTSTRAP = 2000
@@ -124,7 +128,7 @@ def grafico_calibracion(
     fig, ejes = plt.subplots(1, 2, figsize=(10, 4.8), sharex=True, sharey=True)
     paneles = (
         ("Validación cruzada sobre entrenamiento", y_cv, oof),
-        ("Prueba (20 %, una sola vez)", y_test, test),
+        ("Prueba (20 %)", y_test, test),
     )
     for ax, (titulo, y, probas) in zip(ejes, paneles):
         ax.plot([0, 1], [0, 1], color="#999999", linewidth=1, linestyle=":", label="Calibración perfecta")
@@ -146,6 +150,18 @@ def grafico_calibracion(
     plt.close(fig)
 
 
+def _columnas_por_dato(modelo: Pipeline) -> dict[str, list[int]]:
+    """Columnas de la regresión logística que salen de cada dato o indicador `faltante_<dato>`."""
+    primero = modelo[0]
+    if isinstance(primero, ColumnTransformer):
+        indices = primero.output_indices_.items()
+        return {n: list(range(c.start, c.stop)) for n, c in indices if c.stop > c.start}
+    assert isinstance(primero, SimpleImputer)  # la base: imputador con add_indicator=True
+    datos = [str(c) for c in primero.feature_names_in_]
+    indicadores = [f"faltante_{datos[i]}" for i in primero.indicator_.features_]
+    return {n: [i] for i, n in enumerate([*datos, *indicadores])}
+
+
 def estabilidad(datos: Particion) -> dict[str, dict[str, list[float]]]:
     """Por pliegue, el desvío del aporte de cada dato entre los pacientes: cuánto mueve el logit."""
     salida: dict[str, dict[str, list[float]]] = {}
@@ -156,8 +172,8 @@ def estabilidad(datos: Particion) -> dict[str, dict[str, list[float]]]:
             modelo = construir().fit(X, datos.y_train.iloc[idx_tr])
             Z = modelo[:-1].transform(X)
             coef = modelo.named_steps["clf"].coef_[0]
-            for g in grupos(modelo):
-                pesos.setdefault(g.nombre, []).append(float((Z[:, g.indices] @ coef[g.indices]).std()))
+            for nombre, cols in _columnas_por_dato(modelo).items():
+                pesos.setdefault(nombre, []).append(float((Z[:, cols] @ coef[cols]).std()))
         salida[id_] = {n: [round(float(np.mean(v)), 3), round(float(np.std(v)), 3)] for n, v in pesos.items()}
     return salida
 
@@ -169,7 +185,8 @@ def _umbral_youden(y: np.ndarray, proba: np.ndarray) -> float:
 
 def _ic_bootstrap(y: np.ndarray, probas: dict[str, np.ndarray]) -> dict[str, list[float]]:
     rng = np.random.default_rng(config.RANDOM_STATE)
-    muestras: dict[str, list[float]] = {k: [] for k in [*probas, "diferencia"]}
+    otros = [k for k in probas if k != "final"]
+    muestras: dict[str, list[float]] = {k: [] for k in [*probas, *(f"final_menos_{k}" for k in otros)]}
     for _ in range(N_BOOTSTRAP):
         idx = rng.integers(0, len(y), len(y))
         if y[idx].min() == y[idx].max():
@@ -177,7 +194,8 @@ def _ic_bootstrap(y: np.ndarray, probas: dict[str, np.ndarray]) -> dict[str, lis
         aucs = {k: float(roc_auc_score(y[idx], p[idx])) for k, p in probas.items()}
         for k, v in aucs.items():
             muestras[k].append(v)
-        muestras["diferencia"].append(aucs["final"] - aucs["base"])
+        for k in otros:
+            muestras[f"final_menos_{k}"].append(aucs["final"] - aucs[k])
     return {k: [round(float(q), 4) for q in np.percentile(v, [2.5, 97.5])] for k, v in muestras.items()}
 
 
@@ -233,7 +251,7 @@ def main() -> None:
         oof[id_] = cross_val_predict(construir(), datos.X_train, y_tr, cv=5, method="predict_proba")[:, 1]
         umbrales[id_] = _umbral_youden(y_tr, oof[id_])
 
-    # --- única evaluación sobre la prueba ---------------------------------------------------
+    # --- prueba (segunda mirada, ver el docstring) -----------------------------------------
     modelos = {id_: c().fit(datos.X_train, y_tr) for id_, c in MODELOS.items()}
     test = {id_: m.predict_proba(datos.X_test)[:, 1] for id_, m in modelos.items()}
     resultados = {
@@ -256,7 +274,9 @@ def main() -> None:
             f"umbral {r['umbral_youden_cv']:.3f}  recall {r['recall']:.3f}  precisión {r['precision']:.3f}  "
             f"marcados {r['marcados']}  recall por sexo {r['recall_por_sexo']}"
         )
-    print(f"  Diferencia de ROC-AUC (nuevo - actual), IC 95 %: {ic['diferencia']}")
+    for k in MODELOS:
+        if k != "final":
+            print(f"  Diferencia de ROC-AUC (final - {k}), IC 95 %: {ic[f'final_menos_{k}']}")
     print(f"  Error máximo de la explicación agrupada: {resultados['error_maximo_explicacion']:.2e}")
     for id_ in MODELOS:
         c = curvas[id_]

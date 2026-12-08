@@ -18,8 +18,6 @@ from tp_mod6.modelo.data import cargar_datos
 from tp_mod6.rag.datos import cargar_pacientes
 
 PACIENTES = cargar_pacientes()
-# Los datos que el triaje convierte en una columna "se midió / no se midió".
-CON_INDICADOR = {"frecuencia_respiratoria", "saturacion_o2", "presion_sistolica", "glucemia", "peso"}
 
 
 def _muestra_de_prueba(n: int = 60) -> list[SignosVitales]:
@@ -53,11 +51,8 @@ def test_aportes_del_triaje_dan_la_probabilidad(paciente: SignosVitales) -> None
 @pytest.mark.parametrize("paciente", PACIENTES, ids=[p.id_paciente for p in PACIENTES])
 def test_triaje_explica_cada_dato_una_vez(paciente: SignosVitales) -> None:
     aportes = explicar_riesgo(paciente).aportes
-    valores = [a.campo for a in aportes if not a.medido]
-    medidos = [a.campo for a in aportes if a.medido]
 
-    assert sorted(valores) == sorted(config.UI_TO_MODEL)
-    assert sorted(medidos) == sorted(CON_INDICADOR)
+    assert sorted(a.campo for a in aportes) == sorted(config.UI_TO_MODEL)
 
 
 @pytest.mark.parametrize("paciente", PACIENTES, ids=[p.id_paciente for p in PACIENTES])
@@ -71,7 +66,7 @@ def test_aportes_del_diagnostico_dan_las_probabilidades(paciente: SignosVitales)
 
 def test_dato_no_cargado_usa_un_valor_estimado() -> None:
     p008 = next(p for p in PACIENTES if p.id_paciente == "P008")
-    aportes = {a.campo: a for a in explicar_riesgo(p008).aportes if not a.medido}
+    aportes = {a.campo: a for a in explicar_riesgo(p008).aportes}
 
     assert aportes["frecuencia_respiratoria"].valor is None
     assert 3 <= aportes["frecuencia_respiratoria"].valor_usado <= 80

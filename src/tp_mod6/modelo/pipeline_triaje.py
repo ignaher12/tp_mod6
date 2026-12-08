@@ -1,4 +1,4 @@
-"""Pipeline del modelo de triaje (candidato c15 de experimentos/triaje/decision.tsv).
+"""Pipeline del modelo de triaje (candidato c17 de experimentos/triaje/decision.tsv).
 
 Vive en su propio módulo porque `modelo.pkl` guarda una referencia a `_categoria_glasgow`: tiene
 que poder importarse igual al entrenar (`python -m tp_mod6.modelo.train`) y al predecir.
@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 from sklearn.base import BaseEstimator
 from sklearn.compose import ColumnTransformer
-from sklearn.impute import MissingIndicator, SimpleImputer
+from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, SplineTransformer, StandardScaler
@@ -20,9 +20,6 @@ from . import config
 # neurológico grave (17 % a 44 %), 15 el paciente lúcido (11 %): el riesgo no es monótono.
 CORTES_GLASGOW = (4, 9, 13, 15)
 LINEALES = ("Age", "Gender")
-# Uno por patrón de faltantes: FC, temperatura y Glasgow faltan juntos (50 pacientes, sin señal)
-# y la presión diastólica falta cuando falta la sistólica.
-CON_INDICADOR = ("RespRate_first", "SaO2_first", "NISysABP_first", "Glucose_first", "Weight")
 
 
 def _categoria_glasgow(x: np.ndarray) -> np.ndarray:
@@ -48,17 +45,17 @@ def _transformador(columna: str) -> BaseEstimator:
 def construir_pipeline_triaje() -> Pipeline:
     """Regresión logística sobre columnas que dependen de un solo dato del formulario.
 
-    `variables` tiene un transformador por dato, con el nombre de la columna (mediana del
-    entrenamiento -> transformación), y uno por indicador de "no se midió", `faltante_<columna>`.
-    Después, escalado y regresión logística con C=0.02 y sin pesos por clase, así las
+    `variables` tiene un transformador por dato, con el nombre de la columna: mediana del
+    entrenamiento -> transformación. Que un dato falte no es una columna aparte: en la UCI de
+    PhysioNet, no anotar la frecuencia respiratoria predice más mortalidad, y el formulario siempre
+    la pide (decisión c17). Después, escalado y regresión logística con C=0.02 y sin pesos por clase, así las
     probabilidades quedan calibradas. Se eligió con validación cruzada: ver
     experimentos/triaje/README.md.
     """
-    columnas: list[tuple[str, BaseEstimator, list[str]]] = [
+    columnas = [
         (c, make_pipeline(SimpleImputer(strategy="median"), _transformador(c)), [c])
         for c in config.MODEL_FEATURES
     ]
-    columnas += [(f"faltante_{c}", MissingIndicator(features="all"), [c]) for c in CON_INDICADOR]
     return Pipeline(
         [
             ("variables", ColumnTransformer(columnas)),

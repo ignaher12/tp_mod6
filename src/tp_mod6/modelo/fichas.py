@@ -68,9 +68,9 @@ def ficha_triaje() -> FichaModelo:
         algoritmo="Regresión logística. Si falta un dato, se usa la mediana. Cada signo vital "
         "pasa por una curva suave (spline), así el riesgo puede subir cuando el valor es muy "
         "bajo y también cuando es muy alto. El Glasgow se agrupa en 5 categorías (3, 4-8, 9-12, "
-        "13-14 y 15), porque 3 suele ser el paciente sedado y no el más grave. Se suma si se "
-        "midieron la frecuencia respiratoria, la saturación, la presión, la glucemia y el peso. "
-        "No se le da más peso a los que murieron, así la probabilidad está calibrada: de cada "
+        "13-14 y 15), porque 3 suele ser el paciente sedado y no el más grave. Que un dato no "
+        "se haya medido no suma ni resta: en terapia intensiva eso dependía de cómo se anotaba, y "
+        "el formulario siempre pide los datos. No se le da más peso a los que murieron, así la probabilidad está calibrada: de cada "
         "100 pacientes con 20 %, mueren unos 20.",
         evaluacion=f"Sobre los {ds.n_test} pacientes de evaluación, con el umbral de la "
         f"banda roja ({_coma(lr.umbral)}).",
