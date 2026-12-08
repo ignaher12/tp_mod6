@@ -12,6 +12,7 @@ dependencies = [
     "langchain>=1.5.2",
     "langchain-community>=0.4.2",
     "langchain-text-splitters>=1.2.0",
+    "pydantic>=2.14.4",
     "pypdf>=7.3.1",
     "ragas>=0.4.4",
     "scikit-learn>=1.9.1",
@@ -27,4 +28,13 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "ipykernel>=7.4.0",
+    "pyrefly>=1.5.2",
 ]
+
+[tool.pyrefly]
+project-includes = ["src", "tests", "**/*.ipynb"]
+preset = "strict"
+
+[tool.pyrefly.errors]
+implicit-any-parameter = "error"
+unannotated-return = "error"

@@ -31,3 +31,16 @@ Cada parte se desarrolla en su propia rama (`modelo` y `rag`) y se integra en `m
   uv lock
   git add uv.lock
   ```
+
+## Tipos
+
+- **En ejecución:** los datos que entran al sistema (formulario del paciente, notas clínicas, salida del modelo) se definen como modelos de [Pydantic](https://docs.pydantic.dev/). Pydantic rechaza los datos con campos faltantes o de tipo incorrecto.
+- **Estáticos:** todo el código lleva anotaciones de tipo y se revisa con [Pyrefly](https://pyrefly.org/) en modo estricto. Toda función tiene que declarar el tipo de cada parámetro y del valor que devuelve.
+
+Antes de subir cambios, correr:
+
+```bash
+uv run pyrefly check
+```
+
+Tiene que terminar con `0 errors`. Para ver los errores en el editor, instalar la extensión de Pyrefly (VS Code y Cursor).
