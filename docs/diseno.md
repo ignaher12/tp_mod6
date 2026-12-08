@@ -170,16 +170,34 @@ Es una prueba de que el código funciona, no una evaluación. La evaluación se 
 
 Los puntos 1 a 4 están hechos. `src/tp_mod6/rag/evaluacion.py` corre la búsqueda para cada caso de prueba con la configuración de la página (`k=4`, `PUNTAJE_MINIMO`) y mide recall y precisión, en total y por paciente. Se corre con `uv run python -m tp_mod6.rag.evaluacion`, y la página la muestra en la pestaña Evaluación.
 
-| Con qué se busca | Recall | Precisión | P008 |
-|---|---|---|---|
-| Solo el motivo de consulta | 75 % | 100 % | no devuelve nada |
-| Solo los diagnósticos que predice el modelo | 79 % | 100 % | no devuelve nada |
-| Los dos | 100 % | 100 % | no devuelve nada |
+La primera medición se hizo con historiales de 3 a 10 notas. Después se agregaron notas irrelevantes, muchas parecidas a la consulta actual (sección 8), y se volvió a medir sin cambiar nada de la búsqueda:
 
-- **El motivo solo no encuentra factores de riesgo.** En P006 no encuentra ninguna de las dos notas (fibrilación auricular, colesterol): el paciente habla de síntomas, no de sus antecedentes.
-- **Los diagnósticos solos no encuentran nada cuando el modelo dice "ninguna".** En P007 no se busca ninguna enfermedad, y el dolor de espalda anterior solo lo encuentra el motivo.
-- **Juntos se complementan.** Por eso la página busca con los dos.
-- **Los números son optimistas.** El puntaje mínimo se eligió mirando estos mismos 9 casos, y el texto de búsqueda de cada diagnóstico se escribió conociendo las notas. Muestran que la búsqueda funciona en los casos de prueba, no cuánto rendiría con pacientes nuevos.
+| Con qué se busca | Historial corto (47 notas): recall | precisión | Historial largo (126 notas): recall | precisión | P008, historial largo |
+|---|---|---|---|---|---|
+| Solo el motivo de consulta | 75 % | 100 % | 62 % | 42 % | devuelve 4 notas |
+| Solo los diagnósticos que predice el modelo | 79 % | 100 % | 79 % | 83 % | no devuelve nada |
+| Los dos | 100 % | 100 % | 92 % | 51 % | devuelve 4 notas |
+
+- **Con el historial corto, la prueba era demasiado fácil.** Las notas irrelevantes eran de otros temas (lunares, vacunas, cataratas) y quedaban lejos de cualquier consulta. Por eso se agregaron las notas parecidas.
+- **Con el historial largo, la mitad de lo que devuelve la búsqueda no sirve.** Con los dos tipos de búsqueda, devuelve 43 notas y 21 son irrelevantes. Las 21 son negativos difíciles: ninguna nota de ruido común pasó. Las que sacan más puntaje son la fisura de costilla con dolor al respirar de P001 (N051, 0,541), el vértigo posicional de P006 (N092, 0,539) y la voz ronca de P008 (N111, 0,504). Las tres sacan más que muchas notas relevantes.
+- **Las notas irrelevantes las trae la búsqueda por motivo.** El motivo describe síntomas, y la búsqueda encuentra notas con los mismos síntomas aunque la causa sea otra: fiebre por infección urinaria (N050) para una neumonía, cansancio por duelo (N076) para una insuficiencia cardíaca, dolor de la cara por sinusitis (N093) para un ACV. La búsqueda por diagnósticos deja pasar solo 4, todas con fiebre o cansancio (N050, N059, N076, N121).
+- **P008 ya no da "no se encontraron antecedentes".** Consulta por dolor de garganta y la búsqueda por motivo le devuelve una gastroenteritis con fiebre, una disfonía, una herida con ganglio y una tortícolis, todas con más de 0,42. El caso que pide la consigna ya no aparece con la configuración actual.
+- **El recall también baja, por el límite de 4 notas por búsqueda.** En P003, el infarto (N012, 0,457) y en P009, el deterioro cognitivo (N047, 0,370) superan el puntaje mínimo, pero las notas irrelevantes los sacan de las 4 más parecidas.
+- **Ningún puntaje mínimo separa las relevantes de las irrelevantes.** En todo el historial, la nota relevante con menos puntaje saca 0,370 (N047) y la irrelevante con más saca 0,541 (N051). Ni siquiera paciente por paciente alcanza: en 6 de los 8 pacientes con notas relevantes, alguna irrelevante saca más que la relevante más baja. Recall y precisión con los dos tipos de búsqueda, para otros valores:
+
+| Puntaje mínimo | k=4: recall | precisión | k=6: recall | precisión |
+|---|---|---|---|---|
+| 0,30 | 92 % | 49 % | 100 % | 39 % |
+| 0,33 | 92 % | 50 % | 100 % | 42 % |
+| 0,35 (actual) | 92 % | 51 % | 100 % | 44 % |
+| 0,37 | 92 % | 52 % | 96 % | 50 % |
+| 0,40 | 83 % | 56 % | 88 % | 55 % |
+| 0,45 | 71 % | 71 % | 75 % | 72 % |
+
+  Subir el mínimo pierde notas relevantes al mismo ritmo que descarta irrelevantes. Con `k=6` vuelven N012 y N047, pero entran más irrelevantes. No se cambió `PUNTAJE_MINIMO` ni `k`.
+- **Qué significa.** La similitud entre embeddings mide si dos textos hablan de los mismos síntomas, no si una nota anterior importa para la consulta de hoy. La búsqueda sirve para no perder antecedentes (recall alto), pero sus resultados necesitan otro filtro antes de llegar al resumen, por ejemplo que el agente decida, nota por nota, si es relevante con el criterio de este apartado.
+- **Los motivos y los diagnósticos siguen complementándose.** Juntos encuentran más notas relevantes que cada uno por separado. En P006 el motivo no encuentra ninguna de las dos notas relevantes (fibrilación auricular, colesterol), y en P007 solo el motivo encuentra los dolores de espalda anteriores, porque el modelo predice "ninguna".
+- **Los números con el historial corto eran optimistas.** El puntaje mínimo se eligió mirando esos mismos 9 casos, y el texto de búsqueda de cada diagnóstico se escribió conociendo las notas. Las notas nuevas se escribieron sin mirar los puntajes, y por eso muestran mejor cómo rendiría la búsqueda con historiales reales.
 - **Recall y precisión totales cuentan las notas de todos los pacientes juntas.** Si se promediara por paciente, P008 (sin notas relevantes) no tendría recall definido.
 
 ## 7. Formulario del paciente
