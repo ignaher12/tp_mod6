@@ -30,6 +30,14 @@ class Nota(BaseModel):
     id_paciente: str
     fecha: date
     texto: str
+    diagnostico: str | None = None
+    """Diagnóstico que registró el médico en esa visita, en texto libre."""
+
+    def texto_indexado(self) -> str:
+        """Texto con el que se calcula el embedding: la nota más su diagnóstico, si tiene."""
+        if self.diagnostico is None:
+            return self.texto
+        return f"{self.texto}\nDiagnóstico: {self.diagnostico}"
 
 
 class NotaRecuperada(BaseModel):
@@ -54,7 +62,7 @@ def crear_indice(notas: list[Nota]) -> InMemoryVectorStore:
     """Calcula el embedding de cada nota y las guarda en un índice en memoria."""
     indice = InMemoryVectorStore(_EmbeddingsQwen(model=MODELO_EMBEDDINGS))
     indice.add_documents(
-        [Document(page_content=n.texto, metadata=n.model_dump()) for n in notas],
+        [Document(page_content=n.texto_indexado(), metadata=n.model_dump()) for n in notas],
         ids=[n.id_nota for n in notas],
     )
     return indice

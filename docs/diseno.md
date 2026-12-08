@@ -1,0 +1,159 @@
+# Diseño del sistema
+
+Este documento describe cómo está pensado el sistema, cómo funciona y por qué se tomó cada decisión. No describe el código línea por línea: para eso están los archivos que se citan en cada sección.
+
+Es un trabajo práctico de la facultad, no un sistema para uso real. Cuando hay que elegir, se elige la solución más simple que cumple la [consigna](../CONSIGNA.md), y solo se cubren los casos especiales que la consigna pide.
+
+## 1. Qué hace el sistema
+
+Antes de una consulta médica, el paciente completa un formulario. Con esos datos el sistema:
+
+1. **Predice un diagnóstico posible** con un modelo de machine learning entrenado sobre datos tabulares.
+2. **Busca antecedentes** en el historial de notas clínicas del paciente, usando lo que el paciente escribió y el diagnóstico predicho.
+3. **Arma un resumen para el médico** que separa lo que declaró el paciente, lo que predijo el modelo y los antecedentes encontrados, citando cada nota con su identificador y su fecha.
+
+```mermaid
+flowchart LR
+    F[Formulario del paciente] -->|datos tabulares| M[Modelo de predicción]
+    F -->|motivo de consulta| R[Búsqueda de antecedentes]
+    M -->|diagnósticos posibles| R
+    H[(Historial de notas clínicas)] --> R
+    F --> S[Resumen para el médico]
+    M --> S
+    R -->|notas citadas| S
+```
+
+Todas las historias clínicas son inventadas.
+
+## 2. Organización del trabajo
+
+El trabajo se divide en dos partes que se desarrollan por separado y se integran al final:
+
+| Parte | Responsable | Rama | Carpeta |
+|---|---|---|---|
+| Modelo de predicción | Responsable del modelo | `modelo` | `src/tp_mod6/modelo/` |
+| Búsqueda de antecedentes (RAG) | Responsable del RAG | `rag` | `src/tp_mod6/rag/` |
+| Tipos compartidos | Los dos | `main` | `src/tp_mod6/contratos.py` |
+
+- **Por qué carpetas y ramas separadas:** así cada uno trabaja sin tocar los archivos del otro, y git no marca conflictos mientras desarrollan.
+- **Por qué un archivo de tipos compartido:** las dos partes se comunican a través de datos (el diagnóstico, las notas). Si ese formato se define una sola vez y los dos lo importan, cualquier diferencia aparece como error apenas se corre el código, y no recién al integrar.
+- **Datos:** los datos inventados que usan las dos partes van en `data/`. El modelo entrenado y otros archivos que se pueden regenerar van en `artefactos/`, que no se sube a git.
+- **Integración:** cada parte se pasa a `main` con un pull request. Todavía no está decidido quién escribe el agente que junta las dos partes (ver [Pendientes](#7-pendientes)).
+
+## 3. Entorno y herramientas
+
+| Decisión | Por qué |
+|---|---|
+| **uv** para el entorno y las dependencias | Un solo comando (`uv sync`) instala exactamente las mismas versiones en las dos computadoras, gracias a `uv.lock`. |
+| **Python 3.13** | Se empezó con 3.14, pero `ragas` depende de `scikit-network`, que no tiene versión compilada para 3.14 y no se puede compilar. |
+| **Pydantic** para validar datos en ejecución | Los datos que pasan de una parte a otra se definen como modelos de Pydantic, que rechazan campos faltantes o de tipo incorrecto. |
+| **Pyrefly** en modo estricto para revisar tipos sin ejecutar | Exige que cada función declare los tipos de sus parámetros y de lo que devuelve, y detecta errores de tipos antes de correr el código. Se configura en `pyproject.toml` y se corre con `uv run pyrefly check`. |
+| **ipykernel** como dependencia de desarrollo | Para usar el entorno del proyecto desde notebooks. El código del proyecto no lo necesita. |
+
+Si dos ramas agregan dependencias a la vez, git marca conflicto en `uv.lock`. El [README](../README.md#dependencias) explica cómo resolverlo.
+
+## 4. Diagnósticos que predice el modelo
+
+El modelo es multiclase y predice una de cuatro clases, definidas en `Diagnostico` (`src/tp_mod6/contratos.py`):
+
+| Clase | Valor en el código |
+|---|---|
+| Neumonía | `neumonia` |
+| Insuficiencia cardíaca | `insuficiencia_cardiaca` |
+| Accidente cerebrovascular (ACV) | `acv` |
+| Ninguna de las anteriores | `ninguna` |
+
+**Decisiones:**
+
+- **Insuficiencia cardíaca en vez de paro cardíaco.** La primera propuesta era "paro cardíaco". Se descartó porque una persona en paro cardíaco está inconsciente y no puede completar un formulario, así que no tiene sentido predecirlo con esos datos. La insuficiencia cardíaca sí es un motivo de consulta, y como dura años deja muchos antecedentes en el historial.
+- **Una sola definición de las clases.** Los nombres se escriben una vez, en minúscula y sin tildes, para que nunca falle una comparación entre "neumonía" y "neumonia". El nombre para mostrar al médico, con tildes, se obtiene con `Diagnostico.nombre`. Si alguien agrega una clase y no le da nombre para mostrar, Pyrefly marca error.
+
+## 5. Búsqueda de antecedentes (RAG)
+
+El código está en `src/tp_mod6/rag/`: `busqueda.py` arma el índice y hace las búsquedas, y `consultas.py` tiene el texto de búsqueda de cada diagnóstico.
+
+### 5.1 Entradas
+
+La búsqueda recibe:
+
+- **El ID del paciente.** Solo se buscan notas de ese paciente.
+- **El motivo de consulta**, un campo de texto libre del formulario. Es obligatorio. El modelo de predicción no lo usa, porque trabaja con columnas de una tabla.
+- **Los diagnósticos posibles** que devuelve el modelo.
+
+**Por qué agregar el motivo de consulta:** aporta información que la tabla del modelo no tiene (por ejemplo, "me falta el aire cuando subo escaleras y se me hinchan los tobillos"), y permite buscar antecedentes aunque el modelo prediga "ninguna".
+
+### 5.2 Cómo se guardan las notas
+
+Cada nota tiene `id_nota`, `id_paciente`, `fecha`, `texto` y, de forma opcional, `diagnostico` (modelo `Nota` en `busqueda.py`).
+
+- **Diagnóstico opcional, en texto libre.** Es el diagnóstico que anotó el médico en esa visita, como hacen las historias clínicas electrónicas. Es texto libre ("lumbalgia mecánica", "EPOC reagudizado") y no una de las 4 clases del modelo: si solo aceptara esas clases, una nota de lumbalgia quedaría igual que una nota sin diagnóstico. Es opcional porque no todas las visitas terminan en un diagnóstico.
+- **El diagnóstico se suma al texto que se busca, no se usa como filtro.** El embedding de cada nota se calcula sobre su texto más su diagnóstico. Un filtro exacto por diagnóstico perdería las notas relevantes por otros motivos, como una nota de EPOC cuando se busca neumonía.
+- **Una nota es un documento.** Las notas se indexan enteras, sin dividirlas en pedazos. Así cada resultado ya trae su identificador y su fecha, y el resumen la puede citar directamente.
+- **El ID del paciente se guarda aparte del texto**, como metadato. Eso permite filtrar por paciente sin depender de que el texto lo mencione.
+- **Índice en memoria** (`InMemoryVectorStore` de LangChain). Para la cantidad de notas de un trabajo práctico no hace falta una base de datos vectorial.
+
+### 5.3 Cómo se busca
+
+`buscar_antecedentes()` hace búsquedas separadas y después junta los resultados:
+
+1. **Una búsqueda por el motivo de consulta**, si se pasa.
+2. **Una búsqueda por cada diagnóstico** que se pase, usando su texto de búsqueda. Para `ninguna` no se busca nada.
+3. **En cada búsqueda, primero se descartan las notas de otros pacientes** y recién después se comparan los textos.
+4. **Se juntan los resultados.** Si dos búsquedas encuentran la misma nota, aparece una sola vez, con el puntaje más alto de los dos, y en `encontrada_por` figuran las dos búsquedas.
+5. **Se ordenan de mayor a menor puntaje** y se descartan las notas por debajo de `puntaje_minimo`.
+
+**Decisiones:**
+
+- **Filtrar por paciente antes de comparar textos.** La consigna exige que no se mezclen pacientes. Una búsqueda solo por similitud podría devolver una nota de otro paciente con síntomas parecidos.
+- **Búsquedas separadas, no un solo texto combinado.** Si el motivo y el diagnóstico se pegan en una sola consulta, el embedding mezcla los dos temas y no se puede saber por qué apareció cada nota. Con búsquedas separadas, `encontrada_por` dice qué búsqueda encontró cada nota. Eso sirve al médico para entender el resumen y sirve para evaluar cada búsqueda por separado.
+- **Se puede buscar solo por motivo, solo por diagnóstico o por ambos.** Se pidió así para poder comparar las tres variantes en la evaluación. Basta con pasar o no pasar cada argumento.
+- **Qué diagnósticos buscar lo decide quien llama.** La propuesta es buscar las enfermedades cuya probabilidad supere un mínimo, y no solo la más probable: si el modelo da 40 % neumonía y 35 % insuficiencia cardíaca, conviene buscar las dos. Esto depende de qué devuelva el modelo (ver [Pendientes](#7-pendientes)).
+- **"No se encontraron antecedentes relevantes."** La consigna pide informar este caso. Ocurre cuando ninguna nota supera `puntaje_minimo`. El valor de ese mínimo todavía no está ajustado.
+
+### 5.4 Texto de búsqueda de cada diagnóstico
+
+La búsqueda por diagnóstico no usa solo el nombre de la enfermedad. `texto_busqueda()` (`consultas.py`) devuelve, para cada una, una lista de síntomas, estudios, tratamientos y factores de riesgo. Por ejemplo, para neumonía: fiebre, tos con expectoración, consolidación en radiografía, amoxicilina, EPOC, tabaquismo.
+
+**Por qué:** una nota puede describir una neumonía sin nombrarla ("consolidación en base derecha, se indica amoxicilina"). El embedding de la palabra "neumonía" sola queda lejos de esa nota; un texto con síntomas y tratamientos queda más cerca.
+
+**Alternativa a evaluar:** escribir para cada enfermedad una nota clínica inventada, redactada como las notas reales (técnica conocida como HyDE). Una lista de términos sueltos mezcla temas y puede acercarse a notas de otras enfermedades (por ejemplo, el tabaquismo aparece en neumonía y en ACV). Se decidirá con la evaluación cuál funciona mejor: el nombre solo, la lista de términos o la nota inventada.
+
+### 5.5 Modelo de embeddings
+
+Se usa **`qwen3-embedding:4b`**, que corre en la computadora con **Ollama**.
+
+- **Por qué local:** no hace falta una API key y las notas no salen de la computadora.
+- **Por qué este modelo:** toma en cuenta hasta 40.960 tokens por texto, así que no hay que acortar las notas. Primero se usó `nomic-embed-text-v2-moe`, que solo toma en cuenta los primeros 512 tokens (unas 350 palabras).
+- **Instrucción en las consultas:** Qwen3-Embedding espera que cada consulta empiece con una instrucción que describe la tarea, y que las notas se indexen sin agregarles nada. El código agrega la instrucción automáticamente (`INSTRUCCION_BUSQUEDA` en `busqueda.py`). En una prueba con tres notas, la instrucción no cambió el orden de los resultados pero separó más la nota correcta de las incorrectas: al buscar "neumonía", la nota de neumonía y la de dolor lumbar sacaron 0,50 y 0,19 con instrucción, contra 0,44 y 0,25 sin ella.
+- **Los puntajes dependen del modelo.** Si se cambia de modelo, hay que volver a ajustar `puntaje_minimo`.
+
+### 5.6 Prueba inicial
+
+Con cuatro notas inventadas de dos pacientes:
+
+- El motivo "me falta el aire y tengo las piernas hinchadas" trajo primero la nota de insuficiencia cardíaca.
+- El diagnóstico neumonía trajo primero la nota de la radiografía con consolidación, aunque la nota no dice "neumonía".
+- Con las dos entradas, ninguna nota apareció repetida y se marcó qué búsqueda encontró cada una.
+- Buscando para un paciente, nunca aparecieron notas del otro.
+
+Es una prueba de que el código funciona, no una evaluación. La evaluación se describe en la sección siguiente.
+
+## 6. Evaluación del RAG (plan)
+
+1. **Historial inventado con casos de prueba.** Al escribir las notas en `data/`, se marca para cada consulta de prueba qué notas debería encontrar la búsqueda. Esas marcas van en un archivo aparte, que solo se usa para medir: la búsqueda no lo lee, porque en un hospital real las notas no vienen etiquetadas con la enfermedad. El diagnóstico de la nota tampoco sirve como respuesta correcta: si se usara, la evaluación solo mediría si la búsqueda encuentra el nombre de la enfermedad, y no premiaría encontrar notas relevantes por factores de riesgo.
+2. **Criterio de relevancia acordado antes de escribir las notas.** Para neumonía, por ejemplo, es relevante una neumonía anterior, pero también factores de riesgo como EPOC o tabaquismo, o un antibiótico reciente.
+3. **Historiales de distinto largo.** Algunos pacientes con muchas notas sobre otros problemas de salud mezcladas, para que la búsqueda tenga que separar lo relevante. Algunos pacientes sin antecedentes relevantes, para probar el caso "no se encontraron antecedentes".
+4. **Medir las tres variantes:** solo motivo, solo diagnóstico y ambos. Para cada una: de las notas que debía encontrar, cuántas encontró, y de las que devolvió, cuántas eran correctas.
+5. **Ajustar con los resultados** el texto de búsqueda de cada diagnóstico (sección 5.4) y el `puntaje_minimo`.
+6. **Evaluar el resumen final con `ragas`**, para medir si lo que dice el resumen está respaldado por las notas que cita.
+
+## 7. Pendientes
+
+| Tema | Qué falta | Quién |
+|---|---|---|
+| Formulario del paciente | Definir los campos, con nombre, tipo y unidad. Ya se sabe que incluye `motivo_consulta` (texto, obligatorio). Se agrega a `contratos.py`. | Los dos |
+| Salida del modelo | Definir qué devuelve `predecir()`. Propuesta: la probabilidad de cada una de las 4 clases. Se agrega a `contratos.py`. | Los dos |
+| Pacientes compartidos | Usar los mismos IDs de paciente en la tabla del modelo y en las notas, con datos coherentes entre sí. | Los dos |
+| Integración | Decidir quién escribe el agente que llama al modelo y a la búsqueda y arma el resumen. | Los dos |
+| Notas y casos de prueba | Escribir el historial inventado y las marcas de relevancia (sección 6). | Responsable del RAG |
+| Ajustes | Elegir el texto de búsqueda de cada diagnóstico y el `puntaje_minimo` según la evaluación. | Responsable del RAG |

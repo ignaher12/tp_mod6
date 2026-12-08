@@ -1,6 +1,6 @@
 # Asistente para preparar una consulta médica
 
-Trabajo práctico: ver [CONSIGNA.md](CONSIGNA.md).
+Trabajo práctico: ver [CONSIGNA.md](CONSIGNA.md). El diseño y las decisiones están en [docs/diseno.md](docs/diseno.md).
 
 ## Instalación
 
