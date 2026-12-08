@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sala de Triaje</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
 html{-webkit-text-size-adjust:100%}
 body{margin:0}
-img{max-width:100%}
 [hidden]{display:none!important}
-/* Layout: una sala (entrada · mostrador · sillas) con avatares que se desplazan,
-   y debajo un panel de mostrador y uno de detalle del paciente seleccionado. */
 :root{
   --bg:#eef2f5; --surface:#ffffff; --surface-2:#f6f9fb; --floor:#e7edf1; --fg:#13212e;
   --muted:#5a6b7b; --border:#d7e0e8; --accent:#0d9488; --accent-fg:#ffffff;
   --rojo:#dc2626; --amarillo:#d97706; --verde:#16a34a;
   --rojo-bg:#fdecec; --amarillo-bg:#fdf3e6; --verde-bg:#e9f7ee;
+  --ml:#7c3aed; --ml-bg:#f1ebfe; --rag:#2563eb; --rag-bg:#e8effd;
+  --up:#dc2626; --down:#2563eb;
   --shadow:0 1px 2px rgba(16,32,48,.06), 0 6px 20px rgba(16,32,48,.06);
   --ff-head:"Space Grotesk",system-ui,sans-serif;
   --ff-body:"Inter",system-ui,sans-serif;
@@ -26,6 +26,7 @@ img{max-width:100%}
   --muted:#93a6b6; --border:#273742; --accent:#2dd4bf; --accent-fg:#06211d;
   --rojo:#f87171; --amarillo:#fbbf24; --verde:#4ade80;
   --rojo-bg:#2a1718; --amarillo-bg:#2a2214; --verde-bg:#152a1d;
+  --ml:#a78bfa; --ml-bg:#231a3a; --rag:#60a5fa; --rag-bg:#16233a; --up:#f87171; --down:#60a5fa;
   --shadow:0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.35); color-scheme:dark;
 }}
 :root[data-theme="dark"]{
@@ -33,15 +34,18 @@ img{max-width:100%}
   --muted:#93a6b6; --border:#273742; --accent:#2dd4bf; --accent-fg:#06211d;
   --rojo:#f87171; --amarillo:#fbbf24; --verde:#4ade80;
   --rojo-bg:#2a1718; --amarillo-bg:#2a2214; --verde-bg:#152a1d;
+  --ml:#a78bfa; --ml-bg:#231a3a; --rag:#60a5fa; --rag-bg:#16233a; --up:#f87171; --down:#60a5fa;
   --shadow:0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.35); color-scheme:dark;
 }
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font-family:var(--ff-body);line-height:1.5}
-.wrap{max-width:1180px;margin:0 auto;padding-block:20px 48px;padding-left:16px;padding-right:16px}
+.wrap{max-width:1240px;margin:0 auto;padding-block:20px 48px;padding-left:16px;padding-right:16px}
 h1,h2,h3{font-family:var(--ff-head);margin:0;text-wrap:balance}
 .tnum{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:.78rem}
 
-header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:10px}
 header.top h1{font-size:1.5rem;letter-spacing:-.01em}
 .sub{color:var(--muted);font-size:.9rem;margin-top:2px}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
@@ -51,117 +55,224 @@ button:hover{border-color:var(--accent)}
 button:active{transform:translateY(1px)}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
-button.primary:disabled{opacity:.45;cursor:not-allowed;border-color:var(--border)}
+button:disabled{opacity:.45;cursor:not-allowed}
 button.ghost{background:transparent}
+button.link{border:none;background:none;padding:0;color:var(--accent);font-size:.8rem;font-weight:600}
 
-.banner{margin-top:14px;padding:11px 14px;border-radius:10px;font-size:.86rem;display:none}
+/* pestañas */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px;overflow-x:auto}
+.tab{border:none;border-radius:0;background:none;padding:9px 14px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+
+.banner{margin-top:12px;padding:11px 14px;border-radius:10px;font-size:.86rem;display:none}
 .banner.show{display:block}
 .banner.err{background:var(--rojo-bg);color:var(--rojo);border:1px solid var(--rojo)}
 
+/* guía de la consigna */
+.guia{background:var(--surface);border:1px solid var(--border);border-radius:12px;font-size:.84rem}
+.guia summary{cursor:pointer;padding:9px 14px;font-weight:600}
+.guia ol{margin:0;padding:0 14px 12px 34px;display:grid;gap:3px}
+.guia li b{font-weight:600}
+
+/* etiquetas de qué parte del sistema es cada paso */
+.tag{display:inline-block;font-size:.64rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:1px 7px;border-radius:999px;vertical-align:2px;white-space:nowrap;font-family:var(--ff-body)}
+.tag.ml{background:var(--ml-bg);color:var(--ml)}
+.tag.rag{background:var(--rag-bg);color:var(--rag)}
+.tag.form{background:var(--surface-2);color:var(--muted);border:1px solid var(--border)}
+.tag.pend{background:transparent;color:var(--muted);border:1px dashed var(--muted)}
+
 /* ===== LA SALA ===== */
-.stage{margin-top:18px;background:var(--floor);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);
-  display:flex;gap:12px;padding:14px;min-height:300px;overflow:hidden}
-.zone{display:flex;flex-direction:column;gap:8px;min-width:0}
-.zone.entrada{flex:0 0 118px}
-.zone.counter{flex:0 0 172px}
+.stage{background:var(--floor);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);
+  display:flex;gap:12px;padding:12px;min-height:190px;overflow:hidden;margin-top:12px}
+.zone{display:flex;flex-direction:column;gap:6px;min-width:0}
+.zone.entrada{flex:0 0 232px}
+.zone.counter{flex:0 0 120px}
 .zone.chairs{flex:1 1 auto}
 .zlabel{font-family:var(--ff-head);font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-.zbody{flex:1;border-radius:12px;padding:10px;background:color-mix(in srgb,var(--surface) 55%,transparent);border:1px dashed var(--border)}
-.zone.entrada .zbody{display:flex;flex-direction:column;gap:8px;align-items:center;overflow:auto}
-.counter-wrap{flex:1;display:flex;flex-direction:column;gap:8px}
-.desk{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;color:var(--muted)}
-.desk svg{width:22px;height:22px;flex:none}
-.desk .dk{font-size:.74rem;line-height:1.25}
-.desk .dk b{color:var(--fg);font-weight:600;display:block;font-size:.8rem}
-.zbody.spot{display:flex;align-items:center;justify-content:center;min-height:120px}
-.zone.chairs .zbody{display:flex;flex-wrap:wrap;gap:10px 8px;align-content:flex-start}
-.door{margin-left:auto;font-size:.68rem;color:var(--muted);display:inline-flex;align-items:center;gap:5px}
-.door i{width:9px;height:9px;border-radius:2px;background:var(--accent)}
-.hintfloor{width:100%;color:var(--muted);font-size:.84rem;text-align:center;align-self:center;padding:24px 8px}
+.zbody{flex:1;border-radius:12px;padding:8px;background:color-mix(in srgb,var(--surface) 55%,transparent);border:1px dashed var(--border)}
+.zone.entrada .zbody{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.zbody.spot{display:flex;align-items:center;justify-content:center}
+.zone.chairs .zbody{display:flex;flex-wrap:wrap;gap:8px 6px;align-content:flex-start}
+.door{font-size:.7rem;color:var(--muted);text-transform:none;letter-spacing:0;font-family:var(--ff-body);font-weight:400}
+.hintfloor{width:100%;color:var(--muted);font-size:.8rem;text-align:center;align-self:center;padding:16px 6px}
 
-/* ===== AVATAR / PERSONA ===== */
-.person{display:flex;flex-direction:column;align-items:center;gap:3px;width:62px;will-change:transform}
-.avatar{position:relative;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
-  background:var(--surface);border:2px solid var(--border)}
-.avatar svg{width:22px;height:22px;color:var(--muted)}
-.avatar .num{position:absolute;right:-5px;bottom:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;
-  background:var(--accent);color:var(--accent-fg);font-size:.66rem;font-weight:700;display:grid;place-items:center;border:2px solid var(--surface)}
-.pname{font-size:.66rem;color:var(--muted);max-width:62px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.person{display:flex;flex-direction:column;align-items:center;gap:2px;width:66px;will-change:transform;border-radius:10px;padding:3px 0}
+.avatar{position:relative;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:2px solid var(--border)}
+.avatar svg{width:21px;height:21px;color:var(--muted)}
+.avatar .num{position:absolute;right:-6px;bottom:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;
+  background:var(--accent);color:var(--accent-fg);font-size:.6rem;font-weight:700;display:grid;place-items:center;border:2px solid var(--surface)}
+.pname{font-size:.66rem;color:var(--muted);max-width:66px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .plabel{display:none}
-/* en entrada: resaltar al próximo */
-.person.next .avatar{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
-/* en el mostrador */
-.person.atcounter .avatar{width:52px;height:52px;border-color:var(--accent)}
-.person.atcounter .avatar svg{width:27px;height:27px}
-/* sentado: silla + anillo de banda + etiqueta */
+.person.waiting{cursor:pointer}
+.person.waiting:hover .avatar{border-color:var(--accent)}
+.person.atcounter .avatar{width:50px;height:50px;border-color:var(--accent)}
 .person.seated{cursor:pointer}
-.person.seated .seat{display:block}
-.person.seated .avatar{border-color:var(--band)}
+.person.seated .avatar{border-color:var(--band);border-width:3px}
+.person.seated.sel{background:color-mix(in srgb,var(--band) 14%,transparent)}
 .person.seated.sel .avatar{box-shadow:0 0 0 3px color-mix(in srgb,var(--band) 35%,transparent)}
-.person.seated .plabel{display:flex;align-items:center;gap:5px;font-size:.64rem;font-weight:600;color:var(--band);font-variant-numeric:tabular-nums}
+.person.seated .plabel{display:flex;gap:4px;font-size:.64rem;font-weight:700;color:var(--band);font-variant-numeric:tabular-nums}
 .person.seated .plabel .rk{color:var(--muted)}
-.seat{display:none;position:absolute;inset:auto 0 -7px;height:9px;margin:0 9px;border-radius:0 0 6px 6px;background:var(--band);opacity:.5}
-.avatar-wrap{position:relative}
 @media (prefers-reduced-motion:reduce){.person{transition:none!important}}
 
-/* ===== PANELES INFERIORES ===== */
-.lower{display:grid;grid-template-columns:1fr 340px;gap:16px;margin-top:16px;align-items:start}
-@media (max-width:860px){.lower{grid-template-columns:1fr}.stage{flex-direction:column}.zone.entrada,.zone.counter{flex:none}
-  .zone.entrada .zbody{flex-direction:row;flex-wrap:wrap}}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:.76rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px}
+
+/* ===== PANELES ===== */
+.lower{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}
+@media (max-width:900px){.lower{grid-template-columns:minmax(0,1fr)}.stage{flex-direction:column}.zone.entrada,.zone.counter{flex:none}}
 .panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);min-width:0}
-.panel-h{padding:13px 16px;border-bottom:1px solid var(--border)}
+.panel-h{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .panel-h h2{font-size:1rem}
 .panel-h .mini{font-size:.8rem;color:var(--muted);margin-top:1px}
-.panel-b{padding:16px}
-.form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 14px}
-@media (max-width:620px){.form-grid{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:420px){.form-grid{grid-template-columns:1fr}}
-.field{display:flex;flex-direction:column;gap:4px;min-width:0}
-.field label{font-size:.72rem;font-weight:600;color:var(--muted);letter-spacing:.02em;text-transform:uppercase}
+.panel-b{padding:14px 16px}
+.idle{color:var(--muted);font-size:.9rem;padding:4px 2px}
+
+/* elegir paciente */
+.pick{display:flex;flex-direction:column;gap:6px}
+.pick button{display:grid;grid-template-columns:40px minmax(0,1fr);gap:0 8px;text-align:left;padding:7px 10px;font-weight:500}
+.pick .pid{font-weight:700;color:var(--accent);grid-row:span 2;align-self:center;font-size:.78rem}
+.pick .pn{font-size:.86rem;font-weight:600}
+.pick .pd{font-size:.76rem;color:var(--muted)}
+
+/* formulario */
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+@media (max-width:420px){.form-grid{grid-template-columns:minmax(0,1fr)}}
+.field{display:flex;flex-direction:column;gap:3px;min-width:0}
+.field label{font-size:.7rem;font-weight:600;color:var(--muted);letter-spacing:.02em;text-transform:uppercase}
 .field .unit{font-weight:400;text-transform:none;letter-spacing:0}
-.field input,.field select,.field textarea{font-family:var(--ff-body);font-size:.95rem;color:var(--fg);background:var(--surface);
-  border:1px solid var(--border);border-radius:9px;padding:8px 10px;width:100%}
+.field .req{color:var(--rojo);text-transform:none;letter-spacing:0}
+.field input,.field select,.field textarea{font-family:var(--ff-body);font-size:.93rem;color:var(--fg);background:var(--surface);
+  border:1px solid var(--border);border-radius:9px;padding:7px 9px;width:100%}
 .field textarea{resize:vertical;line-height:1.45}
 .field.full{grid-column:1/-1}
 .field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
-.field.changed input,.field.changed textarea{border-color:var(--amarillo);background:var(--amarillo-bg)}
-.form-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;flex-wrap:wrap}
-.hint-prefill{font-size:.78rem;color:var(--muted)}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--amarillo);margin-right:5px;vertical-align:middle}
-.idle{color:var(--muted);font-size:.9rem;padding:8px 2px}
+.field .fh{font-size:.68rem;color:var(--muted);line-height:1.3}
+.field.missing input{border-style:dashed;background:var(--surface-2)}
+.field.missing .fh{color:var(--amarillo);font-weight:600}
+.field.bad input,.field.bad textarea{border-color:var(--rojo);background:var(--rojo-bg);color:var(--rojo)}
+.field.bad .fh{color:var(--rojo);font-weight:600}
+.warn{border:1px solid var(--rojo);background:var(--rojo-bg);color:var(--rojo);border-radius:10px;padding:8px 11px;font-size:.8rem;margin-bottom:10px}
+.form-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;flex-wrap:wrap}
 
-/* detalle */
+/* ===== DETRÁS DE ESCENA ===== */
+.who{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .band{font-size:.68rem;font-weight:700;letter-spacing:.04em;padding:2px 8px;border-radius:999px}
 .band.ROJO{background:var(--rojo-bg);color:var(--rojo)}
 .band.AMARILLO{background:var(--amarillo-bg);color:var(--amarillo)}
 .band.VERDE{background:var(--verde-bg);color:var(--verde)}
-.risk{display:flex;align-items:baseline;gap:6px;margin:10px 0 2px}
-.risk .big{font-family:var(--ff-head);font-weight:700;font-size:1.5rem}
-.risk .lbl{font-size:.74rem;color:var(--muted)}
-.dx{margin-top:10px;display:flex;flex-direction:column;gap:6px}
-.dx .row{display:grid;grid-template-columns:96px 1fr 42px;align-items:center;gap:8px;font-size:.78rem}
-.dx .row .dname{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dx .row.top .dname{color:var(--fg);font-weight:600}
-.bar{height:8px;border-radius:999px;background:var(--border);overflow:hidden}
-.bar > i{display:block;height:100%;border-radius:999px;background:var(--accent)}
-.dx .pct{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
-.notely{font-size:.72rem;color:var(--muted);margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
-.ante-h{font-size:.78rem;color:var(--muted);margin-top:14px;border-top:1px solid var(--border);padding-top:10px}
-.ante-none{font-size:.8rem;color:var(--muted);margin-top:6px}
-.ante{margin-top:8px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
-.ante summary{cursor:pointer;list-style:none;padding:8px 10px;display:flex;flex-direction:column;gap:1px}
-.ante summary::-webkit-details-marker{display:none}
-.ante summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:10px}
-.ante .cite{font-size:.74rem;font-weight:700;color:var(--accent)}
-.ante .cite::before{content:"▸ "}
-.ante[open] .cite::before{content:"▾ "}
-.ante .adx{font-size:.8rem;font-weight:600}
-.ante .via{font-size:.7rem;color:var(--muted)}
-.ante p{margin:0;padding:0 10px 10px;font-size:.78rem;line-height:1.45}
+.motivo{font-size:.84rem;margin:8px 0 2px;padding-left:10px;border-left:3px solid var(--border);color:var(--muted);font-style:italic}
 
-.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:16px;font-size:.78rem;color:var(--muted)}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.legend i{width:10px;height:10px;border-radius:3px}
+.steps{display:flex;flex-direction:column;margin-top:6px}
+.step{border:1px solid var(--border);border-radius:12px;background:var(--surface);margin-top:8px}
+.step .cab{list-style:none;cursor:pointer;display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 12px}
+.step > summary::-webkit-details-marker{display:none}
+.step > summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:12px}
+.step:not(.static) > summary:hover{background:var(--surface-2);border-radius:12px}
+.step .sn{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:700;background:var(--surface-2);border:1px solid var(--border)}
+.step .st{font-weight:600;font-size:.9rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.step .sr{font-size:.84rem;margin-top:1px}
+.step .ms{font-size:.72rem;color:var(--muted);text-align:right;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.step .car{display:inline-block;transition:transform .15s;color:var(--accent);font-size:1.05rem;line-height:1}
+.step[open] .car{transform:rotate(90deg)}
+.step.static .cab{cursor:default}
+.step.pending{border-style:dashed;background:transparent}
+.step.empty{opacity:.65}
+.step.bad{border-color:var(--rojo)}
+.sd{padding:2px 14px 14px 48px;font-size:.84rem;display:flex;flex-direction:column;gap:12px}
+@media (max-width:520px){.sd{padding-left:14px}}
+.sd h4,.ficha h4{margin:0 0 4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-family:var(--ff-head)}
+.ok{color:var(--verde);font-weight:600}
+.bad-t{color:var(--rojo);font-weight:600}
+
+.dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 12px;font-size:.82rem;margin:0}
+.dl dt{color:var(--muted)}
+.dl dd{margin:0}
+
+/* barra de riesgo con bandas */
+.gauge{position:relative;height:12px;display:flex;margin:22px 0 20px}
+.gauge span{height:100%}
+.gauge .g1{background:var(--verde-bg);border-radius:999px 0 0 999px;border:1px solid var(--verde)}
+.gauge .g2{background:var(--amarillo-bg);border:1px solid var(--amarillo);border-left:none}
+.gauge .g3{background:var(--rojo-bg);border-radius:0 999px 999px 0;border:1px solid var(--rojo);border-left:none}
+.gauge .mk{position:absolute;top:-6px;width:3px;height:24px;background:var(--fg);border-radius:2px;transform:translateX(-1px)}
+.gauge .mk b{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:.74rem;white-space:nowrap}
+.gauge .th{position:absolute;top:15px;font-size:.66rem;color:var(--muted);transform:translateX(-50%);white-space:nowrap}
+
+/* ranking diagnóstico */
+.dx{display:flex;flex-direction:column;gap:6px}
+.dx .row{display:grid;grid-template-columns:104px minmax(0,1fr) 40px 64px;align-items:center;gap:8px;font-size:.8rem}
+.dx .row.top .dname{font-weight:600}
+.bar{position:relative;height:8px;border-radius:999px;background:var(--border)}
+.bar > i{display:block;height:100%;border-radius:999px;background:var(--ml)}
+.bar .line{position:absolute;top:-5px;bottom:-5px;width:0;border-left:2px dashed var(--fg);opacity:.6}
+.dx .pct{text-align:right;font-variant-numeric:tabular-nums}
+.chip{font-size:.64rem;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--rag-bg);color:var(--rag);justify-self:start;white-space:nowrap}
+
+/* aportes (explicación) */
+.why{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-2)}
+.ap,.axis{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 64px;gap:8px;align-items:center}
+.ap{font-size:.8rem;padding:2px 0}
+.ap .al{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap .div{position:relative;height:10px}
+.ap .div::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;border-left:1px solid var(--muted)}
+.ap .div i{position:absolute;top:0;height:100%;border-radius:3px}
+.ap .div i.up{left:50%;background:var(--up)}
+.ap .div i.dn{right:50%;background:var(--down)}
+.ap .av{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.ap .av.up{color:var(--up)} .ap .av.dn{color:var(--down)}
+.axis{font-size:.66rem;color:var(--muted);margin-bottom:2px}
+.axis .ends{display:flex;justify-content:space-between}
+@media (max-width:520px){.ap{grid-template-columns:minmax(0,1fr) 64px}.ap .al{grid-column:1/-1;white-space:normal}.axis{grid-template-columns:minmax(0,1fr) 64px}.axis>span:first-child{display:none}}
+.why .eq{font-size:.74rem;color:var(--muted);margin-top:8px;border-top:1px solid var(--border);padding-top:6px}
+
+/* consultas y notas */
+.q{border:1px solid var(--border);border-radius:9px;background:var(--surface-2)}
+.q summary{cursor:pointer;padding:6px 10px;font-size:.8rem;font-weight:600}
+.q p{margin:0;padding:0 10px 8px;font-size:.78rem;color:var(--muted)}
+.nota{border:1px solid var(--border);border-radius:9px;background:var(--surface)}
+.nota summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;padding:7px 10px;font-size:.8rem}
+.nota summary::-webkit-details-marker{display:none}
+.nota .cite{font-weight:700;color:var(--accent)}
+.nota .sc{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
+.nota .via{grid-column:1/-1;font-size:.72rem;color:var(--muted)}
+.nota p{margin:0;padding:0 10px 9px;font-size:.78rem;line-height:1.45}
+.nota.off{opacity:.6;border-style:dashed;background:transparent}
+.nota.off .cite{color:var(--muted)}
+.cut{display:flex;align-items:center;gap:8px;font-size:.7rem;font-weight:700;color:var(--rojo);margin:2px 0;white-space:nowrap}
+.cut::before,.cut::after{content:"";flex:1;border-top:2px dashed var(--rojo)}
+.notas{display:flex;flex-direction:column;gap:6px}
+
+/* fichas de modelo */
+.ficha{display:flex;flex-direction:column;gap:12px;font-size:.82rem}
+.src{display:inline-block;font-size:.7rem;font-weight:700;padding:1px 8px;border-radius:999px}
+.src.real{background:var(--verde-bg);color:var(--verde)}
+.src.sint{background:var(--amarillo-bg);color:var(--amarillo)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.tile{border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:var(--surface-2);font-weight:600;font-size:.8rem}
+.tile b{display:block;font-family:var(--ff-head);font-size:1.3rem}
+.tile span{font-size:.7rem;color:var(--muted);display:block;line-height:1.3;font-weight:400;margin-top:2px}
+.minibars{display:flex;flex-direction:column;gap:5px}
+.minibars .row{display:grid;grid-template-columns:150px minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:.78rem}
+.minibars .bar > i{background:var(--accent)}
+.sdet-card{border:1px solid var(--border);border-radius:10px}
+.sdet-card > summary{cursor:pointer;padding:7px 10px;font-size:.8rem;font-weight:600;color:var(--accent)}
+.sdet-card > div{padding:4px 12px 12px}
+.note{font-size:.78rem;color:var(--fg);border-left:3px solid var(--amarillo);padding:5px 10px;background:var(--amarillo-bg);border-radius:0 8px 8px 0}
+
+/* evaluación */
+.eval-grid{margin-top:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@media (max-width:900px){.eval-grid{grid-template-columns:minmax(0,1fr)}}
+table.t{width:100%;border-collapse:collapse;font-size:.82rem}
+.t th,.t td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+.t th{font-size:.7rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600}
+.t td.n{font-variant-numeric:tabular-nums}
+.c-ok{color:var(--verde);font-weight:600}
+.c-mid{color:var(--amarillo);font-weight:600}
+.c-bad{color:var(--rojo);font-weight:600}
+.t tr.best td{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.scroll{overflow-x:auto}
+
 footer{margin-top:20px;font-size:.78rem;color:var(--muted);line-height:1.6}
 footer b{color:var(--fg);font-weight:600}
 </style>
@@ -171,177 +282,215 @@ footer b{color:var(--fg);font-weight:600}
   <header class="top">
     <div>
       <h1>Sala de Triaje</h1>
-      <div class="sub">Los pacientes pasan por el mostrador y se sientan ordenados por riesgo</div>
+      <div class="sub">Dos modelos de ML y una búsqueda de antecedentes (RAG) preparan la consulta. Demo académica con datos inventados.</div>
     </div>
-    <div class="actions">
+    <div class="actions" id="demo-actions">
       <button id="btn-next" class="primary">Llamar al siguiente →</button>
       <button id="btn-reset" class="ghost">Reiniciar</button>
     </div>
   </header>
 
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-demo" aria-selected="true">Demo</button>
+    <button class="tab" role="tab" id="tab-eval" aria-selected="false">Evaluación de los modelos y del RAG</button>
+  </nav>
+
+  <details class="guia">
+    <summary>Guía rápida: dónde ver cada punto de la consigna</summary>
+    <ol>
+      <li><b>Recopilar y validar datos:</b> el formulario del mostrador marca el motivo obligatorio, los datos no cargados y los fuera de rango. Paso 1 de "Detrás de escena".</li>
+      <li><b>Ejecutar el modelo:</b> pasos 2 y 3 (<span class="tag ml">Modelo ML</span>). Cada uno tiene una ficha con los datos, el objetivo y las métricas. Todo junto, en la pestaña <b>Evaluación</b>.</li>
+      <li><b>Recuperar antecedentes:</b> pasos 4 y 5 (<span class="tag rag">RAG</span>). Qué se buscó, que se buscó solo en las notas del paciente, y cada nota con su ID, su fecha y su puntaje.</li>
+      <li><b>Resumen para el médico:</b> paso 6, pendiente. Lo va a armar el agente.</li>
+      <li><b>Extensión:</b> "¿Por qué?" en los pasos 2 y 3 explica cada predicción. La ficha del triaje compara el recall de mujeres y hombres.</li>
+    </ol>
+  </details>
+
   <div id="banner" class="banner err"></div>
 
-  <!-- SALA -->
-  <div class="stage">
-    <div class="zone entrada">
-      <div class="zlabel">Entrada · <span id="c-arr" class="tnum">0</span></div>
-      <div class="zbody" id="entrada"></div>
-    </div>
-    <div class="zone counter">
-      <div class="zlabel">Mostrador</div>
-      <div class="counter-wrap">
-        <div class="desk">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20v-1a4 4 0 0 1 4-4h2"/><circle cx="9" cy="8" r="3.2"/><path d="M14 14h6M14 17.5h6M14 11h6"/></svg>
-          <div class="dk"><b>Recepción</b>admisión y triaje</div>
-        </div>
-        <div class="zbody spot" id="counterSpot"><span class="hintfloor" id="spot-hint">Nadie en el mostrador</span></div>
+  <!-- ===== DEMO ===== -->
+  <div id="view-demo">
+    <div class="stage">
+      <div class="zone entrada">
+        <div class="zlabel">Entrada · <span id="c-arr" class="tnum">0</span></div>
+        <div class="zbody" id="entrada"></div>
+      </div>
+      <div class="zone counter">
+        <div class="zlabel">Mostrador</div>
+        <div class="zbody spot" id="counterSpot"><span class="hintfloor" id="spot-hint">Libre</span></div>
+      </div>
+      <div class="zone chairs">
+        <div class="zlabel">Sala de espera <span class="door">· ordenada por el modelo de triaje, primero el de más riesgo</span></div>
+        <div class="zbody" id="chairs"><span class="hintfloor" id="chairs-hint">Vacía. Atendé pacientes para llenarla.</span></div>
       </div>
     </div>
-    <div class="zone chairs">
-      <div class="zlabel">Sala de espera · por prioridad <span class="door"><i></i>Consultorio</span></div>
-      <div class="zbody" id="chairs"><span class="hintfloor" id="chairs-hint">Las sillas están vacías. Atendé pacientes para llenarlas.</span></div>
+    <div class="legend">
+      <span><i style="background:var(--rojo)"></i> Rojo · prioridad alta</span>
+      <span><i style="background:var(--amarillo)"></i> Amarillo · media</span>
+      <span><i style="background:var(--verde)"></i> Verde · baja</span>
+      <span>Tocá a alguien sentado para ver su caso.</span>
+    </div>
+
+    <div class="lower">
+      <section class="panel" id="form-panel">
+        <div class="panel-h"><div><h2 id="fp-title">Mostrador</h2><div class="mini" id="fp-mini">Elegí a quién atender.</div></div></div>
+        <div class="panel-b" id="fp-body"></div>
+      </section>
+      <section class="panel" id="scene-panel">
+        <div class="panel-h">
+          <div><h2>Detrás de escena</h2><div class="mini" id="sc-mini">Qué hizo el sistema, paso a paso.</div></div>
+          <button class="link" id="btn-open" hidden>Abrir todo</button>
+        </div>
+        <div class="panel-b" id="sc-body"></div>
+      </section>
     </div>
   </div>
 
-  <div class="legend">
-    <span><i style="background:var(--rojo)"></i> Rojo · prioridad alta</span>
-    <span><i style="background:var(--amarillo)"></i> Amarillo · media</span>
-    <span><i style="background:var(--verde)"></i> Verde · baja</span>
-    <span><i style="background:var(--amarillo);border-radius:50%"></i> Campo editado</span>
-  </div>
-
-  <!-- PANELES -->
-  <div class="lower">
-    <section class="panel" id="form-panel">
-      <div class="panel-h"><h2 id="fp-title">Mostrador</h2><div class="mini" id="fp-mini">Llamá a un paciente para cargar sus datos.</div></div>
-      <div class="panel-b" id="fp-body"><div class="idle">El mostrador está libre.</div></div>
-    </section>
-    <section class="panel" id="detail-panel">
-      <div class="panel-h"><h2>Detalle</h2><div class="mini" id="dp-mini">Tocá a un paciente sentado para ver sus probabilidades y antecedentes.</div></div>
-      <div class="panel-b" id="dp-body"><div class="idle">Sin paciente seleccionado.</div></div>
+  <!-- ===== EVALUACIÓN ===== -->
+  <div id="view-eval" hidden>
+    <div class="eval-grid">
+      <section class="panel"><div class="panel-h"><div><h2>Modelo de triaje <span class="tag ml">Modelo ML</span></h2><div class="mini">Ordena la sala de espera</div></div></div><div class="panel-b" id="ev-triaje"></div></section>
+      <section class="panel"><div class="panel-h"><div><h2>Modelo de diagnóstico <span class="tag ml">Modelo ML</span></h2><div class="mini">Decide qué antecedentes buscar</div></div></div><div class="panel-b" id="ev-diag"></div></section>
+    </div>
+    <section class="panel" style="margin-top:16px">
+      <div class="panel-h"><div><h2>Búsqueda de antecedentes <span class="tag rag">RAG</span></h2><div class="mini" id="ev-rag-mini"></div></div></div>
+      <div class="panel-b" id="ev-rag"></div>
     </section>
   </div>
 
   <footer>
-    <b>Cómo funciona.</b> Cada paciente llega con su motivo de consulta y sus signos vitales ya cargados. Al <b>llamar al siguiente</b>, camina al mostrador;
-    ahí podés corregir cualquier dato. Al <b>confirmar</b>, la página envía los datos al servidor Python, que ejecuta los modelos reales
-    de triaje y orientación diagnóstica y busca en el historial del paciente las notas clínicas relevantes; el paciente se va a sentar a la
-    <b>sala de espera</b>, en el lugar que le corresponde según su riesgo (los demás se reacomodan si alguien más urgente se sienta).
-    Demo académica con datos simulados: no es una herramienta clínica.
+    <b>Cómo funciona.</b> Al confirmar el formulario, la página lo envía al servidor Python. El servidor corre los dos modelos de
+    scikit-learn ya entrenados y busca en el historial del paciente las notas relevantes, con embeddings calculados por Ollama.
+    No hay lógica de modelo en el navegador. Demo académica con datos simulados: no es una herramienta clínica.
   </footer>
 </div>
 
 <script>
-let PACIENTES = [];           // se cargan de /api/pacientes (data/pacientes.json)
+let PACIENTES = [], SISTEMA = null, EVALUACION = [];
 const CAMPOS = [
-  {k:"edad",l:"Edad",u:"años",step:1,min:0,max:120},
+  {k:"edad",l:"Edad",u:"años",step:1},
   {k:"sexo",l:"Sexo",sel:[["0","Mujer"],["1","Hombre"]]},
-  {k:"frecuencia_cardiaca",l:"Frec. cardíaca",u:"lpm",step:1,min:20,max:300},
-  {k:"temperatura",l:"Temperatura",u:"°C",step:0.1,min:30,max:44},
-  {k:"frecuencia_respiratoria",l:"Frec. respirat.",u:"rpm",step:1,min:3,max:80},
-  {k:"saturacion_o2",l:"Saturación O₂",u:"%",step:1,min:40,max:100},
-  {k:"presion_sistolica",l:"TA sistólica",u:"mmHg",step:1,min:40,max:300},
-  {k:"presion_diastolica",l:"TA diastólica",u:"mmHg",step:1,min:20,max:200},
-  {k:"glasgow",l:"Glasgow",u:"/15",step:1,min:3,max:15},
-  {k:"glucemia",l:"Glucemia",u:"mg/dL",step:1,min:10,max:600},
-  {k:"peso",l:"Peso",u:"kg",step:0.5,min:20,max:300},
+  {k:"frecuencia_cardiaca",l:"Frec. cardíaca",u:"lpm",step:1},
+  {k:"temperatura",l:"Temperatura",u:"°C",step:0.1},
+  {k:"frecuencia_respiratoria",l:"Frec. respiratoria",u:"rpm",step:1},
+  {k:"saturacion_o2",l:"Saturación O₂",u:"%",step:1},
+  {k:"presion_sistolica",l:"TA sistólica",u:"mmHg",step:1},
+  {k:"presion_diastolica",l:"TA diastólica",u:"mmHg",step:1},
+  {k:"glasgow",l:"Glasgow",u:"/15",step:1},
+  {k:"glucemia",l:"Glucemia",u:"mg/dL",step:1},
+  {k:"peso",l:"Peso",u:"kg",step:0.5},
 ];
+const CAMPO = Object.fromEntries(CAMPOS.map(c=>[c.k,c]));
 const PERSON_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 21v-1.5a4.5 4.5 0 0 1 4.5-4.5h7A4.5 4.5 0 0 1 20 19.5V21"/><circle cx="12" cy="7.5" r="3.6"/></svg>';
 const REDUCE = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 let cola=[], actual=null, espera=[], selId=null;
-const nodes=new Map();        // id -> .person element
-const info=new Map();         // id -> paciente
+const nodes=new Map();
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=(x,d=1)=>Number(x).toLocaleString("es-AR",{maximumFractionDigits:d});
+const dec=(x,d=2)=>Number(x).toLocaleString("es-AR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=p=>{const v=Math.round(p*100); return (p>0&&v===0)?"<1%":v+"%";};
 const sexoTxt=s=>Number(s)===1?"Hombre":"Mujer";
-const pct=p=>Math.round(p*100);
-function updateNextBtn(){ $("#btn-next").disabled=!!actual||cola.length===0; }
+function valorTxt(k,v){ if(v==null) return "—"; if(k==="sexo") return sexoTxt(v); return `${num(v)} ${CAMPO[k].u}`; }
 function showError(m){const b=$("#banner");b.textContent=m;b.classList.add("show");}
 function clearError(){$("#banner").classList.remove("show");}
+function updateNextBtn(){ $("#btn-next").disabled=!!actual||cola.length===0; }
 
-async function evaluar(datos){
-  const r=await fetch("/api/predecir",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(datos)});
-  if(!r.ok) throw new Error("El servidor respondió "+r.status);
-  return r.json();
+/* ---------- pestañas ---------- */
+function tab(nombre){
+  const demo=nombre==="demo";
+  $("#view-demo").hidden=!demo; $("#view-eval").hidden=demo; $("#demo-actions").style.visibility=demo?"visible":"hidden";
+  $("#tab-demo").setAttribute("aria-selected",demo); $("#tab-eval").setAttribute("aria-selected",!demo);
 }
+$("#tab-demo").addEventListener("click",()=>tab("demo"));
+$("#tab-eval").addEventListener("click",()=>tab("eval"));
 
+/* ---------- la sala ---------- */
 function makeNode(p){
   const el=document.createElement("div");
-  el.className="person"; el.dataset.id=p.id;
-  el.innerHTML=`<div class="avatar-wrap"><div class="avatar">${PERSON_SVG}<span class="num tnum">${p.num}</span><span class="seat"></span></div></div>
-                <div class="pname">${esc(p.nombre.split(" ")[0])}</div>
-                <div class="plabel"></div>`;
-  el.addEventListener("click",()=>{ if(el.classList.contains("seated")){ selId=p.id; renderDetail(); paintSelection(); }});
+  el.className="person"; el.dataset.id=p.id; el.title=`${p.nombre} · ${p.descripcion}`;
+  el.innerHTML=`<div class="avatar">${PERSON_SVG}<span class="num tnum">${p.num}</span></div>
+                <div class="pname">${esc(p.nombre.split(" ")[0])}</div><div class="plabel"></div>`;
+  el.addEventListener("click",()=>{
+    if(el.classList.contains("seated")){ selId=p.id; paintSelection(); renderScene(); }
+    else if(el.classList.contains("waiting")) callPatient(p.id);
+  });
   return el;
 }
-
-/* ---- FLIP: reubica cada avatar y anima el desplazamiento ---- */
 function layout(){
-  const first=new Map();
-  nodes.forEach((el,id)=>first.set(id,el.getBoundingClientRect()));
-  // entrada
-  const ent=$("#entrada"); cola.forEach(p=>ent.appendChild(nodes.get(p.id)));
-  // mostrador
-  const spot=$("#counterSpot"); if(actual) spot.appendChild(nodes.get(actual.id));
-  // sillas (orden = prioridad)
-  const ch=$("#chairs"); espera.forEach(e=>ch.appendChild(nodes.get(e.id)));
+  const first=new Map(); nodes.forEach((el,id)=>first.set(id,el.getBoundingClientRect()));
+  cola.forEach(p=>$("#entrada").appendChild(nodes.get(p.id)));
+  if(actual) $("#counterSpot").appendChild(nodes.get(actual.id));
+  espera.forEach(e=>$("#chairs").appendChild(nodes.get(e.id)));
   paintStates();
-  // hints de piso
   $("#spot-hint").style.display=actual?"none":"";
   $("#chairs-hint").style.display=espera.length?"none":"";
-  $("#c-arr").textContent=cola.length;
-  updateNextBtn();
+  $("#c-arr").textContent=cola.length; updateNextBtn();
   if(REDUCE) return;
-  nodes.forEach((el,id)=>{
-    const f=first.get(id); if(!f) return;
-    const l=el.getBoundingClientRect(); const dx=f.left-l.left, dy=f.top-l.top;
-    if(dx||dy){
-      el.style.transition="none"; el.style.transform=`translate(${dx}px,${dy}px)`;
-      requestAnimationFrame(()=>{ el.style.transition="transform .55s cubic-bezier(.22,.61,.36,1)"; el.style.transform=""; });
-    }
-  });
+  nodes.forEach((el,id)=>{ const f=first.get(id); if(!f) return; const l=el.getBoundingClientRect(); const dx=f.left-l.left, dy=f.top-l.top;
+    if(dx||dy){ el.style.transition="none"; el.style.transform=`translate(${dx}px,${dy}px)`;
+      requestAnimationFrame(()=>{ el.style.transition="transform .55s cubic-bezier(.22,.61,.36,1)"; el.style.transform=""; }); }});
 }
-
 function paintStates(){
-  nodes.forEach((el,id)=>{ el.classList.remove("next","atcounter","seated","sel"); el.style.removeProperty("--band"); });
-  if(!actual && cola.length) nodes.get(cola[0].id).classList.add("next");
+  nodes.forEach(el=>{ el.classList.remove("waiting","atcounter","seated","sel"); el.style.removeProperty("--band"); });
+  if(!actual) cola.forEach(p=>nodes.get(p.id).classList.add("waiting"));
   if(actual) nodes.get(actual.id).classList.add("atcounter");
   const col={ROJO:"var(--rojo)",AMARILLO:"var(--amarillo)",VERDE:"var(--verde)"};
-  espera.forEach((e,i)=>{
-    const el=nodes.get(e.id); el.classList.add("seated"); el.style.setProperty("--band",col[e.banda]);
-    el.querySelector(".plabel").innerHTML=`<span class="rk">#${i+1}</span> ${e.banda} · ${pct(e.prob)}%`;
-  });
+  espera.forEach((e,i)=>{ const el=nodes.get(e.id); el.classList.add("seated"); el.style.setProperty("--band",col[e.res.triaje.prediccion.banda]);
+    el.querySelector(".plabel").innerHTML=`<span class="rk">#${i+1}</span> ${pct(e.res.triaje.prediccion.probabilidad)}`; });
   paintSelection();
 }
 function paintSelection(){ nodes.forEach((el,id)=>el.classList.toggle("sel",id===selId && el.classList.contains("seated"))); }
 
-/* ---- Mostrador (formulario) ---- */
+/* ---------- mostrador ---------- */
 function renderForm(){
-  const body=$("#fp-body"), title=$("#fp-title"), mini=$("#fp-mini");
-  if(!actual){ title.textContent="Mostrador"; mini.textContent="Llamá a un paciente para cargar sus datos.";
-    body.innerHTML='<div class="idle">El mostrador está libre.</div>'; return; }
-  title.textContent=actual.nombre;
-  mini.textContent=`Paciente ${actual.id} · ${actual.edad} años · ${sexoTxt(actual.sexo)}`;
-  body.innerHTML=`<form id="form" novalidate><div class="form-grid">
-    <div class="field full"><label for="f_motivo">Motivo de consulta</label>
-      <textarea id="f_motivo" rows="3" required>${esc(actual.motivo_consulta)}</textarea></div>
-    ${CAMPOS.map(c=>{const v=actual[c.k]??"";
-      if(c.sel) return `<div class="field" data-k="${c.k}"><label for="f_${c.k}">${c.l}</label>
+  const body=$("#fp-body");
+  if(!actual){
+    $("#fp-title").textContent="Mostrador";
+    if(!cola.length){ $("#fp-mini").textContent="Ya se atendió a todos."; body.innerHTML='<div class="idle">Tocá a alguien de la sala de espera para ver su caso, o reiniciá.</div>'; return; }
+    $("#fp-mini").textContent="Elegí a quién atender. Cada paciente muestra un caso distinto.";
+    body.innerHTML=`<div class="pick">${cola.map(p=>`<button data-pid="${p.id}"><span class="pid">${p.id}</span>
+      <span class="pn">${esc(p.nombre)}</span><span class="pd">${esc(p.descripcion)}</span></button>`).join("")}</div>`;
+    body.querySelectorAll("[data-pid]").forEach(b=>b.addEventListener("click",()=>callPatient(b.dataset.pid)));
+    return;
+  }
+  const rng=SISTEMA.rangos, enDx=new Set(SISTEMA.campos_diagnostico);
+  $("#fp-title").textContent=actual.nombre;
+  $("#fp-mini").textContent=`${actual.id} · ${actual.descripcion}`;
+  body.innerHTML=`<form id="form" novalidate><div id="f-warn"></div><div class="form-grid">
+    <div class="field full"><label for="f_motivo">Motivo de consulta <span class="req">· obligatorio</span></label>
+      <textarea id="f_motivo" rows="3">${esc(actual.motivo_consulta)}</textarea>
+      <span class="fh">Lo escribe el paciente. Lo usa la búsqueda de antecedentes.</span></div>
+    ${CAMPOS.map(c=>{const v=actual[c.k]??""; const solo=enDx.has(c.k)?"":' <span class="unit">· solo triaje</span>';
+      if(c.sel) return `<div class="field"><label for="f_${c.k}">${c.l}</label>
         <select id="f_${c.k}" data-k="${c.k}">${c.sel.map(o=>`<option value="${o[0]}" ${String(v)===o[0]?'selected':''}>${o[1]}</option>`).join("")}</select></div>`;
-      return `<div class="field" data-k="${c.k}"><label for="f_${c.k}">${c.l} <span class="unit">${c.u}</span></label>
-        <input id="f_${c.k}" data-k="${c.k}" type="number" inputmode="decimal" step="${c.step}" min="${c.min}" max="${c.max}" value="${v}"></div>`;
+      const [lo,hi]=rng[c.k];
+      return `<div class="field"><label for="f_${c.k}">${c.l} <span class="unit">${c.u}</span>${solo}</label>
+        <input id="f_${c.k}" data-k="${c.k}" type="number" inputmode="decimal" step="${c.step}" value="${v}" data-lo="${lo}" data-hi="${hi}"><span class="fh"></span></div>`;
     }).join("")}
     </div><div class="form-foot">
-      <span class="hint-prefill"><span class="dot"></span>Prellenado · editá lo que haga falta</span>
+      <span class="small muted">Prellenado con lo que cargó el paciente. Podés corregirlo.</span>
       <button type="submit" class="primary" id="btn-confirm">Confirmar y sentar →</button>
     </div></form>`;
-  body.querySelectorAll("[data-k]").forEach(inp=>inp.addEventListener("input",()=>{
-    inp.closest(".field").classList.toggle("changed",String(inp.value)!==String(actual[inp.dataset.k]??""));
-  }));
-  const motivo=$("#f_motivo");
-  motivo.addEventListener("input",()=>motivo.closest(".field").classList.toggle("changed",motivo.value!==actual.motivo_consulta));
+  body.querySelectorAll("[data-k],#f_motivo").forEach(i=>i.addEventListener("input",validarForm));
   $("#form").addEventListener("submit",e=>{e.preventDefault();confirmar();});
+  validarForm();
+}
+/* Marca en vivo lo mismo que después informa el servidor: datos no cargados y fuera de rango. */
+function validarForm(){
+  const fuera=[];
+  document.querySelectorAll("#form input[data-k]").forEach(i=>{
+    const f=i.closest(".field"), h=f.querySelector(".fh"), lo=+i.dataset.lo, hi=+i.dataset.hi, c=CAMPO[i.dataset.k];
+    f.classList.remove("missing","bad"); h.textContent="";
+    if(i.value===""){ f.classList.add("missing"); h.textContent="no cargado · el modelo usará un valor estimado"; }
+    else if(+i.value<lo||+i.value>hi){ f.classList.add("bad"); h.textContent=`fuera de rango (${num(lo)} a ${num(hi)})`; fuera.push(`${c.l} ${num(+i.value)} ${c.u}`); }
+  });
+  const m=$("#f_motivo"), mf=m.closest(".field"), vacio=m.dataset.touched==="1"&&!m.value.trim();
+  mf.classList.toggle("bad",vacio);
+  mf.querySelector(".fh").textContent=vacio?"Falta el motivo de consulta: sin él no se pueden buscar antecedentes.":"Lo escribe el paciente. Lo usa la búsqueda de antecedentes.";
+  $("#f-warn").innerHTML=fuera.length?`<div class="warn"><b>Fuera de rango fisiológico:</b> ${fuera.map(esc).join(", ")}.
+    Se puede confirmar igual, pero el resultado de los modelos no va a ser confiable.</div>`:"";
 }
 function leerForm(){
   const d={id_paciente:actual.id,nombre:actual.nombre,motivo_consulta:$("#f_motivo").value.trim()};
@@ -349,72 +498,226 @@ function leerForm(){
   return d;
 }
 
-/* ---- Detalle (probabilidades del seleccionado) ---- */
-function renderDetail(){
-  const body=$("#dp-body"), mini=$("#dp-mini");
-  const e=espera.find(x=>x.id===selId);
-  if(!e){ mini.textContent="Tocá a un paciente sentado para ver sus probabilidades y antecedentes.";
-    body.innerHTML='<div class="idle">Sin paciente seleccionado.</div>'; return; }
-  const rank=espera.findIndex(x=>x.id===e.id)+1;
-  mini.textContent=`${e.nombre} · #${rank} en la fila`;
-  const filas=e.dx.map((d,j)=>`<div class="row ${j===0?'top':''}">
-      <span class="dname">${esc(d.corto||d.nombre)}</span>
-      <span class="bar"><i style="width:${Math.max(2,pct(d.p))}%"></i></span>
-      <span class="pct tnum">${pct(d.p)}%</span></div>`).join("");
-  const antes=e.antecedentes.length
-    ? e.antecedentes.map(a=>`<details class="ante"><summary>
-        <span class="cite tnum">${esc(a.id_nota)} · ${esc(a.fecha)}</span>
-        ${a.diagnostico?`<span class="adx">${esc(a.diagnostico)}</span>`:""}
-        <span class="via">Encontrada por: ${a.encontrada_por.map(esc).join(", ")}</span></summary>
-        <p>${esc(a.texto)}</p></details>`).join("")
-    : '<div class="ante-none">No se encontraron antecedentes relevantes en el historial del paciente.</div>';
-  body.innerHTML=`<div style="display:flex;align-items:center;gap:8px">
-      <span class="band ${e.banda}">${e.banda}</span><span class="mini" style="color:var(--muted);font-size:.8rem">prioridad ${e.prioridad}</span></div>
-    <div class="risk"><span class="big tnum">${pct(e.prob)}%</span><span class="lbl">riesgo estimado (triaje)</span></div>
-    <div class="mini" style="color:var(--muted);font-size:.78rem;margin-top:4px">Orientación diagnóstica</div>
-    <div class="dx">${filas}</div>
-    <div class="notely">${esc(e.nota||"")}</div>
-    <div class="ante-h">Antecedentes${e.antecedentes.length?` · ${e.antecedentes.length}`:""}</div>
-    ${antes}`;
+/* ---------- detrás de escena ---------- */
+const TAGS={form:'<span class="tag form">Formulario</span>',ml:'<span class="tag ml">Modelo ML</span>',rag:'<span class="tag rag">RAG</span>',pend:'<span class="tag pend">Agente · pendiente</span>'};
+function step(n,titulo,tag,resultado,ms,detalle,clase=""){
+  const tiempo=ms==null?"":ms<0.1?"<0,1 ms":`${num(ms,ms<10?1:0)} ms`;
+  const cab=`<span class="sn">${n}</span><div><div class="st">${titulo} ${TAGS[tag]}</div><div class="sr">${resultado}</div></div>
+    <span class="ms tnum">${tiempo}${detalle?'<span class="car">▸</span>':""}</span>`;
+  return detalle?`<details class="step ${clase}"><summary class="cab">${cab}</summary><div class="sd">${detalle}</div></details>`
+               :`<div class="step static ${clase}"><div class="cab">${cab}</div></div>`;
 }
 
-/* ---- Acciones ---- */
-function callNext(){ if(actual||!cola.length){updateNextBtn();return;}
-  actual=cola.shift(); layout(); renderForm(); }
+/* Barras de aporte: coeficiente × dato ya imputado y escalado. Suman exacto el puntaje (logit). */
+function aportes(expl, cierre){
+  const top=expl.aportes.slice(0,6), max=Math.max(...top.map(a=>Math.abs(a.aporte)),1e-9);
+  const etiqueta=a=>{const c=CAMPO[a.campo];
+    if(a.medido) return `${c.l}: ${a.valor==null?"no se midió":"se midió"}`;
+    if(a.valor==null) return `${c.l}: sin dato (estimado ${valorTxt(a.campo,a.valor_usado)})`;
+    return `${c.l} ${valorTxt(a.campo,a.valor)}`;};
+  const filas=top.map(a=>{const up=a.aporte>=0, w=Math.abs(a.aporte)/max*50;
+    return `<div class="ap"><span class="al" title="${esc(etiqueta(a))}">${esc(etiqueta(a))}</span>
+      <span class="div"><i class="${up?"up":"dn"}" style="width:${w}%"></i></span>
+      <span class="av ${up?"up":"dn"}">${up?"+":"−"}${dec(Math.abs(a.aporte))} ${up?"↑":"↓"}</span></div>`;}).join("");
+  const suma=expl.aportes.reduce((s,a)=>s+a.aporte,0);
+  const medido=top.some(a=>a.medido)?'<div class="small muted" style="margin-top:6px">"Se midió / no se midió": en los datos reales de terapia intensiva, que un signo vital se haya medido o no también predice la mortalidad, y el modelo lo aprendió.</div>':"";
+  return `<div class="why">
+    <div class="axis"><span>Dato del paciente</span><span class="ends"><span>↓ baja</span><span>sube ↑</span></span><span></span></div>
+    ${filas}${medido}
+    <div class="eq tnum">Base ${dec(expl.intercepto)} ${suma>=0?"+":"−"} aportes ${dec(Math.abs(suma))} = puntaje ${dec(expl.logit)} ${cierre}.
+      Cada aporte es coeficiente × valor escalado; los ${expl.aportes.length} aportes suman exacto el puntaje del modelo. Se muestran los ${top.length} más grandes.</div>
+  </div>`;
+}
+
+function ficha(f){
+  const sint=f.sintetico;
+  const tiles=f.metricas.map(m=>`<div class="tile"><b class="tnum">${dec(m.valor)}</b>${esc(m.nombre)}<span>${esc(m.ayuda)}</span></div>`).join("");
+  const g=f.recall_por_grupo;
+  const barras=`<div class="minibars">${g.map(x=>`<div class="row"><span>${esc(x.grupo)} <span class="muted small">(n = ${x.n})</span></span>
+      <span class="bar"><i style="width:${x.recall*100}%"></i></span><span class="tnum">${dec(x.recall)}</span></div>`).join("")}</div>`;
+  const pie=sint?"":`<div class="small muted" style="margin-top:4px">De los que murieron (n), qué parte quedó en rojo, por sexo. Diferencia: ${dec(Math.abs(g[0].recall-g[1].recall))}.</div>`;
+  const extra=`<div><h4>${esc(f.titulo_grupos)}</h4>${barras}${pie}</div>`;
+  return `<div class="ficha">
+    <div><span class="src ${sint?"sint":"real"}">${sint?"Datos sintéticos":"Datos reales"}</span></div>
+    <dl class="dl"><dt>Predice</dt><dd>${esc(f.predice)}</dd><dt>Datos</dt><dd>${esc(f.datos)}</dd>
+      <dt>Muestras</dt><dd>${esc(f.muestras)}</dd><dt>Algoritmo</dt><dd>${esc(f.algoritmo)}</dd></dl>
+    <div><h4>Métricas en datos de evaluación</h4><div class="small muted" style="margin-bottom:6px">${esc(f.evaluacion)}</div><div class="tiles">${tiles}</div></div>
+    ${extra}
+    <div class="small">${esc(f.comparacion)}</div>
+    <div class="note">${esc(f.limitacion)}</div>
+    <div class="small muted">Fuente: ${esc(f.fuente)}</div>
+  </div>`;
+}
+
+function pasosVacios(){
+  return `<div class="idle">Atendé a un paciente para ver qué hace el sistema en cada paso.</div><div class="steps">
+    ${step(1,"Formulario validado","form","El paciente carga su motivo y sus signos vitales.",null,"","empty")}
+    ${step(2,"Modelo de triaje","ml","Estima el riesgo y ordena la sala.",null,"","empty")}
+    ${step(3,"Modelo de diagnóstico","ml","Estima la probabilidad de 4 diagnósticos.",null,"","empty")}
+    ${step(4,"Qué se busca y por qué","rag","El motivo, más cada enfermedad probable.",null,"","empty")}
+    ${step(5,"Búsqueda en el historial","rag","Solo entre las notas de ese paciente.",null,"","empty")}
+    ${step(6,"Resumen para el médico","pend","Lo va a armar el agente (en diseño).",null,"","pending empty")}</div>`;
+}
+
+function renderScene(){
+  const body=$("#sc-body"), e=espera.find(x=>x.id===selId);
+  $("#btn-open").hidden=!e; $("#btn-open").textContent="Abrir todo";
+  if(!e){ $("#sc-mini").textContent="Qué hizo el sistema, paso a paso."; body.innerHTML=pasosVacios(); return; }
+  const {res,datos}=e, b=res.busqueda, rag=SISTEMA.busqueda, ms=res.tiempos_ms;
+  const t={...res.triaje.prediccion, ...res.triaje}, dp=res.diagnostico.prediccion;
+  // ranking de clases, de más a menos probable, con nombre corto y si se buscaron sus antecedentes
+  const ranking=Object.entries(dp.probabilidades).sort((x,y)=>y[1]-x[1])
+    .map(([clase,p])=>({clase,p,corto:SISTEMA.diagnosticos[clase].corto,buscada:b.diagnosticos_buscados.includes(clase)}));
+  const d={...dp, ranking, explicacion:res.diagnostico.explicacion, nota:res.diagnostico.nota};
+  const rank=espera.findIndex(x=>x.id===e.id)+1;
+  $("#sc-mini").textContent=`${e.id} · ${e.descripcion}`;
+
+  // 1 · formulario
+  const faltan=[...new Set([...t.features_faltantes,...d.features_faltantes])];
+  // el servidor informa "temperatura=65.0 (rango 25-45)": el campo es lo que está antes del "="
+  const fuera=[...new Set([...t.fuera_de_rango,...d.fuera_de_rango].map(s=>s.split("=")[0]))];
+  const usado=(expl,k)=>expl.aportes.find(a=>a.campo===k&&!a.medido);
+  const filasFalta=faltan.map(k=>{const ut=usado(t.explicacion,k), ud=usado(d.explicacion,k);
+    const est=[ut&&`triaje ${valorTxt(k,ut.valor_usado)}`, ud&&`diagnóstico ${valorTxt(k,ud.valor_usado)}`].filter(Boolean).join(", ");
+    return `<dt>${esc(CAMPO[k].l)}</dt><dd>no cargado · el modelo usó un valor estimado (${est})</dd>`;}).join("");
+  const filasFuera=fuera.map(k=>`<dt class="bad-t">${esc(CAMPO[k].l)}</dt><dd class="bad-t">${valorTxt(k,datos[k])}: fuera de rango (${num(SISTEMA.rangos[k][0])} a ${num(SISTEMA.rangos[k][1])} ${CAMPO[k].u}). El resultado no es confiable.</dd>`).join("");
+  const cargados=CAMPOS.length-t.features_faltantes.length;
+  const r1=fuera.length
+    ? `<span class="bad-t">Dato fuera de rango: ${fuera.map(k=>`${esc(CAMPO[k].l)} ${valorTxt(k,datos[k])}`).join(", ")}. El resultado no es confiable.</span>`
+    : `<span class="ok">Motivo ✓</span> · ${cargados} de ${CAMPOS.length} datos cargados${faltan.length?` · <span style="color:var(--amarillo);font-weight:600">${faltan.length} estimado${faltan.length>1?"s":""}</span>`:""}`;
+  const d1=`<dl class="dl"><dt>Motivo</dt><dd>obligatorio · cargado</dd>${filasFuera}${filasFalta}</dl>
+    ${!faltan.length&&!fuera.length?'<div class="ok">Todos los datos están cargados y dentro de rango.</div>':""}
+    <div class="small muted">Si falta un dato, el modelo lo estima (lo hace el imputador del pipeline) y se avisa. Si un dato está fuera de rango, no se corrige: los modelos corren igual y se marca el resultado como no confiable.</div>`;
+
+  // 2 · triaje
+  const ua=t.umbral_amarillo*100, ur=t.umbral_rojo*100, pr=Math.min(100,t.probabilidad*100);
+  const d2=`<div><h4>Riesgo y banda</h4><div class="gauge"><span class="g1" style="width:${ua}%"></span><span class="g2" style="width:${ur-ua}%"></span><span class="g3" style="flex:1"></span>
+      <span class="mk" style="left:${pr}%"><b>${pct(t.probabilidad)}</b></span>
+      <span class="th" style="left:${ua}%">${pct(t.umbral_amarillo)}</span><span class="th" style="left:${ur}%">${pct(t.umbral_rojo)}</span></div>
+      <div class="small muted">Verde por debajo de ${pct(t.umbral_amarillo)}, rojo desde ${pct(t.umbral_rojo)}. El umbral rojo es el que mejor equilibra sensibilidad y especificidad (índice de Youden) en los datos de entrenamiento.</div></div>
+    <div><h4>¿Por qué ${pct(t.probabilidad)}? Aporte de cada dato</h4>${aportes(t.explicacion,`→ probabilidad ${pct(t.probabilidad)}`)}</div>
+    <details class="sdet-card"><summary>Ficha del modelo: datos, objetivo y métricas</summary><div>${ficha(SISTEMA.triaje)}</div></details>`;
+  const r2=`Riesgo <b>${pct(t.probabilidad)}</b> → <span class="band ${t.banda}">${t.banda}</span> · prioridad ${t.prioridad} · #${rank} en la sala${t.valido?"":' · <span class="bad-t">no confiable</span>'}`;
+
+  // 3 · diagnóstico
+  const lim=rag.probabilidad_minima*100;
+  const filasDx=d.ranking.map((r,j)=>`<div class="row ${j===0?"top":""}"><span class="dname">${esc(r.corto)}</span>
+      <span class="bar"><i style="width:${Math.max(1,r.p*100)}%"></i><span class="line" style="left:${lim}%"></span></span>
+      <span class="pct">${pct(r.p)}</span>${r.buscada?'<span class="chip">se busca</span>':"<span></span>"}</div>`).join("");
+  const d3=`<div><h4>Probabilidad de cada clase</h4><div class="dx">${filasDx}</div>
+      <div class="small muted" style="margin-top:6px">La línea punteada marca el ${pct(rag.probabilidad_minima)}: desde ahí se buscan antecedentes de esa enfermedad (paso 4). "Ninguna" no se busca.</div></div>
+    <div><h4>¿Por qué ${esc(d.ranking[0].corto)}? Aporte de cada dato</h4>${aportes(d.explicacion,`para ${esc(d.ranking[0].corto)}; la probabilidad sale de comparar los puntajes de las 4 clases (softmax)`)}</div>
+    <div class="small muted">${esc(d.nota)}</div>
+    <details class="sdet-card"><summary>Ficha del modelo: datos, objetivo y métricas</summary><div>${ficha(SISTEMA.diagnostico)}</div></details>`;
+  const r3=`<b>${esc(SISTEMA.diagnosticos[d.prediccion].nombre)}</b> ${pct(d.confianza)}${d.ranking[1]?` <span class="muted">· le sigue ${esc(d.ranking[1].corto)} ${pct(d.ranking[1].p)}</span>`:""}${d.valido?"":' · <span class="bad-t">no confiable</span>'}`;
+
+  // 4 · qué se busca
+  const fuenteTxt=f=>f==="motivo_consulta"?"Motivo de consulta":SISTEMA.diagnosticos[f].nombre;
+  const enf=b.consultas.filter(q=>q.fuente!=="motivo_consulta");
+  const r4=`Motivo de consulta${enf.map(q=>` + ${esc(SISTEMA.diagnosticos[q.fuente].corto)} (${pct(dp.probabilidades[q.fuente])})`).join("")}${enf.length?"":` <span class="muted">· ninguna enfermedad llega al ${pct(rag.probabilidad_minima)}</span>`}`;
+  const d4=`<div>Siempre se busca con el motivo de consulta. Además, se hace una búsqueda por cada enfermedad con probabilidad de al menos ${pct(rag.probabilidad_minima)}. Son búsquedas separadas, así se sabe cuál encontró cada nota.</div>
+    <div><h4>Textos con que se buscó</h4><div class="notas">${b.consultas.map((q,i)=>`<details class="q"><summary>${i+1}. ${esc(fuenteTxt(q.fuente))}${q.fuente!=="motivo_consulta"?` · ${pct(dp.probabilidades[q.fuente])}`:""}</summary><p>${esc(q.texto)}</p></details>`).join("")}</div></div>
+    ${enf.length?'<div class="small muted">El texto de cada enfermedad reúne síntomas, estudios, tratamientos y factores de riesgo, porque muchas notas describen la enfermedad sin nombrarla.</div>':""}`;
+
+  // 5 · búsqueda
+  const usadas=b.notas.filter(n=>n.usada);
+  const r5=usadas.length
+    ? `<b>${usadas.length} antecedente${usadas.length>1?"s":""}:</b> ${usadas.map(n=>esc(n.nota.id_nota)).join(", ")} <span class="muted">· de las ${b.notas_paciente} notas del paciente</span>`
+    : `<b>No se encontraron antecedentes relevantes</b> <span class="muted">· de las ${b.notas_paciente} notas del paciente</span>`;
+  const corte=`<div class="cut">puntaje mínimo ${dec(rag.puntaje_minimo)} · debajo se descarta</div>`;
+  let cortado=false;
+  const notas=b.notas.map(n=>{
+    let linea="";
+    if(!cortado && n.puntaje<rag.puntaje_minimo){ cortado=true; linea=corte; }
+    const via=n.usada?`Encontrada por: ${n.encontrada_por.map(f=>esc(fuenteTxt(f))).join(" y ")}`:`Descartada: ${esc(n.descarte)}`;
+    return `${linea}<details class="nota ${n.usada?"":"off"}"><summary><span><span class="cite tnum">${esc(n.nota.id_nota)} · ${esc(n.nota.fecha)}</span>${n.nota.diagnostico?` · ${esc(n.nota.diagnostico)}`:""}</span>
+      <span class="sc">${dec(n.puntaje)}</span><span class="via">${via}</span></summary><p>${esc(n.nota.texto)}</p></details>`;}).join("");
+  const d5=`<div><b>Se buscó solo en las ${b.notas_paciente} notas de ${esc(e.nombre)}</b> <span class="muted">(de ${rag.notas_total} notas en total). Las notas de otros pacientes se filtran antes de comparar.</span></div>
+    <div class="small muted">Cada búsqueda trae las ${rag.k} notas más parecidas (similitud coseno entre embeddings) y quedan las de puntaje ≥ ${dec(rag.puntaje_minimo)}. Abajo están todas las notas del paciente, de mayor a menor puntaje. Tocá una para leerla.</div>
+    <div class="notas">${notas}${cortado?"":corte}</div>`;
+
+  body.innerHTML=`<div class="who"><span class="band ${t.banda}">${t.banda}</span><b>${esc(e.nombre)}</b><span class="small muted">${datos.edad??"?"} años · ${sexoTxt(datos.sexo)}</span></div>
+    <div class="motivo">"${esc(datos.motivo_consulta)}"</div>
+    <div class="steps">
+    ${step(1,"Formulario validado","form",r1,null,d1,fuera.length?"bad":"")}
+    ${step(2,"Modelo de triaje","ml",r2,ms.triaje,d2)}
+    ${step(3,"Modelo de diagnóstico","ml",r3,ms.diagnostico,d3)}
+    ${step(4,"Qué se busca y por qué","rag",r4,ms.seleccion,d4)}
+    ${step(5,"Búsqueda en el historial","rag",r5,ms.busqueda,d5)}
+    ${step(6,"Resumen para el médico","pend","Pendiente: lo va a armar el agente (en diseño) con lo declarado, los modelos y las notas citadas.",null,"","pending")}
+    </div>`;
+}
+$("#btn-open").addEventListener("click",()=>{
+  const steps=[...document.querySelectorAll("#sc-body details.step")]; const abrir=steps.some(s=>!s.open);
+  steps.forEach(s=>s.open=abrir); $("#btn-open").textContent=abrir?"Cerrar todo":"Abrir todo";
+});
+
+/* ---------- evaluación ---------- */
+function renderEval(){
+  $("#ev-triaje").innerHTML=ficha(SISTEMA.triaje);
+  $("#ev-diag").innerHTML=ficha(SISTEMA.diagnostico);
+  const rag=SISTEMA.busqueda, ev=EVALUACION, desc=Object.fromEntries(PACIENTES.map(p=>[p.id_paciente,p.descripcion]));
+  const nombre={motivo:"Solo el motivo de consulta",diagnosticos:"Solo los diagnósticos del modelo",ambos:"Los dos (lo que usa la demo)"};
+  const cls=x=>x==null?"":x>=1?"c-ok":x>=.5?"c-mid":"c-bad";
+  const p8=m=>{const c=m.casos.find(c=>c.id_paciente==="P008"); return c.devueltas.length?`<span class="c-bad">devolvió ${c.devueltas.length}</span>`:'<span class="c-ok">✓ no devolvió nada</span>';};
+  $("#ev-rag-mini").textContent=`Sobre los ${ev[0].casos.length} pacientes de prueba, con k = ${rag.k} y puntaje mínimo ${dec(rag.puntaje_minimo)}, igual que la demo`;
+  const pac=Object.fromEntries(PACIENTES.map(p=>[p.id_paciente,p.nombre]));
+  const celda=c=>{
+    if(!c.esperadas.length) return c.devueltas.length?`<span class="c-bad">${c.devueltas.length} de más</span>`:'<span class="c-ok">✓ ninguna</span>';
+    const ac=c.esperadas.filter(x=>c.devueltas.includes(x)).length, extra=c.devueltas.length-ac;
+    return `<span class="${cls(c.recall)}">${ac} de ${c.esperadas.length}</span>${extra?` <span class="c-bad">+${extra} de más</span>`:""}`;};
+  $("#ev-rag").innerHTML=`<div class="scroll"><table class="t"><thead><tr><th>Con qué se busca</th><th>Recall</th><th>Precisión</th><th>P008, sin antecedentes</th></tr></thead><tbody>
+    ${ev.map(m=>`<tr class="${m.modo==="ambos"?"best":""}"><td>${nombre[m.modo]}</td><td class="n ${cls(m.recall)}">${pct(m.recall)}</td><td class="n ${cls(m.precision)}">${pct(m.precision)}</td><td>${p8(m)}</td></tr>`).join("")}
+    </tbody></table></div>
+    <div class="small muted" style="margin:6px 0 16px"><b>Recall:</b> de las notas relevantes, qué parte encontró. <b>Precisión:</b> de las notas que devolvió, qué parte era relevante. Se cuentan las notas de todos los pacientes juntas. Las notas relevantes de cada paciente se marcaron a mano en <code>data/casos_prueba.json</code>.</div>
+    <h4 style="margin:0 0 4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-family:var(--ff-head)">Por paciente: notas relevantes encontradas</h4>
+    <div class="scroll"><table class="t"><thead><tr><th>Paciente</th><th>Solo motivo</th><th>Solo diagnósticos</th><th>Los dos</th></tr></thead><tbody>
+    ${ev[0].casos.map((c,i)=>`<tr><td><b>${c.id_paciente}</b> ${esc(pac[c.id_paciente]??"")}<div class="small muted">${esc(desc[c.id_paciente]??"")}</div></td>${ev.map(m=>`<td>${celda(m.casos[i])}</td>`).join("")}</tr>`).join("")}
+    </tbody></table></div>
+    <div class="note" style="margin-top:12px">El motivo solo no encuentra los factores de riesgo (P006). Los diagnósticos solos no encuentran nada cuando el modelo dice "ninguna" (P007). Juntos se complementan. Ojo: el puntaje mínimo se eligió mirando estos mismos 9 casos. Estos números muestran que la búsqueda funciona en los casos de prueba, no cuánto rendiría con pacientes nuevos.</div>`;
+}
+
+/* ---------- acciones ---------- */
+function callPatient(id){
+  if(actual) return; const i=cola.findIndex(p=>p.id===id); if(i<0) return;
+  actual=cola.splice(i,1)[0]; layout(); renderForm();
+}
+function callNext(){ if(cola.length) callPatient(cola[0].id); }
 
 async function confirmar(){
-  const datos=leerForm(); const btn=$("#btn-confirm");
-  if(!datos.motivo_consulta){ const m=$("#f_motivo"); m.value=""; m.reportValidity(); return; }
+  const datos=leerForm(), btn=$("#btn-confirm"), m=$("#f_motivo");
+  if(!datos.motivo_consulta){ m.dataset.touched="1"; validarForm(); m.focus(); return; }
   btn.disabled=true; btn.textContent="Evaluando…"; clearError();
   try{
-    const res=await evaluar(datos);
-    espera.push({id:actual.id,nombre:actual.nombre,prob:res.triage.probabilidad,banda:res.triage.banda,
-      prioridad:res.triage.prioridad,dx:res.diagnostico.ranking,nota:res.diagnostico.nota,antecedentes:res.antecedentes});
-    espera.sort((a,b)=>b.prob-a.prob);
+    const r=await fetch("/api/predecir",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(datos)});
+    if(!r.ok) throw new Error("El servidor respondió "+r.status);
+    const res=await r.json();
+    espera.push({id:actual.id,nombre:actual.nombre,descripcion:actual.descripcion,datos,res});
+    espera.sort((a,b)=>b.res.triaje.prediccion.probabilidad-a.res.triaje.prediccion.probabilidad);
     selId=actual.id; actual=null;
-    layout(); renderForm(); renderDetail();
+    layout(); renderForm(); renderScene();
   }catch(err){ showError("No se pudo contactar al servidor de modelos. ¿Está corriendo? ("+err.message+")");
     btn.disabled=false; btn.textContent="Confirmar y sentar →"; }
 }
 
 function reset(){
   cola=PACIENTES.map((p,i)=>({...p,id:p.id_paciente,num:i+1})); actual=null; espera=[]; selId=null; clearError();
-  nodes.clear(); info.clear();
-  $("#entrada").innerHTML=""; $("#chairs").innerHTML='<span class="hintfloor" id="chairs-hint">Las sillas están vacías. Atendé pacientes para llenarlas.</span>';
-  $("#counterSpot").innerHTML='<span class="hintfloor" id="spot-hint">Nadie en el mostrador</span>';
-  cola.forEach(p=>{ info.set(p.id,p); const el=makeNode(p); nodes.set(p.id,el); $("#entrada").appendChild(el); });
+  nodes.clear();
+  $("#entrada").innerHTML=""; $("#chairs").innerHTML='<span class="hintfloor" id="chairs-hint">Vacía. Atendé pacientes para llenarla.</span>';
+  $("#counterSpot").innerHTML='<span class="hintfloor" id="spot-hint">Libre</span>';
+  cola.forEach(p=>{ const el=makeNode(p); nodes.set(p.id,el); $("#entrada").appendChild(el); });
   paintStates(); $("#c-arr").textContent=cola.length; updateNextBtn();
-  renderForm(); renderDetail();
+  renderForm(); renderScene();
 }
 
 $("#btn-next").addEventListener("click",callNext);
 $("#btn-reset").addEventListener("click",reset);
 async function iniciar(){
   try{
-    const r=await fetch("/api/pacientes");
-    if(!r.ok) throw new Error("El servidor respondió "+r.status);
-    PACIENTES=await r.json(); reset();
-  }catch(err){ reset(); showError("No se pudieron cargar los pacientes. ¿Está corriendo el servidor? ("+err.message+")"); }
+    const rs=await Promise.all(["/api/pacientes","/api/sistema","/api/evaluacion"].map(u=>fetch(u)));
+    const mal=rs.find(r=>!r.ok); if(mal) throw new Error("El servidor respondió "+mal.status);
+    [PACIENTES,SISTEMA,EVALUACION]=await Promise.all(rs.map(r=>r.json())); reset(); renderEval();
+  }catch(err){ showError("No se pudieron cargar los datos. ¿Está corriendo el servidor? ("+err.message+")"); }
 }
 iniciar();
 </script>
