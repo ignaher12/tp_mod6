@@ -13,7 +13,7 @@ from typing import Any
 import joblib
 import pandas as pd
 
-from tp_mod6.contratos import Diagnostico, PrediccionDiagnostico
+from tp_mod6.contratos import CampoVital, Diagnostico, PrediccionDiagnostico, SignosVitales
 
 from ..explicacion import Explicacion, explicar
 from . import config
@@ -33,25 +33,21 @@ def _cargar_modelo() -> tuple[Any, dict[str, Any]]:
     return modelo, meta
 
 
-def _normalizar_entrada(datos: dict[str, object]) -> dict[str, float]:
-    out: dict[str, float] = {}
-    for clave, valor in datos.items():
-        if valor is None or valor == "":
-            continue
-        col = config.UI_TO_MODEL.get(clave, clave)
-        if col in config.MODEL_FEATURES and isinstance(valor, (int, float, str)):
-            try:
-                out[col] = float(valor)
-            except (TypeError, ValueError):
-                continue
-    return out
+def _valores(signos: SignosVitales) -> dict[str, float]:
+    """Signos vitales cargados, por columna del modelo."""
+    cargados = signos.valores()
+    return {
+        col: float(valor)
+        for campo, col in config.UI_TO_MODEL.items()
+        if (valor := cargados[campo]) is not None
+    }
 
 
-def _validar(valores: dict[str, float]) -> tuple[list[str], list[str]]:
-    faltantes: list[str] = []
+def _validar(valores: dict[str, float]) -> tuple[list[CampoVital], list[str]]:
+    faltantes: list[CampoVital] = []
     fuera: list[str] = []
     for col in config.MODEL_FEATURES:
-        amigable = config.MODEL_TO_UI.get(col, col)
+        amigable = config.MODEL_TO_UI[col]
         if col not in valores:
             faltantes.append(amigable)
             continue
@@ -68,15 +64,14 @@ def _fila(valores: dict[str, float]) -> pd.DataFrame:
     )
 
 
-def predecir_diagnostico(datos_paciente: dict[str, object]) -> PrediccionDiagnostico:
+def predecir_diagnostico(signos: SignosVitales) -> PrediccionDiagnostico:
     """Devuelve probabilidades por condicion para orientacion del medico.
 
     Parametros
     ----------
-    datos_paciente : dict
-        Mismas claves amigables que el triaje (edad, frecuencia_cardiaca,
-        temperatura, frecuencia_respiratoria, saturacion_o2, presion_sistolica,
-        presion_diastolica, glasgow, sexo). Claves ausentes se imputan.
+    signos : SignosVitales
+        Los mismos que el triaje. Usa todos menos glucemia y peso. Los que
+        falten (None) se imputan.
 
     Retorna
     -------
@@ -85,7 +80,7 @@ def predecir_diagnostico(datos_paciente: dict[str, object]) -> PrediccionDiagnos
     """
     modelo, meta = _cargar_modelo()
 
-    valores = _normalizar_entrada(datos_paciente)
+    valores = _valores(signos)
     faltantes, fuera = _validar(valores)
 
     proba = modelo.predict_proba(_fila(valores))[0]
@@ -101,8 +96,8 @@ def predecir_diagnostico(datos_paciente: dict[str, object]) -> PrediccionDiagnos
     )
 
 
-def explicar_diagnostico(datos_paciente: dict[str, object], clase: Diagnostico) -> Explicacion:
+def explicar_diagnostico(signos: SignosVitales, clase: Diagnostico) -> Explicacion:
     """Aporte de cada dato al logit de `clase` (ver `explicacion.py`)."""
     modelo, _ = _cargar_modelo()
     campos = [config.MODEL_TO_UI[c] for c in config.MODEL_FEATURES]
-    return explicar(modelo, _fila(_normalizar_entrada(datos_paciente)), campos, clase.value)
+    return explicar(modelo, _fila(_valores(signos)), campos, clase.value)

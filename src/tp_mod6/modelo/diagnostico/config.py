@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tp_mod6.contratos import Diagnostico
+from tp_mod6.contratos import CampoVital, Diagnostico
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 SYNTH_DIR = PROJECT_ROOT / "data" / "synthetic"
@@ -65,7 +65,7 @@ MODEL_FEATURES = [
 ]
 
 # Mapa nombre amigable (UI/agente) -> columna. Mismas claves que el triaje.
-UI_TO_MODEL = {
+UI_TO_MODEL: dict[CampoVital, str] = {
     "edad": "Age",
     "sexo": "Gender",
     "frecuencia_cardiaca": "HR",
@@ -76,7 +76,7 @@ UI_TO_MODEL = {
     "presion_diastolica": "NIDiasABP",
     "glasgow": "GCS",
 }
-MODEL_TO_UI = {v: k for k, v in UI_TO_MODEL.items()}
+MODEL_TO_UI: dict[str, CampoVital] = {v: k for k, v in UI_TO_MODEL.items()}
 
 # Rangos fisiologicos plausibles (truncado del generador + validacion de entrada)
 RANGOS = {

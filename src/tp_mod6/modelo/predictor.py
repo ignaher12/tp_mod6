@@ -1,7 +1,7 @@
 """Interfaz de inferencia: `predecir_riesgo`.
 
 Esta es la funcion estable que el agente (LangChain) envuelve como tool.
-No requiere conocer scikit-learn: recibe un dict con nombres amigables y
+No requiere conocer scikit-learn: recibe los `SignosVitales` del paciente y
 devuelve un `PrediccionRiesgo` con la probabilidad, la banda de triaje y los datos
 faltantes.
 """
@@ -15,7 +15,7 @@ from typing import Any
 import joblib
 import pandas as pd
 
-from tp_mod6.contratos import Banda, PrediccionRiesgo
+from tp_mod6.contratos import Banda, CampoVital, PrediccionRiesgo, SignosVitales
 
 from . import config
 from .explicacion import Explicacion, explicar
@@ -34,27 +34,22 @@ def _cargar_modelo() -> tuple[Any, dict[str, Any]]:
     return modelo, meta
 
 
-def _normalizar_entrada(datos: dict[str, object]) -> dict[str, float]:
-    """Acepta claves amigables (UI) o nombres de columna; devuelve por columna."""
-    out: dict[str, float] = {}
-    for clave, valor in datos.items():
-        if valor is None or valor == "":
-            continue
-        col = config.UI_TO_MODEL.get(clave, clave)  # amigable o ya-columna
-        if col in config.MODEL_FEATURES and isinstance(valor, (int, float, str)):
-            try:
-                out[col] = float(valor)
-            except (TypeError, ValueError):
-                continue  # valor no numerico -> se trata como faltante
-    return out
+def _valores(signos: SignosVitales) -> dict[str, float]:
+    """Signos vitales cargados, por columna del modelo."""
+    cargados = signos.valores()
+    return {
+        col: float(valor)
+        for campo, col in config.UI_TO_MODEL.items()
+        if (valor := cargados[campo]) is not None
+    }
 
 
-def _validar(valores: dict[str, float]) -> tuple[list[str], list[str]]:
+def _validar(valores: dict[str, float]) -> tuple[list[CampoVital], list[str]]:
     """Devuelve (faltantes, fuera_de_rango) en nombres amigables."""
-    faltantes: list[str] = []
+    faltantes: list[CampoVital] = []
     fuera: list[str] = []
     for col in config.MODEL_FEATURES:
-        amigable = config.MODEL_TO_UI.get(col, col)
+        amigable = config.MODEL_TO_UI[col]
         if col not in valores:
             faltantes.append(amigable)
             continue
@@ -81,16 +76,13 @@ def _banda(proba: float, meta: dict[str, Any]) -> Banda:
     return "VERDE"
 
 
-def predecir_riesgo(datos_paciente: dict[str, object]) -> PrediccionRiesgo:
+def predecir_riesgo(signos: SignosVitales) -> PrediccionRiesgo:
     """Predice el riesgo de mortalidad y asigna banda/prioridad de triaje.
 
     Parametros
     ----------
-    datos_paciente : dict
-        Claves amigables (edad, frecuencia_cardiaca, temperatura,
-        frecuencia_respiratoria, saturacion_o2, presion_sistolica,
-        presion_diastolica, glasgow, glucemia, peso, sexo) o nombres de
-        columna del modelo. Las claves ausentes se imputan y se reportan.
+    signos : SignosVitales
+        Los signos vitales que falten (None) se imputan y se reportan.
 
     Retorna
     -------
@@ -99,7 +91,7 @@ def predecir_riesgo(datos_paciente: dict[str, object]) -> PrediccionRiesgo:
     """
     modelo, meta = _cargar_modelo()
 
-    valores = _normalizar_entrada(datos_paciente)
+    valores = _valores(signos)
     faltantes, fuera = _validar(valores)
 
     proba = float(modelo.predict_proba(_fila(valores))[0, 1])
@@ -114,11 +106,11 @@ def predecir_riesgo(datos_paciente: dict[str, object]) -> PrediccionRiesgo:
     )
 
 
-def explicar_riesgo(datos_paciente: dict[str, object]) -> Explicacion:
+def explicar_riesgo(signos: SignosVitales) -> Explicacion:
     """Aporte de cada dato al logit del riesgo (ver `explicacion.py`)."""
     modelo, _ = _cargar_modelo()
     campos = [config.MODEL_TO_UI[c] for c in config.MODEL_FEATURES]
-    return explicar(modelo, _fila(_normalizar_entrada(datos_paciente)), campos, clase=1)
+    return explicar(modelo, _fila(_valores(signos)), campos, clase=1)
 
 
 def umbrales_banda() -> tuple[float, float]:

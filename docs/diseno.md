@@ -184,7 +184,7 @@ Los puntos 1 a 4 están hechos. `src/tp_mod6/rag/evaluacion.py` corre la búsque
 
 ## 7. Formulario del paciente
 
-El formulario es `FormularioPaciente`, en `contratos.py`. Tiene:
+El formulario es `FormularioPaciente`, en `contratos.py`. Hereda los signos vitales de `SignosVitales` y agrega los datos del paciente. Tiene:
 
 - `id_paciente`: con este ID se buscan las notas del paciente.
 - `nombre`: solo para mostrar en la página. Ningún modelo lo usa.
@@ -192,15 +192,15 @@ El formulario es `FormularioPaciente`, en `contratos.py`. Tiene:
 - Los signos vitales que usa el modelo: `edad`, `sexo`, `frecuencia_cardiaca`, `temperatura`, `frecuencia_respiratoria`, `saturacion_o2`, `presion_sistolica`, `presion_diastolica` y `glasgow`.
 - `glucemia` y `peso`: solo los usa el modelo de triaje, `predecir_riesgo()`.
 
-`datos_modelo()` devuelve solo los signos vitales cargados, en el formato que reciben `predecir_riesgo()` y `predecir_diagnostico()`.
+`predecir_riesgo()` y `predecir_diagnostico()` reciben un `SignosVitales`. Como `FormularioPaciente` hereda de `SignosVitales`, el formulario se pasa tal cual.
 
 **Decisiones:**
 
-- **Los signos vitales tienen los mismos nombres que la entrada del modelo.** Así el formulario pasa directo al modelo, sin traducir nombres. No se cambió `predecir_diagnostico()`.
+- **Los signos vitales son un tipo aparte, `SignosVitales`, y el formulario hereda de él.** Los modelos reciben solo lo que usan, y el formulario pasa directo, sin traducir nombres. Al heredar, los campos siguen en el mismo nivel, así `data/pacientes.json` y el JSON del pedido no cambiaron.
 - **Los signos vitales son opcionales.** Si falta uno, el modelo lo completa con un valor típico y lo informa en `features_faltantes`. La consigna pide señalar la información faltante, y eso solo es posible si el formulario admite datos sin cargar.
 - **`sexo` es 0 o 1.** 0 es mujer y 1 es hombre, igual que en los datos del modelo. Otro valor lo rechaza Pydantic.
 - **El formulario no revisa rangos.** Una temperatura de 65 °C se acepta en el formulario y el modelo la informa en `fuera_de_rango`. Los rangos se definen en un solo lugar, la configuración del modelo.
-- **Un solo formulario para los dos modelos.** `glucemia` y `peso` van en el mismo formulario aunque el modelo de diagnóstico no los use. Ese modelo ignora las claves que no conoce, así que sus predicciones no cambian. Con un solo formulario, la página arma un solo pedido.
+- **Un solo formulario para los dos modelos.** `glucemia` y `peso` van en el mismo formulario aunque el modelo de diagnóstico no los use. Ese modelo no los lee, así que sus predicciones no cambian. Con un solo formulario, la página arma un solo pedido.
 
 ## 8. Datos de prueba
 
@@ -294,7 +294,8 @@ Cada endpoint declara su pedido y su respuesta con modelos de Pydantic, y FastAP
 - **Los tipos del dominio van en su módulo.** `PrediccionRiesgo` y `PrediccionDiagnostico` en `contratos.py`; `Explicacion` y `FichaModelo` en `modelo/`; `Consulta`, `NotaPuntuada` y `ResultadoModo` en `rag/`. En `demo/server.py` quedan solo los tipos que arman la respuesta de la página (`Resultado`, `Sistema`, `PacienteDemo`).
 - **La respuesta reusa los tipos existentes** en vez de copiarlos a diccionarios: los antecedentes son `NotaRecuperada` y cada nota trae su `Nota` completa. La página traduce los valores de `Diagnostico` a nombres con la tabla que manda `GET /api/sistema`.
 - **`predecir_riesgo()` devuelve un `PrediccionRiesgo`.** Antes devolvía un diccionario, y quien lo leía tenía que suponer el tipo de cada valor (el benchmark usaba `cast`). Ahora Pyrefly revisa cada lectura.
-- **La entrada de los predictores sigue siendo un diccionario.** `predecir_riesgo()` y `predecir_diagnostico()` aceptan claves amigables o nombres de columna, y el benchmark les pasa datos parciales. Es la interfaz que va a envolver el agente; cambiarla queda para cuando se diseñe.
+- **Los predictores reciben `SignosVitales`, no un diccionario.** Antes recibían un `dict[str, object]`: aceptaban claves amigables o nombres de columna, y una clave mal escrita se tomaba como dato faltante sin avisar. Con `SignosVitales`, Pyrefly marca un nombre mal escrito o un valor de otro tipo en quien llama. Adentro, cada predictor lee los valores con `SignosVitales.valores()` y los pasa a columnas del modelo con `UI_TO_MODEL`, sin pasar por un diccionario sin tipo. Se borró `FormularioPaciente.datos_modelo()`.
+- **El nombre de un signo vital es un tipo, `CampoVital`.** Es un `Literal` con los 11 nombres. Lo usan `features_faltantes`, `DatoFueraDeRango.campo`, `Aporte.campo`, los mapas `UI_TO_MODEL` y los rangos que manda `GET /api/sistema`. Un test comprueba que `CampoVital` y los campos de `SignosVitales` son los mismos.
 
 ## 11. Pendientes
 
@@ -305,4 +306,3 @@ El formulario del paciente (sección 7), los pacientes, notas y casos de prueba 
 | Agente | Escribir el agente que recibe el formulario, llama al modelo y a la búsqueda y arma el resumen para el médico. Mostrarlo en el paso 6 de la página, hoy pendiente. | Los dos |
 | Ajustes | Elegir el texto de búsqueda de cada diagnóstico y el `puntaje_minimo` con los casos de prueba de la sección 8. Revisar el 0,35 provisorio de la página. | Responsable del RAG |
 | Evaluación | Evaluar el resumen con `ragas` (sección 6). Probar la búsqueda con casos que no se usaron para elegir el puntaje mínimo. | Responsable del RAG |
-| Entrada de los predictores | Decidir si `predecir_riesgo()` y `predecir_diagnostico()` reciben un tipo en vez de un diccionario, al diseñar el agente (sección 10.1). | Los dos |

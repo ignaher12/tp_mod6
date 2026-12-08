@@ -12,9 +12,11 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel
 
+from tp_mod6.contratos import CampoVital
+
 
 class Aporte(BaseModel):
-    campo: str
+    campo: CampoVital
     """Nombre del dato en el formulario (edad, temperatura...)."""
     valor: float | None
     """Lo que cargó el paciente. None si no lo cargó."""
@@ -34,7 +36,7 @@ class Explicacion(BaseModel):
     """De mayor a menor aporte en valor absoluto."""
 
 
-def explicar(modelo: Any, fila: pd.DataFrame, campos: list[str], clase: object) -> Explicacion:
+def explicar(modelo: Any, fila: pd.DataFrame, campos: list[CampoVital], clase: object) -> Explicacion:
     """Aporte de cada dato de `fila` al logit de `clase`.
 
     `modelo` es el Pipeline entrenado y `campos` el nombre en el formulario de cada

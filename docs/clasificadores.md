@@ -173,15 +173,16 @@ no un diagnóstico. Toda inferencia incluye esa nota.
 ## Interfaces para el agente
 
 ```python
+from tp_mod6.contratos import SignosVitales
 from tp_mod6.modelo import predecir_riesgo, predecir_diagnostico
 
-datos = {
-    "edad": 72, "sexo": 1,
-    "frecuencia_cardiaca": 108, "temperatura": 38.9,
-    "frecuencia_respiratoria": 30, "saturacion_o2": 89,
-    "presion_sistolica": 118, "presion_diastolica": 70,
-    "glasgow": 15, "glucemia": 160, "peso": 74,
-}
+datos = SignosVitales(
+    edad=72, sexo=1,
+    frecuencia_cardiaca=108, temperatura=38.9,
+    frecuencia_respiratoria=30, saturacion_o2=89,
+    presion_sistolica=118, presion_diastolica=70,
+    glasgow=15, glucemia=160, peso=74,
+)
 
 predecir_riesgo(datos)
 # {'probabilidad': 0.69, 'banda': 'ROJO', 'prioridad': 1,
@@ -198,10 +199,11 @@ predecir_diagnostico(datos)
 `PrediccionDiagnostico` está definido en `src/tp_mod6/contratos.py`, el archivo de
 tipos que comparte con el RAG.
 
-Claves amigables aceptadas: `edad, sexo, frecuencia_cardiaca, temperatura,
-frecuencia_respiratoria, saturacion_o2, presion_sistolica, presion_diastolica,
-glasgow, glucemia, peso`. Las ausentes se imputan y se listan en
-`features_faltantes`. Valores fuera de rango fisiológico → `valido: False`.
+Los dos reciben un `SignosVitales` (en `contratos.py`), con los campos `edad, sexo,
+frecuencia_cardiaca, temperatura, frecuencia_respiratoria, saturacion_o2,
+presion_sistolica, presion_diastolica, glasgow, glucemia, peso`. Todos son
+opcionales: los que faltan se imputan y se listan en `features_faltantes`.
+Un `FormularioPaciente` también sirve, porque hereda de `SignosVitales`. Valores fuera de rango fisiológico → `valido: False`.
 
 ---
 

@@ -13,7 +13,7 @@ Dos modelos independientes, cada uno con interfaz estable para el agente:
 
 from pydantic import BaseModel
 
-from tp_mod6.contratos import PrediccionDiagnostico, PrediccionRiesgo
+from tp_mod6.contratos import PrediccionDiagnostico, PrediccionRiesgo, SignosVitales
 
 from .diagnostico import explicar_diagnostico, predecir_diagnostico
 from .predictor import explicar_riesgo, predecir_riesgo
@@ -35,9 +35,9 @@ class Prediccion(BaseModel):
     diagnostico: PrediccionDiagnostico
 
 
-def predecir(datos_paciente: dict[str, object]) -> Prediccion:
-    """Ejecuta triaje y orientación diagnóstica sobre los datos del paciente."""
+def predecir(signos: SignosVitales) -> Prediccion:
+    """Ejecuta triaje y orientación diagnóstica sobre los signos vitales del paciente."""
     return Prediccion(
-        triaje=predecir_riesgo(datos_paciente),
-        diagnostico=predecir_diagnostico(datos_paciente),
+        triaje=predecir_riesgo(signos),
+        diagnostico=predecir_diagnostico(signos),
     )

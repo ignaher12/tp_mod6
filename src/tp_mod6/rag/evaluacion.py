@@ -70,7 +70,7 @@ def evaluar(indice: InMemoryVectorStore) -> list[ResultadoModo]:
         por_caso: list[ResultadoCaso] = []
         for caso in casos:
             paciente = pacientes[caso.id_paciente]
-            diagnosticos = predecir_diagnostico(paciente.datos_modelo()).diagnosticos_a_buscar()
+            diagnosticos = predecir_diagnostico(paciente).diagnosticos_a_buscar()
             encontradas = buscar_antecedentes(
                 indice,
                 caso.id_paciente,

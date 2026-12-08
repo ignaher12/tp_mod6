@@ -47,6 +47,22 @@ class Diagnostico(StrEnum):
                 return "Ninguna"
 
 
+type CampoVital = Literal[
+    "edad",
+    "sexo",
+    "frecuencia_cardiaca",
+    "temperatura",
+    "frecuencia_respiratoria",
+    "saturacion_o2",
+    "presion_sistolica",
+    "presion_diastolica",
+    "glasgow",
+    "glucemia",
+    "peso",
+]
+"""Nombre de un signo vital: un campo de `SignosVitales`."""
+
+
 type Banda = Literal["ROJO", "AMARILLO", "VERDE"]
 """Banda de triaje: ROJO es la más urgente."""
 
@@ -59,7 +75,7 @@ class PrediccionRiesgo(BaseModel):
     banda: Banda
     prioridad: int
     """1 (más urgente) a 3 (menos urgente)."""
-    features_faltantes: list[str]
+    features_faltantes: list[CampoVital]
     """Datos del formulario que no se cargaron; el modelo los imputó."""
     fuera_de_rango: list[str]
     """Datos con valores imposibles para una persona, como 'temperatura=65.0 (rango 25-45)'."""
@@ -76,7 +92,7 @@ class PrediccionDiagnostico(BaseModel):
 
     probabilidades: dict[Diagnostico, float]
     """Probabilidad de cada una de las 4 clases. Suman 1."""
-    features_faltantes: list[str]
+    features_faltantes: list[CampoVital]
     """Datos del formulario que no se cargaron; el modelo los imputó."""
     fuera_de_rango: list[str]
     """Datos con valores imposibles para una persona, como una temperatura de 65 °C."""
@@ -115,19 +131,9 @@ class PrediccionDiagnostico(BaseModel):
         return sorted(candidatos, key=lambda d: self.probabilidades[d], reverse=True)
 
 
-class FormularioPaciente(BaseModel):
-    """Lo que el paciente carga antes de la consulta.
+class SignosVitales(BaseModel):
+    """Lo que reciben los dos modelos. Todos opcionales: si falta uno, el modelo lo imputa."""
 
-    Los signos vitales usan las mismas claves que `predecir_riesgo()` y
-    `predecir_diagnostico()`. Son opcionales: si falta alguno, el modelo lo imputa
-    y el resumen lo informa.
-    """
-
-    id_paciente: str
-    nombre: str
-    """Solo para mostrar. Ningún modelo lo usa."""
-    motivo_consulta: str = Field(min_length=1)
-    """Qué le pasa al paciente, en sus palabras."""
     edad: int | None = None
     sexo: Literal[0, 1] | None = None
     """0 = mujer, 1 = hombre, como en los datos del modelo."""
@@ -143,8 +149,28 @@ class FormularioPaciente(BaseModel):
     peso: float | None = None
     """Solo lo usa el triaje. El modelo de diagnóstico lo ignora."""
 
-    def datos_modelo(self) -> dict[str, object]:
-        """Signos vitales cargados, en el formato que reciben los dos modelos."""
-        return self.model_dump(
-            exclude={"id_paciente", "nombre", "motivo_consulta"}, exclude_none=True
-        )
+    def valores(self) -> dict[CampoVital, float | None]:
+        """Cada signo vital por su nombre, para mapearlo a las columnas de un modelo."""
+        return {
+            "edad": self.edad,
+            "sexo": self.sexo,
+            "frecuencia_cardiaca": self.frecuencia_cardiaca,
+            "temperatura": self.temperatura,
+            "frecuencia_respiratoria": self.frecuencia_respiratoria,
+            "saturacion_o2": self.saturacion_o2,
+            "presion_sistolica": self.presion_sistolica,
+            "presion_diastolica": self.presion_diastolica,
+            "glasgow": self.glasgow,
+            "glucemia": self.glucemia,
+            "peso": self.peso,
+        }
+
+
+class FormularioPaciente(SignosVitales):
+    """Lo que el paciente carga antes de la consulta: sus datos y sus signos vitales."""
+
+    id_paciente: str
+    nombre: str
+    """Solo para mostrar. Ningún modelo lo usa."""
+    motivo_consulta: str = Field(min_length=1)
+    """Qué le pasa al paciente, en sus palabras."""

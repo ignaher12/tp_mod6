@@ -23,5 +23,5 @@ def test_hay_un_caso_por_paciente() -> None:
 def test_el_modelo_predice_el_diagnostico_esperado() -> None:
     pacientes = {p.id_paciente: p for p in cargar_pacientes()}
     for caso in cargar_casos():
-        prediccion = predecir_diagnostico(pacientes[caso.id_paciente].datos_modelo())
+        prediccion = predecir_diagnostico(pacientes[caso.id_paciente])
         assert prediccion.prediccion is caso.diagnostico_esperado, caso.id_paciente

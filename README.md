@@ -67,7 +67,7 @@ El modelo expone interfaces estables en `src/tp_mod6/modelo/`:
 from tp_mod6.modelo import predecir_diagnostico
 from tp_mod6.rag.busqueda import buscar_antecedentes
 
-p = predecir_diagnostico(datos)      # PrediccionDiagnostico
+p = predecir_diagnostico(formulario) # recibe SignosVitales; FormularioPaciente lo es
 p.probabilidades                     # {Diagnostico.NEUMONIA: 0.92, ...}
 p.prediccion, p.confianza            # Diagnostico.NEUMONIA, 0.92
 
@@ -81,7 +81,7 @@ buscar_antecedentes(
   `src/tp_mod6/contratos.py`. Las probabilidades usan `Diagnostico` como clave.
 - `diagnosticos_a_buscar()` devuelve las enfermedades con probabilidad de al menos
   20 %, de más a menos probable, sin incluir `NINGUNA`. Es la entrada del RAG.
-- `predecir(datos)` devuelve triaje + diagnóstico juntos (lo que consume el agente).
+- `predecir(signos)` devuelve triaje + diagnóstico juntos (lo que consume el agente).
 
 La demo muestra el triaje, el diagnóstico y los antecedentes de cada paciente.
 Falta el resumen para el médico, que va a armar el agente.

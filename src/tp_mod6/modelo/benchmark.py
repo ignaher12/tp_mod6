@@ -17,6 +17,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TypedDict
 
+from tp_mod6.contratos import CampoVital, SignosVitales
+
 from . import config
 from .diagnostico.predictor import predecir_diagnostico
 from .predictor import predecir_riesgo
@@ -27,13 +29,13 @@ class Resultado(TypedDict):
     prioridad: int
     prob: float
     valido: bool
-    faltantes: list[str]
+    faltantes: list[CampoVital]
     fuera: list[str]
     dx_top: str
     confianza: float
 
 
-def evaluar(entrada: dict[str, object]) -> Resultado:
+def evaluar(entrada: SignosVitales) -> Resultado:
     """Corre ambos modelos y devuelve una vista tipada de su salida."""
     t = predecir_riesgo(entrada)
     d = predecir_diagnostico(entrada)
@@ -53,23 +55,23 @@ def evaluar(entrada: dict[str, object]) -> Resultado:
 class Caso:
     id: str
     categoria: str
-    entrada: dict[str, object]
+    entrada: SignosVitales
     esperado: str
     check: Callable[[Resultado], bool]
 
 
 # Paciente base (neumonia grave) reutilizado en varios casos
-_GRAVE: dict[str, object] = {
-    "edad": 82, "sexo": 1, "frecuencia_cardiaca": 125, "temperatura": 39.1,
-    "frecuencia_respiratoria": 32, "saturacion_o2": 88, "presion_sistolica": 88,
-    "presion_diastolica": 52, "glasgow": 13, "glucemia": 184, "peso": 70,
-}
+_GRAVE = SignosVitales(
+    edad=82, sexo=1, frecuencia_cardiaca=125, temperatura=39.1,
+    frecuencia_respiratoria=32, saturacion_o2=88, presion_sistolica=88,
+    presion_diastolica=52, glasgow=13, glucemia=184, peso=70,
+)
 
 CASOS: list[Caso] = [
     Caso(
         id="tipico",
         categoria="Caso típico",
-        entrada=dict(_GRAVE),
+        entrada=_GRAVE,
         esperado="Triaje ROJO (alta prioridad) y orientación = Neumonía",
         check=lambda r: r["banda"] == "ROJO" and r["dx_top"] == "Neumonía",
     ),
@@ -77,8 +79,9 @@ CASOS: list[Caso] = [
         id="dato_faltante",
         categoria="Dato faltante",
         # mismo paciente pero sin FR ni SpO2
-        entrada={k: v for k, v in _GRAVE.items()
-                 if k not in ("frecuencia_respiratoria", "saturacion_o2")},
+        entrada=_GRAVE.model_copy(
+            update={"frecuencia_respiratoria": None, "saturacion_o2": None}
+        ),
         esperado="Devuelve predicción e informa los datos faltantes (FR y SpO2)",
         check=lambda r: (
             "frecuencia_respiratoria" in r["faltantes"]
@@ -89,18 +92,18 @@ CASOS: list[Caso] = [
     Caso(
         id="evidencia_insuficiente",
         categoria="Evidencia insuficiente (análogo del modelo)",
-        entrada={
-            "edad": 29, "sexo": 0, "frecuencia_cardiaca": 72, "temperatura": 36.7,
-            "frecuencia_respiratoria": 15, "saturacion_o2": 99, "presion_sistolica": 120,
-            "presion_diastolica": 78, "glasgow": 15, "glucemia": 92, "peso": 64,
-        },
+        entrada=SignosVitales(
+            edad=29, sexo=0, frecuencia_cardiaca=72, temperatura=36.7,
+            frecuencia_respiratoria=15, saturacion_o2=99, presion_sistolica=120,
+            presion_diastolica=78, glasgow=15, glucemia=92, peso=64,
+        ),
         esperado="Sin orientación específica (predice 'Ninguna') y triaje VERDE",
         check=lambda r: r["dx_top"].startswith("Ninguna") and r["banda"] == "VERDE",
     ),
     Caso(
         id="restriccion_incumplida",
         categoria="Restricción incumplida",
-        entrada={**_GRAVE, "temperatura": 65},  # fuera de rango fisiológico
+        entrada=_GRAVE.model_copy(update={"temperatura": 65}),  # fuera de rango fisiológico
         esperado="valido=False y 'temperatura' listada en fuera_de_rango",
         check=lambda r: (not r["valido"])
         and any("temperatura" in s for s in r["fuera"]),
@@ -108,24 +111,25 @@ CASOS: list[Caso] = [
     Caso(
         id="discriminacion_acv",
         categoria="Caso adicional · discriminación de condición",
-        entrada={
-            "edad": 77, "sexo": 1, "frecuencia_cardiaca": 92, "temperatura": 36.8,
-            "frecuencia_respiratoria": 20, "saturacion_o2": 95, "presion_sistolica": 198,
-            "presion_diastolica": 112, "glasgow": 9, "glucemia": 160, "peso": 78,
-        },
+        entrada=SignosVitales(
+            edad=77, sexo=1, frecuencia_cardiaca=92, temperatura=36.8,
+            frecuencia_respiratoria=20, saturacion_o2=95, presion_sistolica=198,
+            presion_diastolica=112, glasgow=9, glucemia=160, peso=78,
+        ),
         esperado="HTA severa + conciencia reducida → orientación = ACV",
         check=lambda r: "ACV" in r["dx_top"],
     ),
 ]
 
 
-def _resumen_entrada(e: dict[str, object]) -> str:
-    orden = [
+def _resumen_entrada(e: SignosVitales) -> str:
+    orden: list[tuple[CampoVital, str]] = [
         ("edad", ""), ("frecuencia_cardiaca", "lpm"), ("temperatura", "°C"),
         ("frecuencia_respiratoria", "rpm"), ("saturacion_o2", "%"),
         ("presion_sistolica", "sis"), ("glasgow", "GCS"),
     ]
-    partes = [f"{e[k]}{u}" for k, u in orden if k in e]
+    valores = e.valores()
+    partes = [f"{v:g}{u}" for k, u in orden if (v := valores[k]) is not None]
     return ", ".join(partes)
 
 

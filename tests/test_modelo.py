@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from tp_mod6.contratos import SignosVitales
 from tp_mod6.modelo import config
 from tp_mod6.modelo.benchmark import evaluar
 from tp_mod6.modelo.diagnostico import config as dcfg
@@ -15,11 +16,11 @@ def test_sin_fuga_de_time() -> None:
 
 
 def test_determinismo() -> None:
-    entrada: dict[str, object] = {
-        "edad": 70, "sexo": 1, "frecuencia_cardiaca": 95, "temperatura": 37.0,
-        "frecuencia_respiratoria": 24, "saturacion_o2": 92, "presion_sistolica": 140,
-        "presion_diastolica": 85, "glasgow": 15, "glucemia": 150, "peso": 80,
-    }
+    entrada = SignosVitales(
+        edad=70, sexo=1, frecuencia_cardiaca=95, temperatura=37.0,
+        frecuencia_respiratoria=24, saturacion_o2=92, presion_sistolica=140,
+        presion_diastolica=85, glasgow=15, glucemia=150, peso=80,
+    )
     assert evaluar(entrada)["prob"] == evaluar(entrada)["prob"]
 
 

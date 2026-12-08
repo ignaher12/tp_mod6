@@ -1,4 +1,6 @@
-from tp_mod6.contratos import Diagnostico, PrediccionDiagnostico
+from typing import get_args
+
+from tp_mod6.contratos import CampoVital, Diagnostico, PrediccionDiagnostico, SignosVitales
 
 
 def _prediccion(neumonia: float, cardiaca: float, acv: float, ninguna: float) -> PrediccionDiagnostico:
@@ -24,3 +26,9 @@ def test_nunca_busca_ninguna() -> None:
     p = _prediccion(neumonia=0.05, cardiaca=0.05, acv=0.05, ninguna=0.85)
     assert p.prediccion is Diagnostico.NINGUNA
     assert p.diagnosticos_a_buscar() == []
+
+
+def test_campo_vital_nombra_cada_signo_vital() -> None:
+    campos = set(get_args(CampoVital.__value__))
+    assert set(SignosVitales.model_fields) == campos
+    assert set(SignosVitales().valores()) == campos

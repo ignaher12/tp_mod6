@@ -27,6 +27,7 @@ from pydantic import BaseModel
 
 from tp_mod6.contratos import (
     PROBABILIDAD_MINIMA_BUSQUEDA,
+    CampoVital,
     Diagnostico,
     FormularioPaciente,
     PrediccionDiagnostico,
@@ -91,9 +92,9 @@ class Sistema(BaseModel):
 
     triaje: FichaModelo
     diagnostico: FichaModelo
-    rangos: dict[str, tuple[float, float]]
+    rangos: dict[CampoVital, tuple[float, float]]
     """Rango válido de cada dato del formulario."""
-    campos_diagnostico: list[str]
+    campos_diagnostico: list[CampoVital]
     """Datos que usa el modelo de diagnóstico. El triaje usa todos."""
     diagnosticos: dict[Diagnostico, NombreDiagnostico]
     busqueda: ConfigBusqueda
@@ -204,14 +205,12 @@ def _ms(desde: float) -> float:
 @app.post("/api/predecir")
 def predecir(form: FormularioPaciente) -> Resultado:
     """Corre los dos modelos y la búsqueda, y devuelve también lo que pasó detrás de escena."""
-    datos = form.datos_modelo()
-
     inicio = time.perf_counter()
-    t = predecir_riesgo(datos)
+    t = predecir_riesgo(form)
     ms_triaje = _ms(inicio)
 
     inicio = time.perf_counter()
-    d = predecir_diagnostico(datos)
+    d = predecir_diagnostico(form)
     ms_diagnostico = _ms(inicio)
 
     inicio = time.perf_counter()
@@ -231,11 +230,11 @@ def predecir(form: FormularioPaciente) -> Resultado:
             prediccion=t,
             umbral_amarillo=umbral_amarillo,
             umbral_rojo=umbral_rojo,
-            explicacion=explicar_riesgo(datos),
+            explicacion=explicar_riesgo(form),
         ),
         diagnostico=ResultadoDiagnostico(
             prediccion=d,
-            explicacion=explicar_diagnostico(datos, d.prediccion),
+            explicacion=explicar_diagnostico(form, d.prediccion),
             nota=NOTA_DIAGNOSTICO,
         ),
         busqueda=ResultadoBusqueda(

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from tp_mod6.contratos import CampoVital
+
 # --- Rutas (relativas a la raiz del proyecto tp_mod6) ---------------------
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = PROJECT_ROOT / "data" / "raw"
@@ -42,7 +44,7 @@ MODEL_FEATURES: list[str] = [
 
 # --- Mapa nombre amigable (UI/agente) -> columna del modelo ---------------
 # El agente recolecta datos con nombres humanos; aca se traducen a columnas.
-UI_TO_MODEL: dict[str, str] = {
+UI_TO_MODEL: dict[CampoVital, str] = {
     "edad": "Age",
     "sexo": "Gender",  # 0 = mujer, 1 = hombre (codificacion del dataset)
     "frecuencia_cardiaca": "HR_first",
@@ -55,7 +57,7 @@ UI_TO_MODEL: dict[str, str] = {
     "glucemia": "Glucose_first",
     "peso": "Weight",
 }
-MODEL_TO_UI: dict[str, str] = {v: k for k, v in UI_TO_MODEL.items()}
+MODEL_TO_UI: dict[str, CampoVital] = {v: k for k, v in UI_TO_MODEL.items()}
 
 # --- Rangos fisiologicos plausibles (para validar la entrada) -------------
 # Valores fuera de rango se marcan como invalidos (caso "restriccion incumplida").
