@@ -31,7 +31,9 @@ ollama pull qwen3-embedding:4b
 
 ## Correr la demo (sala de triaje)
 
-Levanta un servidor FastAPI que ejecuta los modelos reales y sirve el front:
+Levanta un servidor FastAPI que ejecuta los modelos reales, busca los antecedentes
+de cada paciente y sirve el front. Necesita Ollama corriendo con
+`qwen3-embedding:4b`.
 
 ```bash
 uv run python demo/server.py
@@ -40,10 +42,11 @@ uv run python demo/server.py
 - **http://127.0.0.1:8000** — la sala de triaje (interfaz)
 - **http://127.0.0.1:8000/docs** — API con documentación interactiva (Swagger)
 
-Caso exitoso: llamar al paciente #2 (Carlos) y confirmar → banda **ROJO** y
-orientación **Neumonía**. Caso problemático: editar su temperatura a `65` → el
-sistema marca el valor fuera de rango (`valido=false`). Más detalle en
-[demo/README.md](demo/README.md).
+Caso exitoso: llamar al paciente #1 (Héctor, P001) y confirmar → banda
+**AMARILLO**, orientación **Neumonía** y los antecedentes N002, N004 y N001.
+Caso problemático: editar su temperatura a `65` → el sistema marca el valor
+fuera de rango (`valido=false`). Caso sin antecedentes: el paciente #8 (Tomás,
+P008). Más detalle en [demo/README.md](demo/README.md).
 
 ## Tests y evaluación
 
@@ -80,7 +83,8 @@ buscar_antecedentes(
   20 %, de más a menos probable, sin incluir `NINGUNA`. Es la entrada del RAG.
 - `predecir(datos)` devuelve triaje + diagnóstico juntos (lo que consume el agente).
 
-La demo muestra el flujo completo hasta donde se enchufa el RAG.
+La demo muestra el triaje, el diagnóstico y los antecedentes de cada paciente.
+Falta el resumen para el médico, que va a armar el agente.
 
 ## Organización
 

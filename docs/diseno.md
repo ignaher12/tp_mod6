@@ -125,7 +125,7 @@ Cada nota tiene `id_nota`, `id_paciente`, `fecha`, `texto` y, de forma opcional,
 - **Búsquedas separadas, no un solo texto combinado.** Si el motivo y el diagnóstico se pegan en una sola consulta, el embedding mezcla los dos temas y no se puede saber por qué apareció cada nota. Con búsquedas separadas, `encontrada_por` dice qué búsqueda encontró cada nota. Eso sirve al médico para entender el resumen y sirve para evaluar cada búsqueda por separado.
 - **Se puede buscar solo por motivo, solo por diagnóstico o por ambos.** Se pidió así para poder comparar las tres variantes en la evaluación. Basta con pasar o no pasar cada argumento.
 - **Se buscan todas las enfermedades probables, no solo la más probable.** Si el modelo da 40 % insuficiencia cardíaca y 35 % neumonía, se buscan las dos. `PrediccionDiagnostico.diagnosticos_a_buscar()` devuelve las enfermedades con probabilidad de al menos 20 % (`PROBABILIDAD_MINIMA_BUSQUEDA` en `contratos.py`), de más a menos probable, y nunca incluye `ninguna`. El 20 % es un valor inicial; se puede ajustar con la evaluación. `buscar_antecedentes()` recibe la lista como argumento, así que para evaluar se le puede pasar cualquier otra.
-- **"No se encontraron antecedentes relevantes."** La consigna pide informar este caso. Ocurre cuando ninguna nota supera `puntaje_minimo`. El valor de ese mínimo todavía no está ajustado.
+- **"No se encontraron antecedentes relevantes."** La consigna pide informar este caso. Ocurre cuando ninguna nota supera `puntaje_minimo`. La página de demostración usa un valor provisorio (sección 9).
 
 ### 5.4 Texto de búsqueda de cada diagnóstico
 
@@ -169,10 +169,12 @@ Es una prueba de que el código funciona, no una evaluación. La evaluación se 
 El formulario es `FormularioPaciente`, en `contratos.py`. Tiene:
 
 - `id_paciente`: con este ID se buscan las notas del paciente.
+- `nombre`: solo para mostrar en la página. Ningún modelo lo usa.
 - `motivo_consulta`: texto libre, obligatorio y no vacío. Es la entrada de la búsqueda por motivo (sección 5.1).
 - Los signos vitales que usa el modelo: `edad`, `sexo`, `frecuencia_cardiaca`, `temperatura`, `frecuencia_respiratoria`, `saturacion_o2`, `presion_sistolica`, `presion_diastolica` y `glasgow`.
+- `glucemia` y `peso`: solo los usa el modelo de triaje, `predecir_riesgo()`.
 
-`datos_modelo()` devuelve solo los signos vitales cargados, en el formato que recibe `predecir_diagnostico()`.
+`datos_modelo()` devuelve solo los signos vitales cargados, en el formato que reciben `predecir_riesgo()` y `predecir_diagnostico()`.
 
 **Decisiones:**
 
@@ -180,6 +182,7 @@ El formulario es `FormularioPaciente`, en `contratos.py`. Tiene:
 - **Los signos vitales son opcionales.** Si falta uno, el modelo lo completa con un valor típico y lo informa en `features_faltantes`. La consigna pide señalar la información faltante, y eso solo es posible si el formulario admite datos sin cargar.
 - **`sexo` es 0 o 1.** 0 es mujer y 1 es hombre, igual que en los datos del modelo. Otro valor lo rechaza Pydantic.
 - **El formulario no revisa rangos.** Una temperatura de 65 °C se acepta en el formulario y el modelo la informa en `fuera_de_rango`. Los rangos se definen en un solo lugar, la configuración del modelo.
+- **Un solo formulario para los dos modelos.** `glucemia` y `peso` van en el mismo formulario aunque el modelo de diagnóstico no los use. Ese modelo ignora las claves que no conoce, así que sus predicciones no cambian. Con un solo formulario, la página arma un solo pedido.
 
 ## 8. Datos de prueba
 
@@ -212,13 +215,41 @@ Los datos inventados están en `data/` y se cargan con las funciones de `src/tp_
 - **Las notas relevantes se marcaron con el criterio de la sección 6**: un episodio anterior de la misma enfermedad, un factor de riesgo o un medicamento reciente relacionado. No se usó el campo `diagnostico` de la nota.
 - **Los dos pacientes "ninguna" prueban cosas distintas.** P007 no tiene antecedentes de las tres enfermedades, pero consulta por un dolor de espalda que ya tuvo: prueba que la búsqueda por motivo encuentra antecedentes aunque el modelo prediga "ninguna". P008 consulta por dolor de garganta y su historial no tiene nada relacionado: es el caso "no se encontraron antecedentes relevantes" que pide la consigna.
 - **Las fechas y los antecedentes son coherentes con la edad y los signos vitales** de cada paciente. Por ejemplo, P003 tiene 76 años y su historial de diez notas va de la hipertensión en 2015 a la internación por insuficiencia cardíaca en 2024.
+- **Cada paciente tiene un nombre inventado** que coincide con su sexo y su edad. P005 es un hombre, y su motivo de consulta lo escribe su esposa ("Mi marido...").
+- **`glucemia` y `peso` se cargaron en algunos pacientes y en otros no.** Así el triaje también muestra datos faltantes. Los valores siguen las notas: P005 es diabético y tiene glucemia de 212, y P003 pesa 85 kg, más que los 79 kg con los que salió de su última internación.
 
-## 9. Pendientes
+## 9. Página de demostración
 
-El formulario del paciente (sección 7) y los pacientes, notas y casos de prueba (sección 8) ya están hechos.
+La página `demo/triaje.html` y su servidor, `demo/server.py`, juntan las dos partes. Se elige uno de los 8 pacientes de prueba, se revisa su formulario y, al confirmar, la página muestra el triaje, las probabilidades de cada diagnóstico y los antecedentes encontrados. Todavía no arma el resumen para el médico: eso lo va a hacer el agente. Cómo levantarla y el formato de la API están en el [README de la demo](../demo/README.md).
+
+```mermaid
+flowchart LR
+    P[Página] -->|FormularioPaciente| S[POST /api/predecir]
+    S --> T[predecir_riesgo]
+    S --> D[predecir_diagnostico]
+    D -->|diagnosticos_a_buscar| B[buscar_antecedentes]
+    S -->|motivo de consulta| B
+    T --> P
+    D --> P
+    B -->|antecedentes| P
+```
+
+**Decisiones:**
+
+- **Los pacientes salen de `data/pacientes.json`.** La página tenía una lista de pacientes escrita en el JavaScript, sin motivo de consulta y sin notas. Ahora los pide a `GET /api/pacientes`. Así la página usa los mismos datos que los tests y la evaluación.
+- **El servidor recibe un `FormularioPaciente`.** Antes recibía un modelo propio con los signos vitales. Con el formulario compartido, el servidor valida el pedido con las mismas reglas que el resto del código: por ejemplo, rechaza un motivo de consulta vacío.
+- **El motivo de consulta se puede editar en el mostrador.** Llega prellenado, igual que los signos vitales. Así se puede probar en vivo cómo cambian los antecedentes con otro motivo.
+- **Un solo pedido devuelve triaje, diagnóstico y antecedentes.** La búsqueda necesita los diagnósticos que predice el modelo, así que las tres cosas se calculan juntas en el servidor.
+- **El índice de notas se arma una vez, al arrancar el servidor.** Calcular el embedding de las 41 notas tarda unos segundos. Hacerlo en cada pedido haría lenta la página.
+- **Los antecedentes se muestran como notas citadas.** Cada nota aparece con su ID y su fecha ("N002 · 2023-07-03"), igual que las va a citar el resumen. También se muestra su diagnóstico, si tiene, y qué búsqueda la encontró, con el nombre para mostrar ("Motivo de consulta", "Neumonía"). El texto de la nota se despliega al tocarla, para que el panel no quede largo.
+- **`PUNTAJE_MINIMO` provisorio de 0,35** (en `demo/server.py`). En los casos de prueba, con `k=4`, las notas relevantes sacan al menos 0,383 y las irrelevantes como mucho 0,330. Con 0,35 la página devuelve exactamente las notas marcadas en `casos_prueba.json` para los 8 pacientes, y ninguna para P008. Se midió con 8 pacientes, así que es un valor para la demo. Se vuelve a revisar al diseñar el agente.
+
+## 10. Pendientes
+
+El formulario del paciente (sección 7), los pacientes, notas y casos de prueba (sección 8) y la página de demostración (sección 9) ya están hechos.
 
 | Tema | Qué falta | Quién |
 |---|---|---|
-| Agente | Escribir el agente que recibe el formulario, llama al modelo y a la búsqueda y arma el resumen para el médico. | Los dos |
-| Ajustes | Elegir el texto de búsqueda de cada diagnóstico y el `puntaje_minimo` con los casos de prueba de la sección 8. | Responsable del RAG |
+| Agente | Escribir el agente que recibe el formulario, llama al modelo y a la búsqueda y arma el resumen para el médico. Mostrar el resumen en la página. | Los dos |
+| Ajustes | Elegir el texto de búsqueda de cada diagnóstico y el `puntaje_minimo` con los casos de prueba de la sección 8. Revisar el 0,35 provisorio de la página. | Responsable del RAG |
 | Evaluación | Medir las tres variantes de búsqueda y evaluar el resumen con `ragas` (sección 6). | Responsable del RAG |
