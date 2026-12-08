@@ -155,7 +155,7 @@ Con cuatro notas inventadas de dos pacientes:
 
 Es una prueba de que el código funciona, no una evaluación. La evaluación se describe en la sección siguiente.
 
-## 6. Evaluación del RAG (plan)
+## 6. Evaluación del RAG
 
 1. **Historial inventado con casos de prueba.** Al escribir las notas en `data/`, se marca para cada consulta de prueba qué notas debería encontrar la búsqueda. Esas marcas van en un archivo aparte, que solo se usa para medir: la búsqueda no lo lee, porque en un hospital real las notas no vienen etiquetadas con la enfermedad. El diagnóstico de la nota tampoco sirve como respuesta correcta: si se usara, la evaluación solo mediría si la búsqueda encuentra el nombre de la enfermedad, y no premiaría encontrar notas relevantes por factores de riesgo.
 2. **Criterio de relevancia acordado antes de escribir las notas.** Para neumonía, por ejemplo, es relevante una neumonía anterior, pero también factores de riesgo como EPOC o tabaquismo, o un antibiótico reciente.
@@ -163,6 +163,22 @@ Es una prueba de que el código funciona, no una evaluación. La evaluación se 
 4. **Medir las tres variantes:** solo motivo, solo diagnóstico y ambos. Para cada una: de las notas que debía encontrar, cuántas encontró, y de las que devolvió, cuántas eran correctas.
 5. **Ajustar con los resultados** el texto de búsqueda de cada diagnóstico (sección 5.4) y el `puntaje_minimo`.
 6. **Evaluar el resumen final con `ragas`**, para medir si lo que dice el resumen está respaldado por las notas que cita.
+
+### 6.1 Resultados de la búsqueda
+
+Los puntos 1 a 4 están hechos. `src/tp_mod6/rag/evaluacion.py` corre la búsqueda para cada caso de prueba con la configuración de la página (`k=4`, `PUNTAJE_MINIMO`) y mide recall y precisión, en total y por paciente. Se corre con `uv run python -m tp_mod6.rag.evaluacion`, y la página la muestra en la pestaña Evaluación.
+
+| Con qué se busca | Recall | Precisión | P008 |
+|---|---|---|---|
+| Solo el motivo de consulta | 75 % | 100 % | no devuelve nada |
+| Solo los diagnósticos que predice el modelo | 79 % | 100 % | no devuelve nada |
+| Los dos | 100 % | 100 % | no devuelve nada |
+
+- **El motivo solo no encuentra factores de riesgo.** En P006 no encuentra ninguna de las dos notas (fibrilación auricular, colesterol): el paciente habla de síntomas, no de sus antecedentes.
+- **Los diagnósticos solos no encuentran nada cuando el modelo dice "ninguna".** En P007 no se busca ninguna enfermedad, y el dolor de espalda anterior solo lo encuentra el motivo.
+- **Juntos se complementan.** Por eso la página busca con los dos.
+- **Los números son optimistas.** El puntaje mínimo se eligió mirando estos mismos 9 casos, y el texto de búsqueda de cada diagnóstico se escribió conociendo las notas. Muestran que la búsqueda funciona en los casos de prueba, no cuánto rendiría con pacientes nuevos.
+- **Recall y precisión totales cuentan las notas de todos los pacientes juntas.** Si se promediara por paciente, P008 (sin notas relevantes) no tendría recall definido.
 
 ## 7. Formulario del paciente
 
@@ -192,7 +208,7 @@ Los datos inventados están en `data/` y se cargan con las funciones de `src/tp_
 |---|---|---|
 | `pacientes.json` | 9 formularios, P001 a P009 | `cargar_pacientes()` |
 | `notas.json` | 47 notas clínicas, N001 a N047 | `cargar_notas()` |
-| `casos_prueba.json` | Para cada paciente, el diagnóstico esperado y las notas que la búsqueda debería encontrar | `cargar_casos()` |
+| `casos_prueba.json` | Para cada paciente, el diagnóstico esperado, las notas que la búsqueda debería encontrar y una `descripcion` corta del caso que muestra | `cargar_casos()` |
 
 | Paciente | Diagnóstico esperado | Notas | Relevantes |
 |---|---|---|---|
@@ -218,11 +234,12 @@ Los datos inventados están en `data/` y se cargan con las funciones de `src/tp_
 - **Los dos pacientes "ninguna" prueban cosas distintas.** P007 no tiene antecedentes de las tres enfermedades, pero consulta por un dolor de espalda que ya tuvo: prueba que la búsqueda por motivo encuentra antecedentes aunque el modelo prediga "ninguna". P008 consulta por dolor de garganta y su historial no tiene nada relacionado: es el caso "no se encontraron antecedentes relevantes" que pide la consigna.
 - **Las fechas y los antecedentes son coherentes con la edad y los signos vitales** de cada paciente. Por ejemplo, P003 tiene 76 años y su historial de diez notas va de la hipertensión en 2015 a la internación por insuficiencia cardíaca en 2024.
 - **Cada paciente tiene un nombre inventado** que coincide con su sexo y su edad. P005 es un hombre, y su motivo de consulta lo escribe su esposa ("Mi marido...").
+- **Cada caso tiene una `descripcion`** ("Caso grave (triaje rojo)", "Sin antecedentes · falta un dato"). La página la muestra para que se sepa qué demuestra cada paciente antes de atenderlo. Va en `casos_prueba.json` y no en `pacientes.json` porque no es un dato del paciente: es información de la evaluación, y la búsqueda no la lee.
 - **`glucemia` y `peso` se cargaron en algunos pacientes y en otros no.** Así el triaje también muestra datos faltantes. Los valores siguen las notas: P005 es diabético y tiene glucemia de 212, y P003 pesa 85 kg, más que los 79 kg con los que salió de su última internación.
 
 ## 9. Página de demostración
 
-La página `demo/triaje.html` y su servidor, `demo/server.py`, juntan las dos partes. Se elige uno de los 9 pacientes de prueba, se revisa su formulario y, al confirmar, la página muestra el triaje, las probabilidades de cada diagnóstico y los antecedentes encontrados. Todavía no arma el resumen para el médico: eso lo va a hacer el agente. Cómo levantarla y el formato de la API están en el [README de la demo](../demo/README.md).
+La página `demo/triaje.html` y su servidor, `demo/server.py`, juntan las dos partes. Se elige uno de los 9 pacientes de prueba, se revisa su formulario y, al confirmar, la página muestra el triaje, las probabilidades de cada diagnóstico y los antecedentes encontrados, y explica cómo se llegó a cada resultado (sección 10). Todavía no arma el resumen para el médico: eso lo va a hacer el agente. Cómo levantarla y el formato de la API están en el [README de la demo](../demo/README.md).
 
 ```mermaid
 flowchart LR
@@ -242,16 +259,48 @@ flowchart LR
 - **El servidor recibe un `FormularioPaciente`.** Antes recibía un modelo propio con los signos vitales. Con el formulario compartido, el servidor valida el pedido con las mismas reglas que el resto del código: por ejemplo, rechaza un motivo de consulta vacío.
 - **El motivo de consulta se puede editar en el mostrador.** Llega prellenado, igual que los signos vitales. Así se puede probar en vivo cómo cambian los antecedentes con otro motivo.
 - **Un solo pedido devuelve triaje, diagnóstico y antecedentes.** La búsqueda necesita los diagnósticos que predice el modelo, así que las tres cosas se calculan juntas en el servidor.
-- **El índice de notas se arma una vez, al arrancar el servidor.** Calcular el embedding de las 41 notas tarda unos segundos. Hacerlo en cada pedido haría lenta la página.
+- **El índice de notas se arma una vez, al arrancar el servidor.** Calcular el embedding de las 47 notas tarda unos segundos. Hacerlo en cada pedido haría lenta la página.
 - **Los antecedentes se muestran como notas citadas.** Cada nota aparece con su ID y su fecha ("N002 · 2023-07-03"), igual que las va a citar el resumen. También se muestra su diagnóstico, si tiene, y qué búsqueda la encontró, con el nombre para mostrar ("Motivo de consulta", "Neumonía"). El texto de la nota se despliega al tocarla, para que el panel no quede largo.
 - **`PUNTAJE_MINIMO` provisorio de 0,35** (en `src/tp_mod6/rag/busqueda.py`, para que la página y la evaluación usen el mismo valor). En los casos de prueba, con `k=4`, las notas relevantes sacan al menos 0,370 y las irrelevantes como mucho 0,330. Con 0,35 la página devuelve exactamente las notas marcadas en `casos_prueba.json` para los 9 pacientes, y ninguna para P008. Se midió con pocos pacientes, así que es un valor para la demo. Se vuelve a revisar al diseñar el agente.
 
-## 10. Pendientes
+## 10. Página explicativa
 
-El formulario del paciente (sección 7), los pacientes, notas y casos de prueba (sección 8) y la página de demostración (sección 9) ya están hechos.
+La página no solo muestra el resultado: muestra qué hizo el sistema para llegar a él. Está pensada para que quien corrija el trabajo vea rápido dónde participa cada modelo y el RAG, y cómo se comporta el sistema en cada caso de la consigna. Qué muestra cada panel está en el [README de la demo](../demo/README.md#qué-muestra-la-página).
+
+**Decisiones:**
+
+- **Un panel "Detrás de escena" con seis pasos en orden.** Formulario validado, modelo de triaje, modelo de diagnóstico, qué se busca y por qué, búsqueda en el historial y resumen. Es el mismo orden en que corre el servidor, así el panel es también el diagrama del sistema. Antes de atender a nadie, los seis pasos ya aparecen vacíos con una línea que dice qué hace cada uno.
+- **Cada paso dice qué parte del sistema es** con una etiqueta: Formulario, Modelo ML, RAG o Agente pendiente. Así se ve de un vistazo dónde están los dos modelos y dónde el RAG.
+- **Todo lo secundario está plegado.** Cada paso muestra su resultado en una línea, y el detalle se abre con un clic. La página tiene mucha información; plegada, la vista inicial sigue siendo simple.
+- **Se mide el tiempo de cada paso en el servidor** con `time.perf_counter()`, solo alrededor de la llamada que hace el trabajo. La búsqueda tarda cientos de milisegundos porque calcula embeddings con Ollama; los modelos, pocos milisegundos.
+- **La sala de espera se mantuvo.** Ordenar a los pacientes por el riesgo que da el modelo es la forma más directa de ver qué hace el triaje.
+- **Se puede atender a cualquier paciente, en cualquier orden.** Antes había que llamarlos en orden. Ahora el mostrador lista los pacientes con el caso que muestra cada uno, así se puede ir directo al caso grave o al que no tiene antecedentes.
+- **El formulario marca los problemas mientras se escribe.** Un dato vacío dice que el modelo lo va a estimar; uno fuera de rango se pone en rojo con un aviso. Los rangos los manda el servidor desde la configuración del modelo, así no hay dos copias. La página igual confía en el servidor: el paso 1 muestra lo que informaron los modelos, no lo que calculó el navegador.
+- **Explicación exacta de cada predicción.** Los dos modelos son una regresión logística después de un imputador y un escalador. El puntaje de la regresión (logit) es una suma: el intercepto más coeficiente × valor escalado de cada dato. Cada término es el aporte de ese dato, y la suma da exactamente el puntaje del modelo; no es una aproximación como SHAP o LIME. El código está en `src/tp_mod6/modelo/explicacion.py`, usa los pasos del propio pipeline para imputar y escalar, y un test comprueba con los 9 pacientes que los aportes reconstruyen la probabilidad que da el modelo. La página muestra los 6 aportes más grandes y la cuenta completa debajo.
+- **En el triaje, "se midió o no" es un aporte aparte.** El imputador del modelo de triaje agrega columnas que indican si faltaba cada dato, porque en los datos de terapia intensiva no medir un signo vital predice la mortalidad. Ese aporte se muestra separado del aporte del valor ("Frec. respiratoria: se midió" y "Frec. respiratoria 32 rpm"). Juntarlos en uno escondería por qué una frecuencia respiratoria alta parece bajar el riesgo.
+- **En el diagnóstico se explica la clase más probable.** El modelo multinomial tiene un puntaje por clase, y la probabilidad sale de compararlos (softmax). Se explica el puntaje de la clase que ganó, que es la pregunta natural: ¿por qué neumonía?
+- **Se muestran todas las notas del paciente, también las descartadas.** Ver solo las notas que quedaron no deja ver si la búsqueda filtra bien. Con todas las notas, ordenadas por puntaje, con la línea del puntaje mínimo y las descartadas en gris, se ve qué separa la búsqueda y con qué margen. `puntuar_historial()` (`busqueda.py`) repite la búsqueda sin límite de notas ni puntaje mínimo para conocer el puntaje de todas, y marca como antecedente solo lo que devolvió `buscar_antecedentes()`. La búsqueda de la página no cambió. Una nota puede quedar arriba de la línea y descartada, si no estuvo entre las 4 más parecidas de ninguna búsqueda (pasa en P003); la página lo dice.
+- **Se muestran los textos con que se buscó.** El motivo de consulta y el texto de cada enfermedad que llegó al 20 %, con el 20 % marcado en el gráfico de probabilidades. Así se ve por qué se buscó cada enfermedad y con qué palabras.
+- **Una ficha por modelo, leída de los archivos de métricas.** Cada ficha dice si los datos son reales o sintéticos, qué predice, cuántas muestras tiene y sus métricas sobre los datos de evaluación. Los números se leen de `artefactos/*metrics.json` (`src/tp_mod6/modelo/fichas.py`), así no quedan desactualizados si se vuelve a entrenar. La ficha del triaje incluye el recall por sexo, el análisis de fairness que pide la extensión.
+- **Una pestaña de Evaluación.** Junta las dos fichas y la evaluación del RAG (sección 6.1). La evaluación se calcula una vez, al arrancar el servidor, con el mismo código que se corre desde la terminal.
+- **El resumen aparece como paso pendiente.** Lo va a armar el agente, que todavía se está diseñando. Mostrar el paso, marcado como pendiente, deja claro dónde va a entrar sin simular un resultado.
+
+### 10.1 Tipos de la API
+
+Cada endpoint declara su pedido y su respuesta con modelos de Pydantic, y FastAPI los publica en `/docs`.
+
+- **Los tipos del dominio van en su módulo.** `PrediccionRiesgo` y `PrediccionDiagnostico` en `contratos.py`; `Explicacion` y `FichaModelo` en `modelo/`; `Consulta`, `NotaPuntuada` y `ResultadoModo` en `rag/`. En `demo/server.py` quedan solo los tipos que arman la respuesta de la página (`Resultado`, `Sistema`, `PacienteDemo`).
+- **La respuesta reusa los tipos existentes** en vez de copiarlos a diccionarios: los antecedentes son `NotaRecuperada` y cada nota trae su `Nota` completa. La página traduce los valores de `Diagnostico` a nombres con la tabla que manda `GET /api/sistema`.
+- **`predecir_riesgo()` devuelve un `PrediccionRiesgo`.** Antes devolvía un diccionario, y quien lo leía tenía que suponer el tipo de cada valor (el benchmark usaba `cast`). Ahora Pyrefly revisa cada lectura.
+- **La entrada de los predictores sigue siendo un diccionario.** `predecir_riesgo()` y `predecir_diagnostico()` aceptan claves amigables o nombres de columna, y el benchmark les pasa datos parciales. Es la interfaz que va a envolver el agente; cambiarla queda para cuando se diseñe.
+
+## 11. Pendientes
+
+El formulario del paciente (sección 7), los pacientes, notas y casos de prueba (sección 8), la página de demostración (secciones 9 y 10) y la evaluación de las tres variantes de búsqueda (sección 6.1) ya están hechos.
 
 | Tema | Qué falta | Quién |
 |---|---|---|
-| Agente | Escribir el agente que recibe el formulario, llama al modelo y a la búsqueda y arma el resumen para el médico. Mostrar el resumen en la página. | Los dos |
+| Agente | Escribir el agente que recibe el formulario, llama al modelo y a la búsqueda y arma el resumen para el médico. Mostrarlo en el paso 6 de la página, hoy pendiente. | Los dos |
 | Ajustes | Elegir el texto de búsqueda de cada diagnóstico y el `puntaje_minimo` con los casos de prueba de la sección 8. Revisar el 0,35 provisorio de la página. | Responsable del RAG |
-| Evaluación | Medir las tres variantes de búsqueda y evaluar el resumen con `ragas` (sección 6). | Responsable del RAG |
+| Evaluación | Evaluar el resumen con `ragas` (sección 6). Probar la búsqueda con casos que no se usaron para elegir el puntaje mínimo. | Responsable del RAG |
+| Entrada de los predictores | Decidir si `predecir_riesgo()` y `predecir_diagnostico()` reciben un tipo en vez de un diccionario, al diseñar el agente (sección 10.1). | Los dos |
