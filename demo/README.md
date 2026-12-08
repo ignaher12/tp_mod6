@@ -23,6 +23,9 @@ Hace falta:
 ollama pull qwen3-embedding:4b
 ```
 
+- El reranker `Qwen/Qwen3-Reranker-0.6B`. No hay que instalarlo: la primera vez que
+  arranca el servidor lo descarga de Hugging Face (1,2 GB).
+
 Desde la raíz del repo (`tp_mod6/`):
 
 ```bash
@@ -30,9 +33,10 @@ uv run python demo/server.py          # puerto 8000
 uv run python demo/server.py 8765     # otro puerto
 ```
 
-Al arrancar, el servidor calcula el embedding de las 47 notas de `data/notas.json`
-y corre la evaluación del RAG. Tarda unos 20 segundos. Si Ollama no está corriendo,
-el servidor no arranca.
+Al arrancar, el servidor calcula el embedding de las 126 notas de `data/notas.json`,
+carga el reranker y corre la evaluación del RAG, sin y con reranker. Tarda menos de
+un minuto (más la primera vez, por la descarga). Si Ollama no está corriendo, el
+servidor no arranca.
 
 Luego abrir en el navegador:
 
@@ -65,7 +69,7 @@ que dice dónde ver cada punto de la consigna.
     un aviso arriba: se puede confirmar, pero el resultado no es confiable. Los
     rangos vienen del servidor.
   - Glucemia y peso dicen "solo triaje", porque el modelo de diagnóstico no los usa.
-- **Detrás de escena.** Para el paciente seleccionado, seis pasos. Cada uno dice
+- **Detrás de escena.** Para el paciente seleccionado, siete pasos. Cada uno dice
   qué parte del sistema es (Formulario, Modelo ML, RAG o Agente pendiente), su
   resultado en una línea y cuánto tardó en el servidor. Un clic abre el detalle.
   "Abrir todo" los abre todos.
@@ -81,10 +85,17 @@ que dice dónde ver cada punto de la consigna.
   4. **Qué se busca y por qué.** El motivo de consulta, más cada enfermedad que
      llega al 20 %. Muestra el texto exacto de cada búsqueda.
   5. **Búsqueda en el historial.** "Se buscó solo en las N notas de este paciente
-     (de 47 en total)". Todas sus notas, de mayor a menor puntaje, con la línea del
-     puntaje mínimo. Las que quedaron dicen qué búsqueda las encontró. Las
-     descartadas aparecen en gris, con el motivo. Cada nota se abre para leerla.
-  6. **Resumen para el médico.** Pendiente: lo va a armar el agente.
+     (de 126 en total)". Todas sus notas, de mayor a menor puntaje de embeddings, con
+     la línea del puntaje mínimo. Las candidatas dicen qué búsqueda las encontró y
+     si las revisa el reranker. Las descartadas aparecen en gris, con el motivo.
+     Cada nota se abre para leerla.
+  6. **Reranker.** Las candidatas que trajo solo el motivo de consulta, de mayor a
+     menor puntaje del reranker, con una barra y la línea del umbral (0,64). Cada
+     una dice si quedó o se descartó, y su puntaje de embeddings al lado. Debajo, las
+     candidatas que pasaron directo porque las encontró una búsqueda por enfermedad.
+     El resultado del paso son los antecedentes, o "No se encontraron antecedentes
+     relevantes".
+  7. **Resumen para el médico.** Pendiente: lo va a armar el agente.
 
 ### Evaluación
 
@@ -93,8 +104,12 @@ que dice dónde ver cada punto de la consigna.
   siempre corresponden al modelo entrenado.
 - **Evaluación del RAG** sobre los 9 casos de `data/casos_prueba.json`, con la
   misma configuración que la demo (k = 4, puntaje mínimo 0,35), en tres variantes:
-  solo el motivo, solo los diagnósticos que predice el modelo, y los dos. Recall y
-  precisión totales, si P008 devuelve nada, y el detalle por paciente.
+  solo el motivo, solo los diagnósticos que predice el modelo, y los dos. Cada una
+  sin reranker, con reranker y el umbral elegido sin mirar al paciente evaluado (la
+  estimación honesta), y con reranker y el umbral elegido con los 9 pacientes.
+  Recall y precisión totales, si P008 devuelve nada, y el detalle por paciente con
+  lo que descartó el reranker. Las decisiones y los números están en
+  `docs/diseno.md`, sección 6.2.
 
 La misma evaluación se corre desde la terminal:
 
@@ -111,7 +126,7 @@ está en `/docs`.
 |---|---|
 | `GET /api/pacientes` | `list[PacienteDemo]`: el `FormularioPaciente` de cada paciente de prueba más la `descripcion` de su caso. |
 | `GET /api/sistema` | `Sistema`: la ficha de cada modelo, el rango válido de cada dato, el nombre de cada diagnóstico y la configuración de la búsqueda. |
-| `GET /api/evaluacion` | `list[ResultadoModo]`: la evaluación del RAG. Se calcula al arrancar. |
+| `GET /api/evaluacion` | `list[ResultadoModo]`: la evaluación del RAG, sin y con reranker. Se calcula al arrancar. |
 | `POST /api/predecir` | `Resultado`, a partir de un `FormularioPaciente`. |
 
 `POST /api/predecir` recibe un `FormularioPaciente` (`src/tp_mod6/contratos.py`).
@@ -132,20 +147,26 @@ La respuesta (`Resultado`, en `demo/server.py`) tiene cuatro partes:
 - `diagnostico`: la `PrediccionDiagnostico`, la `Explicacion` de la clase más
   probable y un aviso.
 - `busqueda`: las enfermedades buscadas, las `Consulta` (fuente y texto), cuántas
-  notas tiene el paciente, todas sus notas puntuadas (`NotaPuntuada`) y los
-  `antecedentes` (`NotaRecuperada`, lo que devuelve `buscar_antecedentes`).
-- `tiempos_ms`: cuánto tardó cada paso.
+  notas tiene el paciente, todas sus notas puntuadas (`NotaPuntuada`, con el
+  puntaje de embeddings y el del reranker si la revisó) y los `antecedentes`
+  (`NotaRecuperada`, las notas que quedan después del reranker).
+- `tiempos_ms`: cuánto tardó cada paso, con la búsqueda por embeddings y el
+  reranker por separado.
 
 Sobre los antecedentes:
 
 - Están ordenados de mayor a menor `puntaje`. Solo incluyen notas con puntaje de
   al menos `PUNTAJE_MINIMO` (0,35, en `src/tp_mod6/rag/busqueda.py`).
+- Si solo la encontró la búsqueda por motivo, `puntaje_reranker` es el puntaje del
+  reranker, y es de al menos `UMBRAL_RERANKER` (0,64, en `reranker.py`). Si la
+  encontró una búsqueda por diagnóstico, es `null`.
 - `encontrada_por` dice qué búsqueda encontró la nota: `"motivo_consulta"` o el
   valor de un diagnóstico (`"neumonia"`).
 - Una lista vacía significa que no se encontraron antecedentes relevantes.
 
 Caso exitoso: el ejemplo de arriba devuelve banda **ROJO** (0,20), **Neumonía** como
-diagnóstico más probable y las notas N002, N004 y N001.
+diagnóstico más probable y las notas N002, N004, N001 y N050. El reranker descartó
+N051, una fisura de costilla.
 
 Caso problemático (dato fuera de rango): enviar p.ej. `"temperatura":65` devuelve
 `valido = false` en las dos predicciones, y `fuera_de_rango` trae

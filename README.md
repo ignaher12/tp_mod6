@@ -16,6 +16,11 @@ El RAG calcula los embeddings en la computadora con [Ollama](https://ollama.com/
 ollama pull qwen3-embedding:4b
 ```
 
+La búsqueda también usa un reranker local, `Qwen/Qwen3-Reranker-0.6B`. No hay que
+instalarlo aparte: la primera vez que corre la demo, la evaluación o los tests, se
+descarga solo de Hugging Face (1,2 GB, queda en `~/.cache/huggingface`). Corre en la
+GPU de Apple (MPS) si está, y si no en el procesador.
+
 ## Puesta en marcha
 
 1. **Datos del modelo de triaje:** descargar el dataset de Kaggle
@@ -33,7 +38,7 @@ ollama pull qwen3-embedding:4b
 
 Levanta un servidor FastAPI que ejecuta los modelos reales, busca los antecedentes
 de cada paciente y sirve el front. Necesita Ollama corriendo con
-`qwen3-embedding:4b`.
+`qwen3-embedding:4b`. La primera vez descarga el reranker (ver Instalación).
 
 ```bash
 uv run python demo/server.py
@@ -43,7 +48,8 @@ uv run python demo/server.py
 - **http://127.0.0.1:8000/docs** — API con documentación interactiva (Swagger)
 
 Caso exitoso: llamar al paciente #1 (Héctor, P001) y confirmar → banda
-**ROJO**, orientación **Neumonía** y los antecedentes N002, N004 y N001.
+**ROJO**, orientación **Neumonía** y los antecedentes N002, N004, N001 y N050.
+El paso "Reranker" muestra que descartó la fisura de costilla (N051).
 Caso problemático: editar su temperatura a `65` → el sistema marca el valor
 fuera de rango (`valido=false`). Caso sin antecedentes: el paciente #8 (Tomás,
 P008). Más detalle en [demo/README.md](demo/README.md).
@@ -54,6 +60,7 @@ P008). Más detalle en [demo/README.md](demo/README.md).
 uv run pytest                               # 5 casos de validación + guardas del modelo
 uv run python -m tp_mod6.modelo.benchmark   # regenera docs/benchmark_resultados.md
 uv run python scripts/graficos_eval.py      # regenera los gráficos de docs/img/
+uv run python -m tp_mod6.rag.evaluacion     # búsqueda de antecedentes, sin y con reranker
 ```
 
 Evaluación documentada en [docs/benchmark_resultados.md](docs/benchmark_resultados.md)
@@ -66,6 +73,7 @@ El modelo expone interfaces estables en `src/tp_mod6/modelo/`:
 ```python
 from tp_mod6.modelo import predecir_diagnostico
 from tp_mod6.rag.busqueda import buscar_antecedentes
+from tp_mod6.rag.reranker import cargar_reranker
 
 p = predecir_diagnostico(formulario) # recibe SignosVitales; FormularioPaciente lo es
 p.probabilidades                     # {Diagnostico.NEUMONIA: 0.92, ...}
@@ -74,6 +82,7 @@ p.prediccion, p.confianza            # Diagnostico.NEUMONIA, 0.92
 buscar_antecedentes(
     indice, id_paciente, motivo_consulta,
     diagnosticos=p.diagnosticos_a_buscar(),
+    reranker=cargar_reranker(),      # sin reranker devuelve las candidatas
 )
 ```
 

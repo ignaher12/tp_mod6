@@ -2,6 +2,10 @@
 
 La búsqueda puede usar el motivo de consulta, los diagnósticos posibles, o ambos.
 Así se puede evaluar cada fuente por separado y combinadas.
+
+Tiene dos etapas. Primero, cada búsqueda trae las notas más parecidas por embeddings
+(`buscar_candidatos`). Después, un reranker revisa las notas que solo trajo el motivo de
+consulta y descarta las que no son relevantes (`revisar_con_reranker`).
 """
 
 from datetime import date
@@ -14,6 +18,7 @@ from pydantic import BaseModel
 
 from tp_mod6.contratos import Diagnostico
 from tp_mod6.rag.consultas import texto_busqueda
+from tp_mod6.rag.reranker import UMBRAL_RERANKER, Reranker
 
 MODELO_EMBEDDINGS = "qwen3-embedding:4b"
 INSTRUCCION_BUSQUEDA = (
@@ -52,6 +57,13 @@ class NotaRecuperada(BaseModel):
     puntaje: float
     """Similitud coseno con la consulta. Si varias búsquedas la encontraron, la más alta."""
     encontrada_por: list[Fuente]
+    puntaje_reranker: float | None = None
+    """Relevancia según el reranker, de 0 a 1. None si no pasó por el reranker: la encontró una
+    búsqueda por diagnóstico, o se buscó sin reranker."""
+
+    def queda(self, umbral_reranker: float) -> bool:
+        """Si la nota queda como antecedente después del reranker."""
+        return self.puntaje_reranker is None or self.puntaje_reranker >= umbral_reranker
 
 
 class NotaPuntuada(BaseModel):
@@ -59,10 +71,12 @@ class NotaPuntuada(BaseModel):
 
     nota: Nota
     puntaje: float
+    puntaje_reranker: float | None
+    """None si no pasó por el reranker."""
     usada: bool
-    """True si `buscar_antecedentes` la devolvió como antecedente."""
+    """True si quedó como antecedente."""
     encontrada_por: list[Fuente]
-    """Qué búsquedas la devolvieron. Vacía si no se usó."""
+    """Qué búsquedas la trajeron como candidata. Vacía si ninguna."""
     descarte: str | None
     """Por qué no se usó. None si se usó."""
 
@@ -115,8 +129,49 @@ def buscar_antecedentes(
     diagnosticos: list[Diagnostico] | None = None,
     k: int = 4,
     puntaje_minimo: float = 0.0,
+    reranker: Reranker | None = None,
+    umbral_reranker: float = UMBRAL_RERANKER,
 ) -> list[NotaRecuperada]:
     """Busca notas del paciente relevantes para el motivo de consulta y/o los diagnósticos.
+
+    Sin `reranker`, devuelve los candidatos de `buscar_candidatos`. Con `reranker`, descarta
+    los que solo trajo el motivo de consulta y el reranker puntúa debajo de `umbral_reranker`.
+    """
+    candidatos = buscar_candidatos(
+        indice, id_paciente, motivo_consulta, diagnosticos, k, puntaje_minimo
+    )
+    if reranker is None or motivo_consulta is None:
+        return candidatos
+    revisados = revisar_con_reranker(reranker, motivo_consulta, candidatos)
+    return [n for n in revisados if n.queda(umbral_reranker)]
+
+
+def revisar_con_reranker(
+    reranker: Reranker, motivo_consulta: str, candidatos: list[NotaRecuperada]
+) -> list[NotaRecuperada]:
+    """Puntúa con el reranker las notas que solo encontró la búsqueda por motivo de consulta.
+
+    Las que encontró una búsqueda por diagnóstico no se puntúan: el reranker juzga si la nota
+    habla de lo mismo que la consulta, y un factor de riesgo (tabaquismo, hipertensión) no
+    habla de lo mismo que una lista de síntomas. En los casos de prueba los puntuaba casi en 0.
+    """
+    solo_motivo = [c for c in candidatos if c.encontrada_por == ["motivo_consulta"]]
+    puntajes = reranker.puntuar(motivo_consulta, [c.nota.texto_indexado() for c in solo_motivo])
+    por_id = {c.nota.id_nota: p for c, p in zip(solo_motivo, puntajes, strict=True)}
+    return [
+        c.model_copy(update={"puntaje_reranker": por_id.get(c.nota.id_nota)}) for c in candidatos
+    ]
+
+
+def buscar_candidatos(
+    indice: InMemoryVectorStore,
+    id_paciente: str,
+    motivo_consulta: str | None,
+    diagnosticos: list[Diagnostico] | None,
+    k: int,
+    puntaje_minimo: float,
+) -> list[NotaRecuperada]:
+    """Primera etapa: las notas del paciente más parecidas por embeddings.
 
     Hace una búsqueda por el motivo de consulta (si se pasa) y una por cada diagnóstico,
     siempre solo entre las notas del paciente. Junta los resultados sin repetir notas y
@@ -152,39 +207,46 @@ def puntuar_historial(
     id_paciente: str,
     motivo_consulta: str | None,
     diagnosticos: list[Diagnostico] | None,
-    usadas: list[NotaRecuperada],
+    candidatos: list[NotaRecuperada],
     k: int,
     puntaje_minimo: float,
+    umbral_reranker: float,
 ) -> list[NotaPuntuada]:
     """Todas las notas del paciente con su puntaje, marcando cuáles son antecedentes.
 
-    `usadas` es lo que devolvió `buscar_antecedentes` con esos `k` y `puntaje_minimo`.
-    Repite la búsqueda sin límite de notas ni puntaje mínimo para conocer el puntaje de las
-    demás. Sirve para mostrar qué se descartó y por qué.
+    `candidatos` es lo que devolvió `buscar_candidatos` con esos `k` y `puntaje_minimo`, ya
+    pasado por `revisar_con_reranker` si se usó. Repite la búsqueda sin límite de notas ni
+    puntaje mínimo para conocer el puntaje de las demás. Sirve para mostrar qué se descartó
+    y por qué.
     """
-    todas = buscar_antecedentes(
+    todas = buscar_candidatos(
         indice, id_paciente, motivo_consulta, diagnosticos, k=len(indice.store), puntaje_minimo=-1.0
     )
-    por_id = {r.nota.id_nota: r for r in usadas}
+    por_id = {c.nota.id_nota: c for c in candidatos}
     puntuadas: list[NotaPuntuada] = []
     for r in todas:
-        usada = por_id.get(r.nota.id_nota)
-        if usada is not None:
+        c = por_id.get(r.nota.id_nota)
+        if c is None:
+            if r.puntaje < puntaje_minimo:
+                descarte = "puntaje menor al mínimo"
+            else:
+                descarte = f"no quedó entre las {k} más parecidas de ninguna búsqueda"
             puntuadas.append(
                 NotaPuntuada(
-                    nota=usada.nota,
-                    puntaje=usada.puntaje,
-                    usada=True,
-                    encontrada_por=usada.encontrada_por,
-                    descarte=None,
+                    nota=r.nota, puntaje=r.puntaje, puntaje_reranker=None, usada=False,
+                    encontrada_por=[], descarte=descarte,
                 )
             )
             continue
-        if r.puntaje < puntaje_minimo:
-            descarte = "puntaje menor al mínimo"
-        else:
-            descarte = f"no quedó entre las {k} más parecidas de ninguna búsqueda"
+        usada = c.queda(umbral_reranker)
         puntuadas.append(
-            NotaPuntuada(nota=r.nota, puntaje=r.puntaje, usada=False, encontrada_por=[], descarte=descarte)
+            NotaPuntuada(
+                nota=c.nota,
+                puntaje=c.puntaje,
+                puntaje_reranker=c.puntaje_reranker,
+                usada=usada,
+                encontrada_por=c.encontrada_por,
+                descarte=None if usada else "el reranker la juzgó no relevante",
+            )
         )
     return sorted(puntuadas, key=lambda n: n.puntaje, reverse=True)

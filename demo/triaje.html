@@ -245,6 +245,10 @@ button.link{border:none;background:none;padding:0;color:var(--accent);font-size:
 .cut{display:flex;align-items:center;gap:8px;font-size:.7rem;font-weight:700;color:var(--rojo);margin:2px 0;white-space:nowrap}
 .cut::before,.cut::after{content:"";flex:1;border-top:2px dashed var(--rojo)}
 .notas{display:flex;flex-direction:column;gap:6px}
+.nota.rr summary{grid-template-columns:minmax(0,1fr) minmax(60px,110px) 36px}
+.nota.rr .bar > i{background:var(--rag)}
+.nota.rr .bar .line{border-color:var(--rojo);opacity:1}
+.directas{font-size:.8rem}
 
 /* fichas de modelo */
 .ficha{display:flex;flex-direction:column;gap:12px;font-size:.82rem}
@@ -303,8 +307,8 @@ footer b{color:var(--fg);font-weight:600}
     <ol>
       <li><b>Recopilar y validar datos:</b> el formulario del mostrador marca el motivo obligatorio, los datos no cargados y los fuera de rango. Paso 1 de "Detrás de escena".</li>
       <li><b>Ejecutar el modelo:</b> pasos 2 y 3 (<span class="tag ml">Modelo ML</span>). Cada uno tiene una ficha con los datos, el objetivo y las métricas. Todo junto, en la pestaña <b>Evaluación</b>.</li>
-      <li><b>Recuperar antecedentes:</b> pasos 4 y 5 (<span class="tag rag">RAG</span>). Qué se buscó, que se buscó solo en las notas del paciente, y cada nota con su ID, su fecha y su puntaje.</li>
-      <li><b>Resumen para el médico:</b> paso 6, pendiente. Lo va a armar el agente.</li>
+      <li><b>Recuperar antecedentes:</b> pasos 4, 5 y 6 (<span class="tag rag">RAG</span>). Qué se buscó, que se buscó solo en las notas del paciente, cada nota con su ID, su fecha y su puntaje, y qué notas descartó el reranker. La comparación sin y con reranker está en la pestaña <b>Evaluación</b>.</li>
+      <li><b>Resumen para el médico:</b> paso 7, pendiente. Lo va a armar el agente.</li>
       <li><b>Extensión:</b> "¿Por qué?" en los pasos 2 y 3 explica cada predicción. La ficha del triaje compara el recall de mujeres y hombres.</li>
     </ol>
   </details>
@@ -562,7 +566,8 @@ function pasosVacios(){
     ${step(3,"Modelo de diagnóstico","ml","Estima la probabilidad de 4 diagnósticos.",null,"","empty")}
     ${step(4,"Qué se busca y por qué","rag","El motivo, más cada enfermedad probable.",null,"","empty")}
     ${step(5,"Búsqueda en el historial","rag","Solo entre las notas de ese paciente.",null,"","empty")}
-    ${step(6,"Resumen para el médico","pend","Lo va a armar el agente (en diseño).",null,"","pending empty")}</div>`;
+    ${step(6,"Reranker","rag","Descarta las notas que no son relevantes para la consulta.",null,"","empty")}
+    ${step(7,"Resumen para el médico","pend","Lo va a armar el agente (en diseño).",null,"","pending empty")}</div>`;
 }
 
 function renderScene(){
@@ -625,22 +630,49 @@ function renderScene(){
     <div><h4>Textos con que se buscó</h4><div class="notas">${b.consultas.map((q,i)=>`<details class="q"><summary>${i+1}. ${esc(fuenteTxt(q.fuente))}${q.fuente!=="motivo_consulta"?` · ${pct(dp.probabilidades[q.fuente])}`:""}</summary><p>${esc(q.texto)}</p></details>`).join("")}</div></div>
     ${enf.length?'<div class="small muted">El texto de cada enfermedad reúne síntomas, estudios, tratamientos y factores de riesgo, porque muchas notas describen la enfermedad sin nombrarla.</div>':""}`;
 
-  // 5 · búsqueda
-  const usadas=b.notas.filter(n=>n.usada);
-  const r5=usadas.length
-    ? `<b>${usadas.length} antecedente${usadas.length>1?"s":""}:</b> ${usadas.map(n=>esc(n.nota.id_nota)).join(", ")} <span class="muted">· de las ${b.notas_paciente} notas del paciente</span>`
-    : `<b>No se encontraron antecedentes relevantes</b> <span class="muted">· de las ${b.notas_paciente} notas del paciente</span>`;
+  // 5 · búsqueda por embeddings
+  const ids=ns=>ns.map(n=>esc(n.nota.id_nota)).join(", ");
+  const cand=b.notas.filter(n=>n.encontrada_por.length);
+  const r5=cand.length
+    ? `<b>${cand.length} candidata${cand.length>1?"s":""}:</b> ${ids(cand)} <span class="muted">· de las ${b.notas_paciente} notas del paciente</span>`
+    : `<b>Ninguna candidata</b> <span class="muted">· de las ${b.notas_paciente} notas del paciente</span>`;
   const corte=`<div class="cut">puntaje mínimo ${dec(rag.puntaje_minimo)} · debajo se descarta</div>`;
   let cortado=false;
   const notas=b.notas.map(n=>{
     let linea="";
     if(!cortado && n.puntaje<rag.puntaje_minimo){ cortado=true; linea=corte; }
-    const via=n.usada?`Encontrada por: ${n.encontrada_por.map(f=>esc(fuenteTxt(f))).join(" y ")}`:`Descartada: ${esc(n.descarte)}`;
-    return `${linea}<details class="nota ${n.usada?"":"off"}"><summary><span><span class="cite tnum">${esc(n.nota.id_nota)} · ${esc(n.nota.fecha)}</span>${n.nota.diagnostico?` · ${esc(n.nota.diagnostico)}`:""}</span>
+    const via=n.encontrada_por.length
+      ? `Candidata. Encontrada por: ${n.encontrada_por.map(f=>esc(fuenteTxt(f))).join(" y ")}${n.puntaje_reranker!=null?" · la revisa el reranker (paso 6)":""}`
+      : `Descartada: ${esc(n.descarte)}`;
+    return `${linea}<details class="nota ${n.encontrada_por.length?"":"off"}"><summary><span><span class="cite tnum">${esc(n.nota.id_nota)} · ${esc(n.nota.fecha)}</span>${n.nota.diagnostico?` · ${esc(n.nota.diagnostico)}`:""}</span>
       <span class="sc">${dec(n.puntaje)}</span><span class="via">${via}</span></summary><p>${esc(n.nota.texto)}</p></details>`;}).join("");
   const d5=`<div><b>Se buscó solo en las ${b.notas_paciente} notas de ${esc(e.nombre)}</b> <span class="muted">(de ${rag.notas_total} notas en total). Las notas de otros pacientes se filtran antes de comparar.</span></div>
-    <div class="small muted">Cada búsqueda trae las ${rag.k} notas más parecidas (similitud coseno entre embeddings) y quedan las de puntaje ≥ ${dec(rag.puntaje_minimo)}. Abajo están todas las notas del paciente, de mayor a menor puntaje. Tocá una para leerla.</div>
+    <div class="small muted">Cada búsqueda trae las ${rag.k} notas más parecidas (similitud coseno entre embeddings), y las de puntaje ≥ ${dec(rag.puntaje_minimo)} quedan como candidatas. Abajo están todas las notas del paciente, de mayor a menor puntaje. Tocá una para leerla.</div>
     <div class="notas">${notas}${cortado?"":corte}</div>`;
+
+  // 6 · reranker
+  const rev=b.notas.filter(n=>n.puntaje_reranker!=null).sort((x,y)=>y.puntaje_reranker-x.puntaje_reranker);
+  const directas=cand.filter(n=>n.puntaje_reranker==null), descartadasR=rev.filter(n=>!n.usada), fin=b.antecedentes;
+  const umbral=rag.umbral_reranker;
+  const r6=(fin.length
+      ? `<b>${fin.length} antecedente${fin.length>1?"s":""}:</b> ${fin.map(n=>esc(n.nota.id_nota)).join(", ")}`
+      : `<b>No se encontraron antecedentes relevantes</b>`)
+    + (descartadasR.length?` <span class="muted">· descartó ${ids(descartadasR)}</span>`:rev.length?' <span class="muted">· no descartó ninguna</span>':' <span class="muted">· nada que revisar</span>');
+  const corteR=`<div class="cut">umbral ${dec(umbral)} · debajo se descarta</div>`;
+  let cortadoR=false;
+  const revisadas=rev.map(n=>{
+    let linea="";
+    if(!cortadoR && n.puntaje_reranker<umbral){ cortadoR=true; linea=corteR; }
+    const via=n.usada?`<span class="ok">Queda</span> · embeddings ${dec(n.puntaje)} → reranker ${dec(n.puntaje_reranker)}`
+                     :`<span class="bad-t">Descartada</span>: no es relevante para el motivo · embeddings ${dec(n.puntaje)} → reranker ${dec(n.puntaje_reranker)}`;
+    return `${linea}<details class="nota rr ${n.usada?"":"off"}"><summary><span><span class="cite tnum">${esc(n.nota.id_nota)} · ${esc(n.nota.fecha)}</span>${n.nota.diagnostico?` · ${esc(n.nota.diagnostico)}`:""}</span>
+      <span class="bar"><i style="width:${Math.max(1,n.puntaje_reranker*100)}%"></i><span class="line" style="left:${umbral*100}%"></span></span>
+      <span class="sc">${dec(n.puntaje_reranker)}</span><span class="via">${via}</span></summary><p>${esc(n.nota.texto)}</p></details>`;}).join("");
+  const d6=`<div>El reranker (<code>${esc(rag.modelo_reranker)}</code>, corre en la computadora) lee el motivo de consulta y la nota juntos y estima, de 0 a 1, si la nota es relevante. Los embeddings comparan los dos textos por separado y solo miden si hablan de los mismos síntomas.</div>
+    <div class="small muted">Revisa solo las candidatas que trajo únicamente la búsqueda por motivo, porque esa búsqueda trae notas con los mismos síntomas por otra causa. Las que encontró una búsqueda por enfermedad pasan directo: el reranker puntúa casi en 0 los factores de riesgo (tabaquismo, hipertensión), que es lo que esa búsqueda busca.</div>
+    ${rev.length?`<div><h4>Notas revisadas, de mayor a menor puntaje del reranker</h4><div class="notas">${revisadas}${cortadoR?"":corteR}</div></div>`
+                :'<div class="small">No hubo notas para revisar: todas las candidatas las encontró una búsqueda por enfermedad.</div>'}
+    ${directas.length?`<div class="directas"><b>Pasan directo:</b> ${directas.map(n=>`${esc(n.nota.id_nota)} <span class="muted">(${n.encontrada_por.map(f=>esc(fuenteTxt(f))).join(" y ")})</span>`).join(", ")}</div>`:""}`;
 
   body.innerHTML=`<div class="who"><span class="band ${t.banda}">${t.banda}</span><b>${esc(e.nombre)}</b><span class="small muted">${datos.edad??"?"} años · ${sexoTxt(datos.sexo)}</span></div>
     <div class="motivo">"${esc(datos.motivo_consulta)}"</div>
@@ -650,7 +682,8 @@ function renderScene(){
     ${step(3,"Modelo de diagnóstico","ml",r3,ms.diagnostico,d3)}
     ${step(4,"Qué se busca y por qué","rag",r4,ms.seleccion,d4)}
     ${step(5,"Búsqueda en el historial","rag",r5,ms.busqueda,d5)}
-    ${step(6,"Resumen para el médico","pend","Pendiente: lo va a armar el agente (en diseño) con lo declarado, los modelos y las notas citadas.",null,"","pending")}
+    ${step(6,"Reranker","rag",r6,ms.reranker,d6)}
+    ${step(7,"Resumen para el médico","pend","Pendiente: lo va a armar el agente (en diseño) con lo declarado, los modelos y las notas citadas.",null,"","pending")}
     </div>`;
 }
 $("#btn-open").addEventListener("click",()=>{
@@ -664,23 +697,34 @@ function renderEval(){
   $("#ev-diag").innerHTML=ficha(SISTEMA.diagnostico);
   const rag=SISTEMA.busqueda, ev=EVALUACION, desc=Object.fromEntries(PACIENTES.map(p=>[p.id_paciente,p.descripcion]));
   const nombre={motivo:"Solo el motivo de consulta",diagnosticos:"Solo los diagnósticos del modelo",ambos:"Los dos (lo que usa la demo)"};
-  const cls=x=>x==null?"":x>=1?"c-ok":x>=.5?"c-mid":"c-bad";
-  const p8=m=>{const c=m.casos.find(c=>c.id_paciente==="P008"); return c.devueltas.length?`<span class="c-bad">devolvió ${c.devueltas.length}</span>`:'<span class="c-ok">✓ no devolvió nada</span>';};
-  $("#ev-rag-mini").textContent=`Sobre los ${ev[0].casos.length} pacientes de prueba, con k = ${rag.k} y puntaje mínimo ${dec(rag.puntaje_minimo)}, igual que la demo`;
+  const cls=x=>x==null?"":x>=.8?"c-ok":x>=.5?"c-mid":"c-bad";
+  const rp=r=>`<span class="${cls(r.recall)}">${pct(r.recall)}</span> / <span class="${cls(r.precision)}">${pct(r.precision)}</span>`;
+  const p8=r=>{const c=r.casos.find(c=>c.id_paciente==="P008"); return c.devueltas.length?`<span class="c-bad">${c.devueltas.length} notas</span>`:'<span class="c-ok">✓ nada</span>';};
+  const ambos=ev.find(m=>m.modo==="ambos");
+  const msR=Object.values(ambos.ms_reranker).sort((a,b)=>a-b), mediana=msR[Math.floor(msR.length/2)];
+  $("#ev-rag-mini").textContent=`Sobre los ${ambos.sin_reranker.casos.length} pacientes de prueba, con k = ${rag.k} y puntaje mínimo ${dec(rag.puntaje_minimo)}, igual que la demo. Las mismas candidatas sin y con reranker.`;
   const pac=Object.fromEntries(PACIENTES.map(p=>[p.id_paciente,p.nombre]));
   const celda=c=>{
     if(!c.esperadas.length) return c.devueltas.length?`<span class="c-bad">${c.devueltas.length} de más</span>`:'<span class="c-ok">✓ ninguna</span>';
     const ac=c.esperadas.filter(x=>c.devueltas.includes(x)).length, extra=c.devueltas.length-ac;
     return `<span class="${cls(c.recall)}">${ac} de ${c.esperadas.length}</span>${extra?` <span class="c-bad">+${extra} de más</span>`:""}`;};
-  $("#ev-rag").innerHTML=`<div class="scroll"><table class="t"><thead><tr><th>Con qué se busca</th><th>Recall</th><th>Precisión</th><th>P008, sin antecedentes</th></tr></thead><tbody>
-    ${ev.map(m=>`<tr class="${m.modo==="ambos"?"best":""}"><td>${nombre[m.modo]}</td><td class="n ${cls(m.recall)}">${pct(m.recall)}</td><td class="n ${cls(m.precision)}">${pct(m.precision)}</td><td>${p8(m)}</td></tr>`).join("")}
+  const filaModo=m=>m.modo==="diagnosticos"
+    ? `<tr><td>${nombre[m.modo]}</td><td class="n">${rp(m.sin_reranker)}</td><td colspan="2" class="muted">igual: el reranker solo revisa lo que trae el motivo</td><td>${p8(m.sin_reranker)}</td><td>${p8(m.sin_reranker)}</td></tr>`
+    : `<tr class="${m.modo==="ambos"?"best":""}"><td>${nombre[m.modo]}</td><td class="n">${rp(m.sin_reranker)}</td><td class="n">${rp(m.con_reranker_lopo)}</td><td class="n">${rp(m.con_reranker)} <span class="muted small">(umbral ${Number(m.umbral).toLocaleString("es-AR",{maximumSignificantDigits:2})})</span></td><td>${p8(m.sin_reranker)}</td><td>${p8(m.con_reranker_lopo)}</td></tr>`;
+  const descartadas=i=>{const sin=ambos.sin_reranker.casos[i], con=ambos.con_reranker_lopo.casos[i], esp=new Set(sin.esperadas);
+    const f=sin.devueltas.filter(x=>!con.devueltas.includes(x));
+    return f.length?f.map(x=>esp.has(x)?`<span class="c-bad">${x}</span>`:x).join(", "):'<span class="muted">—</span>';};
+  $("#ev-rag").innerHTML=`<div class="scroll"><table class="t"><thead><tr><th>Con qué se busca</th><th>Sin reranker</th><th>Con reranker<br><span style="text-transform:none">umbral elegido sin mirar al paciente</span></th><th>Con reranker<br><span style="text-transform:none">umbral elegido con los 9</span></th><th>P008 sin</th><th>P008 con</th></tr></thead><tbody>
+    ${ev.map(filaModo).join("")}
     </tbody></table></div>
-    <div class="small muted" style="margin:6px 0 16px"><b>Recall:</b> de las notas relevantes, qué parte encontró. <b>Precisión:</b> de las notas que devolvió, qué parte era relevante. Se cuentan las notas de todos los pacientes juntas. Las notas relevantes de cada paciente se marcaron a mano en <code>data/casos_prueba.json</code>.</div>
+    <div class="small muted" style="margin:6px 0 16px"><b>Recall / precisión.</b> Recall: de las notas relevantes, qué parte encontró. Precisión: de las notas que devolvió, qué parte era relevante. Se cuentan las notas de todos los pacientes juntas. Las notas relevantes se marcaron a mano en <code>data/casos_prueba.json</code>.
+      El umbral del reranker se elige con estos mismos pacientes, así que medir con él es optimista (última columna). La columna del medio es la estimación honesta: cada paciente se evalúa con el umbral elegido mirando solo los otros 8. La demo usa ${dec(rag.umbral_reranker)}. El reranker tarda unos ${num(mediana,0)} ms por paciente (mediana).</div>
     <h4 style="margin:0 0 4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-family:var(--ff-head)">Por paciente: notas relevantes encontradas</h4>
-    <div class="scroll"><table class="t"><thead><tr><th>Paciente</th><th>Solo motivo</th><th>Solo diagnósticos</th><th>Los dos</th></tr></thead><tbody>
-    ${ev[0].casos.map((c,i)=>`<tr><td><b>${c.id_paciente}</b> ${esc(pac[c.id_paciente]??"")}<div class="small muted">${esc(desc[c.id_paciente]??"")}</div></td>${ev.map(m=>`<td>${celda(m.casos[i])}</td>`).join("")}</tr>`).join("")}
+    <div class="scroll"><table class="t"><thead><tr><th>Paciente</th><th>Solo motivo</th><th>Solo diagnósticos</th><th>Los dos, sin reranker</th><th>Los dos, con reranker</th><th>Qué descartó el reranker</th></tr></thead><tbody>
+    ${ambos.sin_reranker.casos.map((c,i)=>`<tr><td><b>${c.id_paciente}</b> ${esc(pac[c.id_paciente]??"")}<div class="small muted">${esc(desc[c.id_paciente]??"")}</div></td>${ev.map(m=>`<td>${celda(m.sin_reranker.casos[i])}</td>`).join("")}<td>${celda(ambos.con_reranker_lopo.casos[i])}</td><td>${descartadas(i)}</td></tr>`).join("")}
     </tbody></table></div>
-    <div class="note" style="margin-top:12px">El motivo solo no encuentra los factores de riesgo (P006). Los diagnósticos solos no encuentran nada cuando el modelo dice "ninguna" (P007). Juntos se complementan. Ojo: el puntaje mínimo se eligió mirando estos mismos 9 casos. Estos números muestran que la búsqueda funciona en los casos de prueba, no cuánto rendiría con pacientes nuevos.</div>`;
+    <div class="small muted" style="margin-top:6px">"Con reranker" usa el umbral elegido sin mirar al paciente. En rojo, notas relevantes que el reranker descartó.</div>
+    <div class="note" style="margin-top:12px">Sin reranker, la búsqueda por motivo trae notas con los mismos síntomas por otra causa (una fisura de costilla para una neumonía), y P008 recibe 4 notas que no tienen que ver. El reranker las descarta, y P008 vuelve a "no se encontraron antecedentes". A cambio pierde una nota relevante: la disfagia con aspiración de P009 (N044), un factor de riesgo que solo encontró el motivo. Los factores de riesgo los trae la búsqueda por enfermedad, y el reranker no la revisa. Por eso, buscando solo con el motivo, el reranker empeora la búsqueda. Son 9 pacientes inventados: estos números muestran cómo se comporta la búsqueda en los casos de prueba, no cuánto rendiría con pacientes reales.</div>`;
 }
 
 /* ---------- acciones ---------- */
