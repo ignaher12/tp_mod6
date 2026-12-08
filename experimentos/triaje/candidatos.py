@@ -50,6 +50,15 @@ def categorias(cortes: Sequence[float]) -> Transformacion:
     )
 
 
+def _fuera_de_normal(x: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    return np.hstack([np.maximum(0.0, lo - x), np.maximum(0.0, x - hi)])
+
+
+def desvio(lo: float, hi: float) -> Transformacion:
+    """Dos columnas: cuánto está por debajo de `lo` y cuánto por encima de `hi` (0 dentro del rango)."""
+    return lambda: FunctionTransformer(partial(_fuera_de_normal, lo=lo, hi=hi))
+
+
 def _recortar(X: pd.DataFrame) -> pd.DataFrame:
     lo = pd.Series({c: config.RANGOS[c][0] for c in X.columns})
     hi = pd.Series({c: config.RANGOS[c][1] for c in X.columns})
@@ -140,6 +149,40 @@ class Candidato:
 
 TODOS_LINEALES: dict[str, Transformacion] = {c: lineal for c in FEATURES}
 
+# Glasgow 3 en esta UCI es sobre todo el paciente sedado o intubado tras cirugía (mortalidad 11 %),
+# 4 a 8 es el daño neurológico grave (17 % a 44 %), 15 es el paciente lúcido (11 %).
+GCS_CATEGORIAS = categorias([4, 9, 13, 15])
+
+
+def _con(base: Mapping[str, Transformacion], **cambios: Transformacion) -> dict[str, Transformacion]:
+    return {**base, **cambios}
+
+
+T1 = _con(TODOS_LINEALES, GCS_first=GCS_CATEGORIAS)
+T2 = _con(T1, **{c: spline(4) for c in CONTINUAS})
+
+RANGOS_NORMALES: dict[str, tuple[float, float]] = {
+    "HR_first": (60, 100),
+    "Temp_first": (36, 38),
+    "RespRate_first": (12, 20),
+    "SaO2_first": (96, 100),
+    "NISysABP_first": (100, 140),
+    "NIDiasABP_first": (60, 90),
+    "Glucose_first": (70, 180),
+}
+T8 = _con(T2, **{c: desvio(lo, hi) for c, (lo, hi) in RANGOS_NORMALES.items()})
+
+# En el entrenamiento FC, temperatura y Glasgow faltan en los mismos 50 pacientes, y las dos
+# presiones en los mismos 369 (salvo uno); la edad nunca falta y el sexo en 3 casos.
+INDICADORES_SIN_DUPLICADOS = [
+    "HR_first",
+    "RespRate_first",
+    "SaO2_first",
+    "NISysABP_first",
+    "Glucose_first",
+    "Weight",
+]
+
 CANDIDATOS: list[Candidato] = [
     Candidato("base", None, "pipeline actual de train.py", construir_pipeline_base),
     Candidato(
@@ -148,6 +191,74 @@ CANDIDATOS: list[Candidato] = [
         "control: el armado por variable con ColumnTransformer reproduce la base",
         lambda: pipeline_aditivo(TODOS_LINEALES, FEATURES),
     ),
+    Candidato(
+        "c1_gcs_categorias",
+        "a0_equivalente",
+        "Glasgow no monótono: 3 (sedado) es de bajo riesgo, 4-8 de alto; una pendiente promedia los dos",
+        lambda: pipeline_aditivo(T1, FEATURES),
+    ),
+    Candidato(
+        "c2_splines",
+        "c1_gcs_categorias",
+        "riesgo en U o J (FC, temperatura, presión, glucemia, peso): splines cúbicos por vital",
+        lambda: pipeline_aditivo(T2, FEATURES),
+    ),
+    *[
+        Candidato(
+            f"c3_C{C:g}",
+            "c1_gcs_categorias",
+            "con 12-16 columnas y 320 muertes por pliegue, C=1 podría regularizar de menos o de más",
+            partial(pipeline_aditivo, T1, FEATURES, C=C),
+        )
+        for C in (0.003, 0.01, 0.03, 0.1, 0.3)
+    ],
+    *[
+        Candidato(
+            f"c4_splines_C{C:g}",
+            "c1_gcs_categorias",
+            "los splines de c2 sobreajustaron (brecha 0.054, pendiente 0.66): con más penalización L2 "
+            "deberían conservar la forma en U sin el ruido",
+            partial(pipeline_aditivo, T2, FEATURES, C=C),
+        )
+        for C in (0.003, 0.01, 0.03, 0.1)
+    ],
+    Candidato(
+        "c5_sin_balanceo",
+        "c4_splines_C0.01",
+        "class_weight=balanced corre todas las probabilidades hacia arriba (sesgo +0.30); sin él el "
+        "orden debería quedar igual y la probabilidad mostrada, calibrada",
+        lambda: pipeline_aditivo(T2, FEATURES, C=0.01, class_weight=None),
+    ),
+    Candidato(
+        "c6_recorte",
+        "c5_sin_balanceo",
+        "valores imposibles (PAS 2, glucemia 8, FR 100) estiran la extrapolación lineal de los "
+        "splines: recortar a los rangos de config.RANGOS dentro del pipeline",
+        lambda: pipeline_aditivo(T2, FEATURES, limpieza=_recortar, C=0.01, class_weight=None),
+    ),
+    Candidato(
+        "c7_indicadores_unicos",
+        "c5_sin_balanceo",
+        "indicadores de faltante duplicados (FC=temp=Glasgow, PAS=PAD) reparten el mismo efecto en "
+        "varias columnas: uno por patrón, sin cambiar la información",
+        lambda: pipeline_aditivo(T2, INDICADORES_SIN_DUPLICADOS, C=0.01, class_weight=None),
+    ),
+    Candidato(
+        "c8_desvio_normal",
+        "c7_indicadores_unicos",
+        "el riesgo de una vital sube al alejarse del rango normal y es plano adentro: dos columnas "
+        "por vital (debajo/encima) en vez de 5 de spline",
+        lambda: pipeline_aditivo(T8, INDICADORES_SIN_DUPLICADOS, C=0.01, class_weight=None),
+    ),
+    *[
+        Candidato(
+            f"c8_desvio_normal_C{C:g}",
+            "c7_indicadores_unicos",
+            "control de c8: la penalización elegida para 45 columnas de spline puede ahogar 14 de desvío",
+            partial(pipeline_aditivo, T8, INDICADORES_SIN_DUPLICADOS, C=C, class_weight=None),
+        )
+        for C in (0.1, 1.0)
+    ],
     Candidato(
         "ref_hgb",
         None,
