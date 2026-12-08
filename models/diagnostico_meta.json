@@ -1,0 +1,229 @@
+{
+  "tipo": "SINTETICO - orientacion diagnostica (POC academico)",
+  "model_features": [
+    "Age",
+    "Gender",
+    "HR",
+    "Temp",
+    "RespRate",
+    "SaO2",
+    "NISysABP",
+    "NIDiasABP",
+    "GCS"
+  ],
+  "ui_to_model": {
+    "edad": "Age",
+    "sexo": "Gender",
+    "frecuencia_cardiaca": "HR",
+    "temperatura": "Temp",
+    "frecuencia_respiratoria": "RespRate",
+    "saturacion_o2": "SaO2",
+    "presion_sistolica": "NISysABP",
+    "presion_diastolica": "NIDiasABP",
+    "glasgow": "GCS"
+  },
+  "clases": [
+    "ninguna",
+    "neumonia",
+    "paro_cardiaco",
+    "acv"
+  ],
+  "clase_a_etiqueta": {
+    "ninguna": "Ninguna",
+    "neumonia": "Neumonía",
+    "paro_cardiaco": "Paro cardíaco",
+    "acv": "ACV"
+  },
+  "rangos": {
+    "Age": [
+      0,
+      120
+    ],
+    "Gender": [
+      0,
+      1
+    ],
+    "HR": [
+      20,
+      300
+    ],
+    "Temp": [
+      25,
+      45
+    ],
+    "RespRate": [
+      3,
+      80
+    ],
+    "SaO2": [
+      40,
+      100
+    ],
+    "NISysABP": [
+      40,
+      300
+    ],
+    "NIDiasABP": [
+      20,
+      200
+    ],
+    "GCS": [
+      3,
+      15
+    ]
+  },
+  "proporciones": {
+    "ninguna": 0.4,
+    "neumonia": 0.25,
+    "acv": 0.2,
+    "paro_cardiaco": 0.15
+  },
+  "distribuciones": {
+    "ninguna": {
+      "Age": [
+        45,
+        20
+      ],
+      "HR": [
+        78,
+        14
+      ],
+      "Temp": [
+        36.8,
+        0.5
+      ],
+      "RespRate": [
+        16,
+        3
+      ],
+      "SaO2": [
+        97.5,
+        1.8
+      ],
+      "NISysABP": [
+        124,
+        16
+      ],
+      "NIDiasABP": [
+        78,
+        10
+      ],
+      "GCS": [
+        15,
+        0.3
+      ]
+    },
+    "neumonia": {
+      "Age": [
+        60,
+        18
+      ],
+      "HR": [
+        100,
+        18
+      ],
+      "Temp": [
+        38.2,
+        1.1
+      ],
+      "RespRate": [
+        26,
+        7
+      ],
+      "SaO2": [
+        91,
+        5
+      ],
+      "NISysABP": [
+        118,
+        20
+      ],
+      "NIDiasABP": [
+        72,
+        14
+      ],
+      "GCS": [
+        14.4,
+        1.0
+      ]
+    },
+    "acv": {
+      "Age": [
+        67,
+        14
+      ],
+      "HR": [
+        84,
+        16
+      ],
+      "Temp": [
+        37.1,
+        0.7
+      ],
+      "RespRate": [
+        19,
+        5
+      ],
+      "SaO2": [
+        95,
+        3.5
+      ],
+      "NISysABP": [
+        165,
+        28
+      ],
+      "NIDiasABP": [
+        96,
+        18
+      ],
+      "GCS": [
+        12.5,
+        2.8
+      ]
+    },
+    "paro_cardiaco": {
+      "Age": [
+        64,
+        15
+      ],
+      "HR": [
+        null,
+        null
+      ],
+      "Temp": [
+        36.6,
+        0.9
+      ],
+      "RespRate": [
+        23,
+        8
+      ],
+      "SaO2": [
+        89,
+        7
+      ],
+      "NISysABP": [
+        92,
+        20
+      ],
+      "NIDiasABP": [
+        60,
+        15
+      ],
+      "GCS": [
+        12,
+        3.2
+      ]
+    }
+  },
+  "missing_rate": {
+    "RespRate": 0.15,
+    "SaO2": 0.12
+  },
+  "referencias": {
+    "NEWS2": "Royal College of Physicians, National Early Warning Score 2 (2017)",
+    "CURB-65": "British Thoracic Society / NICE QS110; IDSA-ATS 2019 (AAFP)",
+    "ACV": "AHA/ASA 2019 Guideline, Early Management of Acute Ischemic Stroke",
+    "paro": "GWTG-Resuscitation; registro sueco de signos previos al paro intrahospitalario"
+  }
+}

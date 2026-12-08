@@ -1,0 +1,104 @@
+{
+  "dataset": {
+    "fuente": "PhysioNet/CinC Challenge 2012 (Kaggle: death-classification-icu)",
+    "n_total": 3600,
+    "n_train": 2880,
+    "n_test": 720,
+    "tasa_mortalidad": 0.1397,
+    "llenado_pct": {
+      "Age": 100.0,
+      "Gender": 99.9,
+      "HR_first": 98.2,
+      "Temp_first": 98.2,
+      "RespRate_first": 27.6,
+      "SaO2_first": 43.9,
+      "NISysABP_first": 87.2,
+      "NIDiasABP_first": 87.1,
+      "GCS_first": 98.2,
+      "Glucose_first": 97.2,
+      "Weight": 91.0
+    }
+  },
+  "modelo_primario": "LogisticRegression (impute+scale, class_weight=balanced)",
+  "logistic_regression": {
+    "umbral_0.5": {
+      "umbral": 0.5,
+      "roc_auc": 0.7006,
+      "pr_auc": 0.3095,
+      "recall_fallece": 0.6634,
+      "precision_fallece": 0.2154,
+      "f1_fallece": 0.3252,
+      "matriz_confusion": {
+        "tn": 375,
+        "fp": 244,
+        "fn": 34,
+        "tp": 67
+      }
+    },
+    "umbral_youden": {
+      "umbral": 0.5234,
+      "roc_auc": 0.7006,
+      "pr_auc": 0.3095,
+      "recall_fallece": 0.6238,
+      "precision_fallece": 0.2299,
+      "f1_fallece": 0.336,
+      "matriz_confusion": {
+        "tn": 408,
+        "fp": 211,
+        "fn": 38,
+        "tp": 63
+      }
+    }
+  },
+  "comparacion_hist_gradient_boosting": {
+    "umbral_0.5": {
+      "umbral": 0.5,
+      "roc_auc": 0.6856,
+      "pr_auc": 0.2435,
+      "recall_fallece": 0.2574,
+      "precision_fallece": 0.2737,
+      "f1_fallece": 0.2653,
+      "matriz_confusion": {
+        "tn": 550,
+        "fp": 69,
+        "fn": 75,
+        "tp": 26
+      }
+    }
+  },
+  "importancias_lr": {
+    "faltante_RespRate_first": 0.5535,
+    "faltante_NIDiasABP_first": -0.4819,
+    "Age": 0.4099,
+    "faltante_NISysABP_first": 0.3564,
+    "HR_first": 0.2466,
+    "faltante_Glucose_first": -0.1819,
+    "Weight": -0.1621,
+    "faltante_SaO2_first": 0.1231,
+    "Glucose_first": 0.1027,
+    "RespRate_first": 0.0883,
+    "NIDiasABP_first": -0.0793,
+    "SaO2_first": -0.0736,
+    "GCS_first": 0.0637,
+    "Temp_first": -0.0625,
+    "Gender": 0.0557,
+    "NISysABP_first": -0.0527,
+    "faltante_HR_first": -0.0359,
+    "faltante_Temp_first": -0.0359,
+    "faltante_GCS_first": -0.0359,
+    "faltante_Gender": 0.0266,
+    "faltante_Weight": -0.0092
+  },
+  "fairness_por_sexo_umbral_youden": {
+    "mujer": {
+      "n": 307,
+      "positivos_reales": 53,
+      "recall_fallece": 0.6415
+    },
+    "hombre": {
+      "n": 412,
+      "positivos_reales": 48,
+      "recall_fallece": 0.6042
+    }
+  }
+}
