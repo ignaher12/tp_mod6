@@ -1,0 +1,292 @@
+"""Chequeos de sobreajuste y evaluación única sobre el 20 % de prueba: línea de base contra final.
+
+Uso:
+    uv run python -m experimentos.triaje.final
+
+1. Curvas de aprendizaje (AUC de entrenamiento y de validación según el tamaño del entrenamiento).
+2. Umbral de Youden con predicciones fuera de pliegue sobre train (cv=5, como train.py).
+3. Estabilidad: cuánto aporta cada dato al logit en cada uno de los 25 pliegues.
+4. Prueba (una sola vez): ROC-AUC con IC 95 % bootstrap, PR-AUC, Brier, calibración, recall y
+   precisión con el umbral de train, recall por sexo.
+5. Comprobación de la explicación: intercepto + aportes agrupados por dato = logit del modelo.
+
+Escribe docs/img/triaje_curva_aprendizaje.png, docs/img/triaje_calibracion.png y
+experimentos/triaje/resultados_final.json.
+"""
+
+from __future__ import annotations
+
+import json
+import warnings
+from collections.abc import Callable
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from sklearn.impute import SimpleImputer
+from sklearn.metrics import (
+    average_precision_score,
+    brier_score_loss,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+    roc_curve,
+)
+from sklearn.model_selection import cross_val_predict, learning_curve
+from sklearn.pipeline import Pipeline
+
+from tp_mod6.modelo import config
+
+from .candidatos import construir_pipeline_base
+from .pipeline_final import aportes_por_variable, construir_pipeline_triaje
+from .protocolo import Particion, particion, pendiente_calibracion, validacion_cruzada
+
+IMG = config.PROJECT_ROOT / "docs" / "img"
+SALIDA = Path(__file__).with_name("resultados_final.json")
+MODELOS: dict[str, Callable[[], Pipeline]] = {
+    "base": construir_pipeline_base,
+    "final": construir_pipeline_triaje,
+}
+NOMBRES = {"base": "Modelo actual", "final": "Modelo nuevo"}
+COLORES = {"base": "#f47230", "final": "#257de0"}
+TINTA = "#333333"
+GRILLA = "#e5e5e5"
+N_BOOTSTRAP = 2000
+
+
+def _estilo(ax: plt.Axes) -> None:
+    ax.grid(color=GRILLA, linewidth=0.8)
+    ax.set_axisbelow(True)
+    for lado in ("top", "right"):
+        ax.spines[lado].set_visible(False)
+    for lado in ("left", "bottom"):
+        ax.spines[lado].set_color("#999999")
+    ax.tick_params(colors=TINTA)
+
+
+def curvas_de_aprendizaje(datos: Particion) -> dict[str, dict[str, list[float]]]:
+    tamanos = np.linspace(0.1, 1.0, 10)
+    fig, ax = plt.subplots(figsize=(8, 5))
+    salida: dict[str, dict[str, list[float]]] = {}
+    for id_, construir in MODELOS.items():
+        curva = learning_curve(
+            construir(),
+            datos.X_train,
+            datos.y_train,
+            train_sizes=tamanos,
+            cv=validacion_cruzada(),
+            scoring="roc_auc",
+            n_jobs=-1,
+        )
+        n, tr, va = curva[0], curva[1], curva[2]  # el stub declara 5 valores; sin return_times son 3
+        color = COLORES[id_]
+        for puntajes, estilo, etiqueta in ((tr, "--", "entrenamiento"), (va, "-", "validación")):
+            media, desvio = puntajes.mean(axis=1), puntajes.std(axis=1)
+            ax.plot(n, media, estilo, color=color, linewidth=2, label=f"{NOMBRES[id_]}, {etiqueta}")
+            ax.fill_between(n, media - desvio, media + desvio, color=color, alpha=0.12, linewidth=0)
+        salida[id_] = {
+            "n": [int(x) for x in n],
+            "auc_train": [round(float(x), 4) for x in tr.mean(axis=1)],
+            "auc_validacion": [round(float(x), 4) for x in va.mean(axis=1)],
+            "desvio_validacion": [round(float(x), 4) for x in va.std(axis=1)],
+        }
+    ax.set_xlabel("Pacientes usados para entrenar", color=TINTA)
+    ax.set_ylabel("ROC-AUC", color=TINTA)
+    ax.set_title(
+        "Curva de aprendizaje del triaje (validación cruzada 5x5, banda = ±1 desvío)",
+        color=TINTA,
+        fontsize=11,
+    )
+    ax.legend(frameon=False, fontsize=9, loc="lower right")
+    _estilo(ax)
+    fig.tight_layout()
+    fig.savefig(IMG / "triaje_curva_aprendizaje.png", dpi=150)
+    plt.close(fig)
+    return salida
+
+
+def _tabla_calibracion(y: np.ndarray, proba: np.ndarray, n_grupos: int = 10) -> pd.DataFrame:
+    grupos = pd.qcut(proba, n_grupos, labels=False, duplicates="drop")
+    return (
+        pd.DataFrame({"predicha": proba, "observada": y, "grupo": grupos})
+        .groupby("grupo")
+        .agg(predicha=("predicha", "mean"), observada=("observada", "mean"), n=("observada", "size"))
+    )
+
+
+def grafico_calibracion(
+    y_cv: np.ndarray, oof: dict[str, np.ndarray], y_test: np.ndarray, test: dict[str, np.ndarray]
+) -> None:
+    fig, ejes = plt.subplots(1, 2, figsize=(10, 4.8), sharex=True, sharey=True)
+    paneles = (
+        ("Validación cruzada sobre entrenamiento", y_cv, oof),
+        ("Prueba (20 %, una sola vez)", y_test, test),
+    )
+    for ax, (titulo, y, probas) in zip(ejes, paneles):
+        ax.plot([0, 1], [0, 1], color="#999999", linewidth=1, linestyle=":", label="Calibración perfecta")
+        for id_, proba in probas.items():
+            t = _tabla_calibracion(y, proba)
+            ax.plot(
+                t["predicha"], t["observada"], "-o", color=COLORES[id_], linewidth=2, markersize=6,
+                markeredgecolor="white", label=NOMBRES[id_],
+            )
+        ax.set_title(titulo, color=TINTA, fontsize=11)
+        ax.set_xlabel("Probabilidad de muerte predicha (media por decil)", color=TINTA)
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.legend(frameon=False, fontsize=9, loc="upper left")
+        _estilo(ax)
+    ejes[0].set_ylabel("Proporción de muertes observada", color=TINTA)
+    fig.tight_layout()
+    fig.savefig(IMG / "triaje_calibracion.png", dpi=150)
+    plt.close(fig)
+
+
+def _grupos_base(modelo: Pipeline) -> dict[str, list[int]]:
+    imputador: SimpleImputer = modelo.named_steps["imputer"]
+    features = list(config.MODEL_FEATURES)
+    grupos = {c: [i] for i, c in enumerate(features)}
+    indicador = imputador.indicator_
+    if indicador is not None:
+        for k, i in enumerate(indicador.features_):
+            grupos[f"faltante_{features[i]}"] = [len(features) + k]
+    return grupos
+
+
+def _grupos(modelo: Pipeline) -> dict[str, list[int]]:
+    if "variables" not in modelo.named_steps:
+        return _grupos_base(modelo)
+    return {
+        n: list(range(s.start, s.stop))
+        for n, s in modelo.named_steps["variables"].output_indices_.items()
+        if s.stop > s.start
+    }
+
+
+def estabilidad(datos: Particion) -> dict[str, dict[str, list[float]]]:
+    """Por pliegue, el desvío del aporte de cada dato entre los pacientes: cuánto mueve el logit."""
+    salida: dict[str, dict[str, list[float]]] = {}
+    for id_, construir in MODELOS.items():
+        pesos: dict[str, list[float]] = {}
+        for idx_tr, _ in validacion_cruzada().split(datos.X_train, datos.y_train):
+            X = datos.X_train.iloc[idx_tr]
+            modelo = construir().fit(X, datos.y_train.iloc[idx_tr])
+            Z = modelo[:-1].transform(X)
+            coef = modelo.named_steps["clf"].coef_[0]
+            for nombre, cols in _grupos(modelo).items():
+                pesos.setdefault(nombre, []).append(float((Z[:, cols] @ coef[cols]).std()))
+        salida[id_] = {n: [round(float(np.mean(v)), 3), round(float(np.std(v)), 3)] for n, v in pesos.items()}
+    return salida
+
+
+def _umbral_youden(y: np.ndarray, proba: np.ndarray) -> float:
+    fpr, tpr, thr = roc_curve(y, proba)
+    return float(thr[int(np.argmax(tpr - fpr))])
+
+
+def _ic_bootstrap(y: np.ndarray, probas: dict[str, np.ndarray]) -> dict[str, list[float]]:
+    rng = np.random.default_rng(config.RANDOM_STATE)
+    muestras: dict[str, list[float]] = {k: [] for k in [*probas, "diferencia"]}
+    for _ in range(N_BOOTSTRAP):
+        idx = rng.integers(0, len(y), len(y))
+        if y[idx].min() == y[idx].max():
+            continue
+        aucs = {k: float(roc_auc_score(y[idx], p[idx])) for k, p in probas.items()}
+        for k, v in aucs.items():
+            muestras[k].append(v)
+        muestras["diferencia"].append(aucs["final"] - aucs["base"])
+    return {k: [round(float(q), 4) for q in np.percentile(v, [2.5, 97.5])] for k, v in muestras.items()}
+
+
+def _metricas_test(
+    X_test: pd.DataFrame, y: np.ndarray, proba: np.ndarray, umbral: float
+) -> dict[str, object]:
+    pred = (proba >= umbral).astype(int)
+    por_sexo: dict[str, object] = {}
+    for valor, etiqueta in ((0.0, "mujer"), (1.0, "hombre")):
+        m = (X_test["Gender"] == valor).to_numpy()
+        por_sexo[etiqueta] = {
+            "n": int(m.sum()),
+            "muertes": int(y[m].sum()),
+            "recall": round(float(recall_score(y[m], pred[m])), 4),
+        }
+    return {
+        "roc_auc": round(float(roc_auc_score(y, proba)), 4),
+        "pr_auc": round(float(average_precision_score(y, proba)), 4),
+        "brier": round(float(brier_score_loss(y, proba)), 4),
+        "pendiente_calibracion": round(pendiente_calibracion(y, proba), 3),
+        "sesgo_calibracion": round(float(proba.mean() - y.mean()), 4),
+        "umbral_youden_cv": round(umbral, 4),
+        "recall": round(float(recall_score(y, pred)), 4),
+        "precision": round(float(precision_score(y, pred)), 4),
+        "marcados": int(pred.sum()),
+        "recall_por_sexo": por_sexo,
+    }
+
+
+def comprobar_explicacion(modelo: Pipeline, X: pd.DataFrame) -> float:
+    """Máxima diferencia entre intercepto + aportes por dato y el logit del modelo."""
+    intercepto = float(modelo.named_steps["clf"].intercept_[0])
+    logits = modelo.decision_function(X)
+    return max(
+        abs(intercepto + sum(aportes_por_variable(modelo, X.iloc[[i]]).values()) - logits[i])
+        for i in range(len(X))
+    )
+
+
+def main() -> None:
+    warnings.filterwarnings("ignore", category=FutureWarning)
+    datos = particion()
+    y_tr, y_te = datos.y_train.to_numpy(), datos.y_test.to_numpy()
+
+    print("Curvas de aprendizaje...")
+    curvas = curvas_de_aprendizaje(datos)
+    print("Estabilidad de los aportes en los 25 pliegues...")
+    estable = estabilidad(datos)
+
+    oof: dict[str, np.ndarray] = {}
+    umbrales: dict[str, float] = {}
+    for id_, construir in MODELOS.items():
+        oof[id_] = cross_val_predict(construir(), datos.X_train, y_tr, cv=5, method="predict_proba")[:, 1]
+        umbrales[id_] = _umbral_youden(y_tr, oof[id_])
+
+    # --- única evaluación sobre la prueba ---------------------------------------------------
+    modelos = {id_: c().fit(datos.X_train, y_tr) for id_, c in MODELOS.items()}
+    test = {id_: m.predict_proba(datos.X_test)[:, 1] for id_, m in modelos.items()}
+    resultados = {
+        "test": {id_: _metricas_test(datos.X_test, y_te, test[id_], umbrales[id_]) for id_ in MODELOS},
+        "ic95_roc_auc_bootstrap": _ic_bootstrap(y_te, test),
+        "curvas_de_aprendizaje": curvas,
+        "aporte_tipico_por_dato_media_desvio_25_pliegues": estable,
+        "error_maximo_explicacion": comprobar_explicacion(modelos["final"], datos.X_test),
+    }
+    grafico_calibracion(y_tr, oof, y_te, test)
+    SALIDA.write_text(json.dumps(resultados, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    print(f"\nPrueba: {len(y_te)} pacientes, {int(y_te.sum())} muertes")
+    ic = resultados["ic95_roc_auc_bootstrap"]
+    for id_ in MODELOS:
+        r = resultados["test"][id_]
+        print(
+            f"  {NOMBRES[id_]:<14} ROC-AUC {r['roc_auc']:.4f} [{ic[id_][0]:.3f}, {ic[id_][1]:.3f}]  "
+            f"PR-AUC {r['pr_auc']:.4f}  Brier {r['brier']:.4f}  pendiente {r['pendiente_calibracion']:.2f}  "
+            f"umbral {r['umbral_youden_cv']:.3f}  recall {r['recall']:.3f}  precisión {r['precision']:.3f}  "
+            f"marcados {r['marcados']}  recall por sexo {r['recall_por_sexo']}"
+        )
+    print(f"  Diferencia de ROC-AUC (nuevo - actual), IC 95 %: {ic['diferencia']}")
+    print(f"  Error máximo de la explicación agrupada: {resultados['error_maximo_explicacion']:.2e}")
+    for id_ in MODELOS:
+        c = curvas[id_]
+        print(
+            f"  Curva {NOMBRES[id_]}: n {c['n'][0]}->{c['n'][-1]}  train {c['auc_train'][0]}->{c['auc_train'][-1]}  "
+            f"validación {c['auc_validacion'][0]}->{c['auc_validacion'][-1]}"
+        )
+    print(f"\nEscrito: {SALIDA.name}, {IMG / 'triaje_curva_aprendizaje.png'}, {IMG / 'triaje_calibracion.png'}")
+
+
+if __name__ == "__main__":
+    main()

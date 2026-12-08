@@ -1,0 +1,321 @@
+{
+  "test": {
+    "base": {
+      "roc_auc": 0.703,
+      "pr_auc": 0.2968,
+      "brier": 0.2245,
+      "pendiente_calibracion": 1.03,
+      "sesgo_calibracion": 0.3235,
+      "umbral_youden_cv": 0.5191,
+      "recall": 0.6535,
+      "precision": 0.2332,
+      "marcados": 283,
+      "recall_por_sexo": {
+        "mujer": {
+          "n": 307,
+          "muertes": 53,
+          "recall": 0.6604
+        },
+        "hombre": {
+          "n": 412,
+          "muertes": 48,
+          "recall": 0.6458
+        }
+      }
+    },
+    "final": {
+      "roc_auc": 0.7471,
+      "pr_auc": 0.327,
+      "brier": 0.1092,
+      "pendiente_calibracion": 1.169,
+      "sesgo_calibracion": 0.0026,
+      "umbral_youden_cv": 0.1342,
+      "recall": 0.7426,
+      "precision": 0.2508,
+      "marcados": 299,
+      "recall_por_sexo": {
+        "mujer": {
+          "n": 307,
+          "muertes": 53,
+          "recall": 0.6981
+        },
+        "hombre": {
+          "n": 412,
+          "muertes": 48,
+          "recall": 0.7917
+        }
+      }
+    }
+  },
+  "ic95_roc_auc_bootstrap": {
+    "base": [
+      0.6441,
+      0.7611
+    ],
+    "final": [
+      0.6975,
+      0.7955
+    ],
+    "diferencia": [
+      0.0131,
+      0.0752
+    ]
+  },
+  "curvas_de_aprendizaje": {
+    "base": {
+      "n": [
+        230,
+        460,
+        691,
+        921,
+        1152,
+        1382,
+        1612,
+        1843,
+        2073,
+        2304
+      ],
+      "auc_train": [
+        0.7791,
+        0.7731,
+        0.7601,
+        0.7556,
+        0.7355,
+        0.7159,
+        0.701,
+        0.7025,
+        0.7038,
+        0.7027
+      ],
+      "auc_validacion": [
+        0.6322,
+        0.658,
+        0.6661,
+        0.6664,
+        0.6748,
+        0.6764,
+        0.6775,
+        0.6792,
+        0.6803,
+        0.6804
+      ],
+      "desvio_validacion": [
+        0.0283,
+        0.0268,
+        0.0271,
+        0.0257,
+        0.0242,
+        0.0236,
+        0.0223,
+        0.0219,
+        0.0224,
+        0.0228
+      ]
+    },
+    "final": {
+      "n": [
+        230,
+        460,
+        691,
+        921,
+        1152,
+        1382,
+        1612,
+        1843,
+        2073,
+        2304
+      ],
+      "auc_train": [
+        0.8306,
+        0.7925,
+        0.7851,
+        0.7819,
+        0.7748,
+        0.7552,
+        0.7481,
+        0.749,
+        0.746,
+        0.7427
+      ],
+      "auc_validacion": [
+        0.6497,
+        0.6751,
+        0.6882,
+        0.6946,
+        0.7037,
+        0.7072,
+        0.7103,
+        0.7135,
+        0.7131,
+        0.7157
+      ],
+      "desvio_validacion": [
+        0.0225,
+        0.0217,
+        0.0223,
+        0.023,
+        0.0229,
+        0.0209,
+        0.0213,
+        0.0209,
+        0.02,
+        0.0198
+      ]
+    }
+  },
+  "aporte_tipico_por_dato_media_desvio_25_pliegues": {
+    "base": {
+      "Age": [
+        0.425,
+        0.025
+      ],
+      "Gender": [
+        0.059,
+        0.03
+      ],
+      "HR_first": [
+        0.272,
+        0.026
+      ],
+      "Temp_first": [
+        0.058,
+        0.029
+      ],
+      "RespRate_first": [
+        0.087,
+        0.039
+      ],
+      "SaO2_first": [
+        0.149,
+        0.034
+      ],
+      "NISysABP_first": [
+        0.057,
+        0.028
+      ],
+      "NIDiasABP_first": [
+        0.091,
+        0.042
+      ],
+      "GCS_first": [
+        0.087,
+        0.031
+      ],
+      "Glucose_first": [
+        0.098,
+        0.021
+      ],
+      "Weight": [
+        0.175,
+        0.027
+      ],
+      "faltante_Gender": [
+        0.058,
+        0.056
+      ],
+      "faltante_HR_first": [
+        0.037,
+        0.015
+      ],
+      "faltante_Temp_first": [
+        0.037,
+        0.015
+      ],
+      "faltante_RespRate_first": [
+        0.565,
+        0.05
+      ],
+      "faltante_SaO2_first": [
+        0.174,
+        0.038
+      ],
+      "faltante_NISysABP_first": [
+        0.273,
+        0.104
+      ],
+      "faltante_NIDiasABP_first": [
+        0.37,
+        0.152
+      ],
+      "faltante_GCS_first": [
+        0.037,
+        0.015
+      ],
+      "faltante_Glucose_first": [
+        0.182,
+        0.05
+      ],
+      "faltante_Weight": [
+        0.034,
+        0.025
+      ]
+    },
+    "final": {
+      "Age": [
+        0.348,
+        0.021
+      ],
+      "Gender": [
+        0.077,
+        0.026
+      ],
+      "HR_first": [
+        0.257,
+        0.023
+      ],
+      "Temp_first": [
+        0.173,
+        0.022
+      ],
+      "RespRate_first": [
+        0.129,
+        0.031
+      ],
+      "SaO2_first": [
+        0.169,
+        0.028
+      ],
+      "NISysABP_first": [
+        0.076,
+        0.018
+      ],
+      "NIDiasABP_first": [
+        0.103,
+        0.03
+      ],
+      "GCS_first": [
+        0.231,
+        0.025
+      ],
+      "Glucose_first": [
+        0.093,
+        0.017
+      ],
+      "Weight": [
+        0.198,
+        0.022
+      ],
+      "faltante_RespRate_first": [
+        0.352,
+        0.028
+      ],
+      "faltante_SaO2_first": [
+        0.118,
+        0.028
+      ],
+      "faltante_NISysABP_first": [
+        0.077,
+        0.023
+      ],
+      "faltante_Glucose_first": [
+        0.129,
+        0.023
+      ],
+      "faltante_Weight": [
+        0.041,
+        0.025
+      ]
+    }
+  },
+  "error_maximo_explicacion": 8.881784197001252e-16
+}
