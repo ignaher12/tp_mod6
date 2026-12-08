@@ -16,13 +16,15 @@ import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.impute import MissingIndicator, SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, SplineTransformer, StandardScaler
 
 from tp_mod6.modelo import config
+
+from .pipeline_final import construir_pipeline_triaje
 
 FEATURES = config.MODEL_FEATURES
 CONTINUAS = [c for c in FEATURES if c not in ("Gender", "GCS_first")]
@@ -126,15 +128,30 @@ def construir_pipeline_base() -> Pipeline:
     )
 
 
-def construir_techo_hgb() -> BaseEstimator:
-    """Referencia no aditiva (interacciones libres). Solo para medir cuánto deja afuera la aditividad."""
+def construir_techo_hgb(
+    max_leaf_nodes: int = 8, max_iter: int = 300, sin_interacciones: bool = False
+) -> BaseEstimator:
+    """Referencia de boosting. Con interacciones mide cuánto deja afuera la aditividad; sin ellas
+    (cada árbol usa una sola variable) es un modelo aditivo con curvas libres."""
     return HistGradientBoostingClassifier(
         learning_rate=0.03,
-        max_iter=300,
-        max_leaf_nodes=8,
+        max_iter=max_iter,
+        max_leaf_nodes=max_leaf_nodes,
         min_samples_leaf=40,
         l2_regularization=1.0,
+        # sklearn acepta "no_interactions"; el stub de tipos dice "no_interaction"
+        interaction_cst="no_interactions" if sin_interacciones else None,  # pyrefly: ignore[bad-argument-type]
         random_state=config.RANDOM_STATE,
+    )
+
+
+def construir_techo_rf() -> BaseEstimator:
+    return make_pipeline(
+        SimpleImputer(strategy="median", add_indicator=True),
+        RandomForestClassifier(
+            n_estimators=500, min_samples_leaf=10, max_features=0.5, n_jobs=1,
+            random_state=config.RANDOM_STATE,
+        ),
     )
 
 
@@ -172,6 +189,17 @@ RANGOS_NORMALES: dict[str, tuple[float, float]] = {
 }
 T8 = _con(T2, **{c: desvio(lo, hi) for c, (lo, hi) in RANGOS_NORMALES.items()})
 
+def _log(x: np.ndarray) -> np.ndarray:
+    return np.log(x)
+
+
+def log_spline(n_nudos: int = 4) -> Transformacion:
+    """Spline sobre el logaritmo: más resolución en valores bajos, cola derecha comprimida."""
+    return lambda: make_pipeline(FunctionTransformer(_log), spline(n_nudos)())
+
+
+T14 = _con(T1, **{c: spline(3) for c in CONTINUAS if c != "Age"})
+
 # En el entrenamiento FC, temperatura y Glasgow faltan en los mismos 50 pacientes, y las dos
 # presiones en los mismos 369 (salvo uno); la edad nunca falta y el sexo en 3 casos.
 INDICADORES_SIN_DUPLICADOS = [
@@ -182,6 +210,10 @@ INDICADORES_SIN_DUPLICADOS = [
     "Glucose_first",
     "Weight",
 ]
+
+# Lo que quedó: c15 (ver decision.tsv). `pipeline_final.py` lo escribe sin esta maquinaria.
+T_FINAL = T14
+INDICADORES_FINALES = INDICADORES_SIN_DUPLICADOS[1:]
 
 CANDIDATOS: list[Candidato] = [
     Candidato("base", None, "pipeline actual de train.py", construir_pipeline_base),
@@ -259,12 +291,127 @@ CANDIDATOS: list[Candidato] = [
         )
         for C in (0.1, 1.0)
     ],
+    *[
+        Candidato(
+            f"c9_nudos{n}",
+            "c7_indicadores_unicos",
+            "4 nudos es arbitrario: menos nudos, curvas más suaves y menos varianza; más, formas más finas",
+            partial(
+                pipeline_aditivo,
+                _con(T1, **{c: spline(n) for c in CONTINUAS}),
+                INDICADORES_SIN_DUPLICADOS,
+                C=0.01,
+                class_weight=None,
+            ),
+        )
+        for n in (3, 5, 6)
+    ],
+    Candidato(
+        "c10_edad_lineal",
+        "c7_indicadores_unicos",
+        "la mortalidad sube casi monótona con la edad (8 % a 24 % por decil): una pendiente alcanza",
+        lambda: pipeline_aditivo(
+            _con(T2, Age=lineal), INDICADORES_SIN_DUPLICADOS, C=0.01, class_weight=None
+        ),
+    ),
+    Candidato(
+        "c11_gcs_cada_valor",
+        "c7_indicadores_unicos",
+        "las 5 categorías de Glasgow las elegí mirando la tabla; una columna por valor (3 a 15) "
+        "deja que la penalización decida",
+        lambda: pipeline_aditivo(
+            _con(T2, GCS_first=categorias(list(range(4, 16)))),
+            INDICADORES_SIN_DUPLICADOS,
+            C=0.01,
+            class_weight=None,
+        ),
+    ),
+    *[
+        Candidato(
+            f"c12_elasticnet{r:g}",
+            "c7_indicadores_unicos",
+            "con ~70 columnas, L1 puede anular las bases de spline sin señal y reducir varianza",
+            partial(
+                pipeline_aditivo,
+                T2,
+                INDICADORES_SIN_DUPLICADOS,
+                C=C,
+                class_weight=None,
+                l1_ratio=r,
+            ),
+        )
+        for r, C in ((0.5, 0.02), (1.0, 0.03))
+    ],
+    Candidato(
+        "c13_log_glucemia_peso",
+        "c7_indicadores_unicos",
+        "glucemia y peso tienen cola derecha larga (hasta 1268 y 280): el spline en escala log "
+        "extrapola mejor en la cola",
+        lambda: pipeline_aditivo(
+            _con(T2, Glucose_first=log_spline(), Weight=log_spline()),
+            INDICADORES_SIN_DUPLICADOS,
+            C=0.01,
+            class_weight=None,
+        ),
+    ),
+    *[
+        Candidato(
+            f"c14_simple_C{C:g}",
+            "c9_nudos3",
+            "las dos simplificaciones neutras (3 nudos, edad lineal) juntas, con C revisado porque "
+            "0.01 se eligió para 4 nudos",
+            partial(pipeline_aditivo, T14, INDICADORES_SIN_DUPLICADOS, C=C, class_weight=None),
+        )
+        for C in (0.01, 0.02, 0.05)
+    ],
+    Candidato(
+        "c15_sin_indicador_fc",
+        "c14_simple_C0.02",
+        "el indicador de FC marca a 50 pacientes sin ninguna vital (mortalidad 6 %): con tan pocos "
+        "casos su coeficiente puede ser ruido",
+        lambda: pipeline_aditivo(T_FINAL, INDICADORES_FINALES, C=0.02, class_weight=None),
+    ),
+    Candidato(
+        "c16_peso_lineal",
+        "c14_simple_C0.02",
+        "la mortalidad baja con el peso (23 % a 10 % por decil) casi monótona: una pendiente alcanza",
+        lambda: pipeline_aditivo(
+            _con(T14, Weight=lineal), INDICADORES_SIN_DUPLICADOS, C=0.02, class_weight=None
+        ),
+    ),
+    Candidato(
+        "final",
+        "c15_sin_indicador_fc",
+        "control: pipeline_final.construir_pipeline_triaje escrito a mano es c15",
+        construir_pipeline_triaje,
+    ),
     Candidato(
         "ref_hgb",
         None,
         "techo de referencia no aditivo (no se adopta)",
         construir_techo_hgb,
         aditivo=False,
+    ),
+    *[
+        Candidato(
+            f"ref_hgb_hojas{h}_it{it}",
+            None,
+            "techo: boosting con interacciones, grilla chica",
+            partial(construir_techo_hgb, h, it),
+            aditivo=False,
+        )
+        for h, it in ((4, 300), (4, 600), (16, 150), (8, 150))
+    ],
+    Candidato(
+        "ref_hgb_aditivo",
+        None,
+        "boosting sin interacciones: curvas libres por variable, para ver si a los splines les "
+        "falta forma",
+        partial(construir_techo_hgb, 4, 600, True),
+        aditivo=False,
+    ),
+    Candidato(
+        "ref_rf", None, "techo: bosque aleatorio", construir_techo_rf, aditivo=False
     ),
 ]
 
