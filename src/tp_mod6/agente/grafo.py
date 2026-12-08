@@ -418,9 +418,11 @@ def crear_grafo(
     grafo.add_conditional_edges("verificar", _despues_de_verificar)
     # el checkpointer guarda el estado de cada consulta en memoria, para retomarla después de
     # una pausa
-    serializador = JsonPlusSerializer().with_msgpack_allowlist(
-        [BorradorFormulario, FormularioPaciente, Diagnostico, Correccion, Modelos, Busqueda,
-         Resumen, Verificacion, TiempoNodo]
+    # los tipos del estado que el checkpointer puede volver a leer
+    tipos = [BorradorFormulario, FormularioPaciente, Diagnostico, Correccion, Modelos, Busqueda,
+             Resumen, Verificacion, TiempoNodo]
+    serializador = JsonPlusSerializer(
+        allowed_msgpack_modules=[(t.__module__, t.__name__) for t in tipos]
     )
     return grafo.compile(checkpointer=InMemorySaver(serde=serializador))
 
