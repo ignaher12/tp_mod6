@@ -1,0 +1,2 @@
+id	hipotesis	cambio	antes	despues	delta	evidencia_pareada	veredicto	nota
+a0_equivalente	el armado por variable (ColumnTransformer, un transformador por dato) es la misma base	base reescrita con imputador+indicador por columna	0.6804	0.6804	+0.0000	idéntico en los 25 pliegues	control ok	valida el arnés: piso de ruido 0.0046, umbral para conservar >= 0.0092 o t corregido >= 2

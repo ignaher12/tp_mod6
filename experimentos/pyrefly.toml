@@ -1,0 +1,9 @@
+# Los experimentos viven fuera de src/: se revisan como un proyecto aparte con las mismas reglas.
+project-includes = ["**/*.py"]
+search-path = ["..", "../src"]
+preset = "strict"
+
+[errors]
+implicit-any-parameter = "error"
+unannotated-return = "error"
+untyped-import = "ignore"
