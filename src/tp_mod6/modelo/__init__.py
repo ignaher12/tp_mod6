@@ -15,10 +15,17 @@ from pydantic import BaseModel
 
 from tp_mod6.contratos import PrediccionDiagnostico
 
-from .diagnostico import predecir_diagnostico
-from .predictor import predecir_riesgo
+from .diagnostico import explicar_diagnostico, predecir_diagnostico
+from .predictor import explicar_riesgo, predecir_riesgo
 
-__all__ = ["Prediccion", "predecir", "predecir_riesgo", "predecir_diagnostico"]
+__all__ = [
+    "Prediccion",
+    "explicar_diagnostico",
+    "explicar_riesgo",
+    "predecir",
+    "predecir_diagnostico",
+    "predecir_riesgo",
+]
 
 
 class Prediccion(BaseModel):

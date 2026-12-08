@@ -15,6 +15,7 @@ import joblib
 import pandas as pd
 
 from . import config
+from .explicacion import Explicacion, explicar
 
 
 @lru_cache(maxsize=1)
@@ -60,6 +61,14 @@ def _validar(valores: dict[str, float]) -> tuple[list[str], list[str]]:
     return faltantes, fuera
 
 
+def _fila(valores: dict[str, float]) -> pd.DataFrame:
+    """Fila en el orden canonico; faltantes como NaN (el imputer los completa)."""
+    return pd.DataFrame(
+        [[valores.get(col, float("nan")) for col in config.MODEL_FEATURES]],
+        columns=config.MODEL_FEATURES,
+    )
+
+
 def _banda(proba: float, meta: dict[str, Any]) -> str:
     b = meta["bandas"]
     if proba >= b["_umbral_rojo"]:
@@ -95,12 +104,7 @@ def predecir_riesgo(datos_paciente: dict[str, object]) -> dict[str, object]:
     valores = _normalizar_entrada(datos_paciente)
     faltantes, fuera = _validar(valores)
 
-    # fila en el orden canonico; faltantes como NaN (el imputer los completa)
-    fila = pd.DataFrame(
-        [[valores.get(col, float("nan")) for col in config.MODEL_FEATURES]],
-        columns=config.MODEL_FEATURES,
-    )
-    proba = float(modelo.predict_proba(fila)[0, 1])
+    proba = float(modelo.predict_proba(_fila(valores))[0, 1])
     banda = _banda(proba, meta)
 
     return {
@@ -111,3 +115,16 @@ def predecir_riesgo(datos_paciente: dict[str, object]) -> dict[str, object]:
         "fuera_de_rango": fuera,
         "valido": len(fuera) == 0,
     }
+
+
+def explicar_riesgo(datos_paciente: dict[str, object]) -> Explicacion:
+    """Aporte de cada dato al logit del riesgo (ver `explicacion.py`)."""
+    modelo, _ = _cargar_modelo()
+    campos = [config.MODEL_TO_UI[c] for c in config.MODEL_FEATURES]
+    return explicar(modelo, _fila(_normalizar_entrada(datos_paciente)), campos, clase=1)
+
+
+def umbrales_banda() -> tuple[float, float]:
+    """(umbral_verde, umbral_rojo): desde ahi la banda pasa a AMARILLO y a ROJO."""
+    _, meta = _cargar_modelo()
+    return meta["bandas"]["_umbral_verde"], meta["bandas"]["_umbral_rojo"]

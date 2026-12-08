@@ -15,6 +15,7 @@ import pandas as pd
 
 from tp_mod6.contratos import Diagnostico, PrediccionDiagnostico
 
+from ..explicacion import Explicacion, explicar
 from . import config
 
 
@@ -60,6 +61,13 @@ def _validar(valores: dict[str, float]) -> tuple[list[str], list[str]]:
     return faltantes, fuera
 
 
+def _fila(valores: dict[str, float]) -> pd.DataFrame:
+    return pd.DataFrame(
+        [[valores.get(col, float("nan")) for col in config.MODEL_FEATURES]],
+        columns=config.MODEL_FEATURES,
+    )
+
+
 def predecir_diagnostico(datos_paciente: dict[str, object]) -> PrediccionDiagnostico:
     """Devuelve probabilidades por condicion para orientacion del medico.
 
@@ -80,11 +88,7 @@ def predecir_diagnostico(datos_paciente: dict[str, object]) -> PrediccionDiagnos
     valores = _normalizar_entrada(datos_paciente)
     faltantes, fuera = _validar(valores)
 
-    fila = pd.DataFrame(
-        [[valores.get(col, float("nan")) for col in config.MODEL_FEATURES]],
-        columns=config.MODEL_FEATURES,
-    )
-    proba = modelo.predict_proba(fila)[0]
+    proba = modelo.predict_proba(_fila(valores))[0]
     clases_modelo = list(modelo.classes_)
 
     return PrediccionDiagnostico(
@@ -95,3 +99,10 @@ def predecir_diagnostico(datos_paciente: dict[str, object]) -> PrediccionDiagnos
         features_faltantes=faltantes,
         fuera_de_rango=fuera,
     )
+
+
+def explicar_diagnostico(datos_paciente: dict[str, object], clase: Diagnostico) -> Explicacion:
+    """Aporte de cada dato al logit de `clase` (ver `explicacion.py`)."""
+    modelo, _ = _cargar_modelo()
+    campos = [config.MODEL_TO_UI[c] for c in config.MODEL_FEATURES]
+    return explicar(modelo, _fila(_normalizar_entrada(datos_paciente)), campos, clase.value)
