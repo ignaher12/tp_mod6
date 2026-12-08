@@ -171,16 +171,34 @@ Es una prueba de que el código funciona, no una evaluación. La evaluación se 
 
 Los puntos 1 a 4 están hechos. `src/tp_mod6/rag/evaluacion.py` corre la búsqueda para cada caso de prueba con la configuración de la página (`k=4`, `PUNTAJE_MINIMO`) y mide recall y precisión, en total y por paciente. Se corre con `uv run python -m tp_mod6.rag.evaluacion`, y la página la muestra en la pestaña Evaluación.
 
-| Con qué se busca | Recall | Precisión | P008 |
-|---|---|---|---|
-| Solo el motivo de consulta | 75 % | 100 % | no devuelve nada |
-| Solo los diagnósticos que predice el modelo | 79 % | 100 % | no devuelve nada |
-| Los dos | 100 % | 100 % | no devuelve nada |
+La primera medición se hizo con historiales de 3 a 10 notas. Después se agregaron notas irrelevantes, muchas parecidas a la consulta actual (sección 8), y se volvió a medir sin cambiar nada de la búsqueda:
 
-- **El motivo solo no encuentra factores de riesgo.** En P006 no encuentra ninguna de las dos notas (fibrilación auricular, colesterol): el paciente habla de síntomas, no de sus antecedentes.
-- **Los diagnósticos solos no encuentran nada cuando el modelo dice "ninguna".** En P007 no se busca ninguna enfermedad, y el dolor de espalda anterior solo lo encuentra el motivo.
-- **Juntos se complementan.** Por eso la página busca con los dos.
-- **Los números son optimistas.** El puntaje mínimo se eligió mirando estos mismos 9 casos, y el texto de búsqueda de cada diagnóstico se escribió conociendo las notas. Muestran que la búsqueda funciona en los casos de prueba, no cuánto rendiría con pacientes nuevos.
+| Con qué se busca | Historial corto (47 notas): recall | precisión | Historial largo (126 notas): recall | precisión | P008, historial largo |
+|---|---|---|---|---|---|
+| Solo el motivo de consulta | 75 % | 100 % | 62 % | 42 % | devuelve 4 notas |
+| Solo los diagnósticos que predice el modelo | 79 % | 100 % | 79 % | 83 % | no devuelve nada |
+| Los dos | 100 % | 100 % | 92 % | 51 % | devuelve 4 notas |
+
+- **Con el historial corto, la prueba era demasiado fácil.** Las notas irrelevantes eran de otros temas (lunares, vacunas, cataratas) y quedaban lejos de cualquier consulta. Por eso se agregaron las notas parecidas.
+- **Con el historial largo, la mitad de lo que devuelve la búsqueda no sirve.** Con los dos tipos de búsqueda, devuelve 43 notas y 21 son irrelevantes. Las 21 son negativos difíciles: ninguna nota de ruido común pasó. Las que sacan más puntaje son la fisura de costilla con dolor al respirar de P001 (N051, 0,541), el vértigo posicional de P006 (N092, 0,539) y la voz ronca de P008 (N111, 0,504). Las tres sacan más que muchas notas relevantes.
+- **Las notas irrelevantes las trae la búsqueda por motivo.** El motivo describe síntomas, y la búsqueda encuentra notas con los mismos síntomas aunque la causa sea otra: fiebre por infección urinaria (N050) para una neumonía, cansancio por duelo (N076) para una insuficiencia cardíaca, dolor de la cara por sinusitis (N093) para un ACV. La búsqueda por diagnósticos deja pasar solo 4, todas con fiebre o cansancio (N050, N059, N076, N121).
+- **P008 ya no da "no se encontraron antecedentes".** Consulta por dolor de garganta y la búsqueda por motivo le devuelve una gastroenteritis con fiebre, una disfonía, una herida con ganglio y una tortícolis, todas con más de 0,42. El caso que pide la consigna ya no aparece con la configuración actual.
+- **El recall también baja, por el límite de 4 notas por búsqueda.** En P003, el infarto (N012, 0,457) y en P009, el deterioro cognitivo (N047, 0,370) superan el puntaje mínimo, pero las notas irrelevantes los sacan de las 4 más parecidas.
+- **Ningún puntaje mínimo separa las relevantes de las irrelevantes.** En todo el historial, la nota relevante con menos puntaje saca 0,370 (N047) y la irrelevante con más saca 0,541 (N051). Ni siquiera paciente por paciente alcanza: en 6 de los 8 pacientes con notas relevantes, alguna irrelevante saca más que la relevante más baja. Recall y precisión con los dos tipos de búsqueda, para otros valores:
+
+| Puntaje mínimo | k=4: recall | precisión | k=6: recall | precisión |
+|---|---|---|---|---|
+| 0,30 | 92 % | 49 % | 100 % | 39 % |
+| 0,33 | 92 % | 50 % | 100 % | 42 % |
+| 0,35 (actual) | 92 % | 51 % | 100 % | 44 % |
+| 0,37 | 92 % | 52 % | 96 % | 50 % |
+| 0,40 | 83 % | 56 % | 88 % | 55 % |
+| 0,45 | 71 % | 71 % | 75 % | 72 % |
+
+  Subir el mínimo pierde notas relevantes al mismo ritmo que descarta irrelevantes. Con `k=6` vuelven N012 y N047, pero entran más irrelevantes. No se cambió `PUNTAJE_MINIMO` ni `k`.
+- **Qué significa.** La similitud entre embeddings mide si dos textos hablan de los mismos síntomas, no si una nota anterior importa para la consulta de hoy. La búsqueda sirve para no perder antecedentes (recall alto), pero sus resultados necesitan otro filtro antes de llegar al resumen, por ejemplo que el agente decida, nota por nota, si es relevante con el criterio de este apartado.
+- **Los motivos y los diagnósticos siguen complementándose.** Juntos encuentran más notas relevantes que cada uno por separado. En P006 el motivo no encuentra ninguna de las dos notas relevantes (fibrilación auricular, colesterol), y en P007 solo el motivo encuentra los dolores de espalda anteriores, porque el modelo predice "ninguna".
+- **Los números con el historial corto eran optimistas.** El puntaje mínimo se eligió mirando esos mismos 9 casos, y el texto de búsqueda de cada diagnóstico se escribió conociendo las notas. Las notas nuevas se escribieron sin mirar los puntajes, y por eso muestran mejor cómo rendiría la búsqueda con historiales reales.
 - **Recall y precisión totales cuentan las notas de todos los pacientes juntas.** Si se promediara por paciente, P008 (sin notas relevantes) no tendría recall definido.
 
 ## 7. Formulario del paciente
@@ -210,32 +228,35 @@ Los datos inventados están en `data/` y se cargan con las funciones de `src/tp_
 | Archivo | Contenido | Función |
 |---|---|---|
 | `pacientes.json` | 9 formularios, P001 a P009 | `cargar_pacientes()` |
-| `notas.json` | 47 notas clínicas, N001 a N047 | `cargar_notas()` |
+| `notas.json` | 126 notas clínicas, N001 a N126 | `cargar_notas()` |
 | `casos_prueba.json` | Para cada paciente, el diagnóstico esperado, las notas que la búsqueda debería encontrar y una `descripcion` corta del caso que muestra | `cargar_casos()` |
 
-| Paciente | Diagnóstico esperado | Notas | Relevantes |
-|---|---|---|---|
-| P001 | Neumonía | 5 | EPOC con tabaquismo, una neumonía anterior que no se nombra, EPOC reagudizado con antibiótico reciente |
-| P002 | Neumonía | 4 | Asma, infección respiratoria alta hace dos semanas |
-| P003 | Insuficiencia cardíaca | 10 | Hipertensión, infarto, ecocardiograma con fracción de eyección baja, control y una internación por descompensación |
-| P004 | Insuficiencia cardíaca | 5 | Fibrilación auricular, hipertensión mal controlada, ecocardiograma reciente con edemas |
-| P005 | ACV | 5 | Hipertensión y diabetes, un episodio transitorio que no se nombra como AIT, tabaquismo |
-| P006 | ACV | 4 | Fibrilación auricular sin anticoagular, colesterol alto |
-| P007 | Ninguna | 5 | Dos episodios anteriores de lumbalgia, el mismo motivo de la consulta actual |
-| P008 | Ninguna | 3 | Ninguna |
-| P009 | Neumonía | 6 | Neumonía anterior con internación, disfagia con aspiración, un episodio reciente tratado con antibiótico que no se nombra, deterioro cognitivo previo |
+| Paciente | Diagnóstico esperado | Notas | Relevantes | Irrelevantes parecidas a la consulta |
+|---|---|---|---|---|
+| P001 | Neumonía | 14 | EPOC con tabaquismo, una neumonía anterior que no se nombra, EPOC reagudizado con antibiótico reciente | Tos por enalapril, fiebre por infección urinaria, fisura costal con dolor al respirar, Rx de tórax normal prequirúrgica |
+| P002 | Neumonía | 13 | Asma, infección respiratoria alta hace dos semanas | Rx de tórax normal preocupacional, pielonefritis con fiebre y escalofríos, cansancio por anemia resuelta, falta de aire por crisis de ansiedad |
+| P003 | Insuficiencia cardíaca | 18 | Hipertensión, infarto, ecocardiograma con fracción de eyección baja, control y una internación por descompensación | Edema por esguince de tobillo, insomnio sin falta de aire, nicturia por próstata, pierna hinchada por celulitis |
+| P004 | Insuficiencia cardíaca | 13 | Fibrilación auricular, hipertensión mal controlada, ecocardiograma reciente con edemas | Párpados hinchados por alergia, cansancio por duelo, muñeca hinchada por fractura, dedos hinchados por artrosis |
+| P005 | ACV | 14 | Hipertensión y diabetes, un episodio transitorio que no se nombra como AIT, tabaquismo | Cara hinchada por absceso dentario, cefalea tensional, hombro derecho que no levanta, hormigueo por túnel carpiano, voz ronca por laringitis |
+| P006 | ACV | 13 | Fibrilación auricular sin anticoagular, colesterol alto | Vértigo posicional benigno, dolor de un lado de la cara por sinusitis, visión borrosa por presbicia, hormigueo en la pierna por ciática |
+| P007 | Ninguna | 14 | Dos episodios anteriores de lumbalgia, el mismo motivo de la consulta actual | Contractura cervical, muñeca dolorida por cargar cajas, rodilla que duele al agacharse, bursitis de cadera |
+| P008 | Ninguna | 12 | Ninguna | Fiebre por gastroenteritis, voz ronca sin dolor de garganta, ganglio por herida en el pie, pericoronaritis con muela extraída, tortícolis |
+| P009 | Neumonía | 15 | Neumonía anterior con internación, disfagia con aspiración, un episodio reciente tratado con antibiótico que no se nombra, deterioro cognitivo previo | Fiebre por infección urinaria, fiebre por erisipela, dolor de costado por herpes zóster, Rx de tórax normal prequirúrgica |
 
 **Decisiones:**
 
 - **Dos pacientes por clase, más un caso grave.** Dos por clase alcanza para mostrar cada caso de la consigna, y los datos se pueden escribir y revisar a mano. P009 se agregó para que la demo tenga un paciente con triaje ROJO: con los primeros 8, el modelo de triaje no le daba riesgo alto a ninguno. Es una mujer de 84 años con neumonía grave (saturación 87 %, presión 86/50, Glasgow 13). El triaje le da 0,58 y el diagnóstico, neumonía con 0,99.
-- **En P009, el deterioro cognitivo previo cuenta como relevante.** La familia consulta porque hoy está confundida. Para interpretar esa confusión, el médico necesita saber que ya tenía un deterioro leve. La búsqueda la encuentra por el motivo de consulta (0,37).
+- **En P009, el deterioro cognitivo previo cuenta como relevante.** La familia consulta porque hoy está confundida. Para interpretar esa confusión, el médico necesita saber que ya tenía un deterioro leve. Con el historial corto, la búsqueda la encontraba por el motivo de consulta (0,37). Con el historial largo queda fuera de las 4 más parecidas (sección 6.1).
 - **Los signos vitales se eligieron para que el modelo prediga la clase esperada.** Se tomaron valores típicos de cada clase según las distribuciones del modelo (`DISTRIBUCIONES` en la configuración del diagnóstico) y se comprobó con `predecir_diagnostico()`. Las confianzas van de 0,77 a 0,94. Un test vuelve a comprobarlo, para detectar si un cambio en el modelo cambia las predicciones.
 - **El motivo de consulta está escrito como lo diría el paciente**, sin palabras técnicas ("me falta el aire cuando camino media cuadra"). Las notas, en cambio, usan el lenguaje del médico. Así la búsqueda por motivo tiene que unir los dos lenguajes, como pasaría en la realidad.
 - **Las notas mezclan antecedentes relevantes con consultas que no tienen relación** (lumbalgia, vacunas, dermatología, controles). Si todas las notas fueran relevantes, la búsqueda no tendría nada que separar.
+- **Historiales largos, con dos tipos de notas irrelevantes.** Al principio cada paciente tenía de 3 a 10 notas, y la búsqueda sacaba 100 % de recall y de precisión: era demasiado fácil para ser una prueba. Se agregaron 79 notas irrelevantes (N048 a N126), 8 o 9 por paciente, y ahora cada historial tiene de 12 a 18 notas. Un poco más de la mitad (41) son ruido común: odontología, oftalmología, dermatología, vacunas, controles. Las otras 38, 4 o 5 por paciente, son **negativos difíciles**: comparten palabras o síntomas con la consulta actual pero no tienen relación clínica con ella. Por ejemplo, a P001, que consulta por fiebre, tos y dolor en el costado derecho al respirar, se le agregó una fisura de costilla derecha con dolor al respirar hondo y una fiebre por infección urinaria. A P008, que consulta por dolor de garganta, una voz ronca con la faringe normal. La tabla de arriba los lista.
+- **Por qué negativos difíciles.** El ruido común no prueba mucho: una nota de lunares queda lejos de cualquier consulta. Una búsqueda por similitud de texto falla con notas que hablan de los mismos síntomas por otra causa (sección 6.1), y esas son las que pueden confundir al médico si aparecen en el resumen.
+- **Cómo se decidió que una nota nueva es irrelevante.** Con el criterio de la sección 6: no es un episodio anterior de la misma enfermedad, ni un factor de riesgo, ni un medicamento reciente relacionado. Se descartaron las notas dudosas. Por ejemplo, no se agregaron vacunas a los pacientes con neumonía (la vacuna antineumocócica es un dato que el médico querría ver), ni una parálisis facial anterior a P005 (al médico le serviría para interpretar la boca torcida), ni medicamentos que causan mareo o confusión a P006 y P009. Los antibióticos de las notas nuevas son de hace más de un año, así que no cuentan como antibiótico reciente.
 - **Algunas notas relevantes no nombran la enfermedad** (N002, N014, N026) y otras no tienen diagnóstico cargado. Así se prueba que la búsqueda encuentra una nota por su contenido y no por el nombre de la enfermedad (sección 5.4).
 - **Las notas relevantes se marcaron con el criterio de la sección 6**: un episodio anterior de la misma enfermedad, un factor de riesgo o un medicamento reciente relacionado. No se usó el campo `diagnostico` de la nota.
 - **Los dos pacientes "ninguna" prueban cosas distintas.** P007 no tiene antecedentes de las tres enfermedades, pero consulta por un dolor de espalda que ya tuvo: prueba que la búsqueda por motivo encuentra antecedentes aunque el modelo prediga "ninguna". P008 consulta por dolor de garganta y su historial no tiene nada relacionado: es el caso "no se encontraron antecedentes relevantes" que pide la consigna.
-- **Las fechas y los antecedentes son coherentes con la edad y los signos vitales** de cada paciente. Por ejemplo, P003 tiene 76 años y su historial de diez notas va de la hipertensión en 2015 a la internación por insuficiencia cardíaca en 2024.
+- **Las fechas y los antecedentes son coherentes con la edad y los signos vitales** de cada paciente. Por ejemplo, P003 tiene 76 años y su historial de 18 notas va de la hipertensión en 2015 a la internación por insuficiencia cardíaca en 2024. Las notas nuevas siguen a las anteriores: por ejemplo, P003 tiene en 2021 el control de la cirugía de catarata que se había programado ese año.
 - **Cada paciente tiene un nombre inventado** que coincide con su sexo y su edad. P005 es un hombre, y su motivo de consulta lo escribe su esposa ("Mi marido...").
 - **Cada caso tiene una `descripcion`** ("Caso grave (triaje rojo)", "Sin antecedentes · falta un dato"). La página la muestra para que se sepa qué demuestra cada paciente antes de atenderlo. Va en `casos_prueba.json` y no en `pacientes.json` porque no es un dato del paciente: es información de la evaluación, y la búsqueda no la lee.
 - **`glucemia` y `peso` se cargaron en algunos pacientes y en otros no.** Así el triaje también muestra datos faltantes. Los valores siguen las notas: P005 es diabético y tiene glucemia de 212, y P003 pesa 85 kg, más que los 79 kg con los que salió de su última internación.
