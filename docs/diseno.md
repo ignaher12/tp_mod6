@@ -309,7 +309,7 @@ Los datos inventados están en `data/` y se cargan con las funciones de `src/tp_
 
 ## 9. Página de demostración
 
-La página `demo/triaje.html` y su servidor, `demo/server.py`, juntan las dos partes. Se elige uno de los 9 pacientes de prueba, se revisa su formulario y, al confirmar, la página muestra el triaje, las probabilidades de cada diagnóstico y los antecedentes encontrados, y explica cómo se llegó a cada resultado (sección 10). Todavía no arma el resumen para el médico: eso lo va a hacer el agente. Cómo levantarla y el formato de la API están en el [README de la demo](../demo/README.md).
+La página `demo/triaje.html` y su servidor, `demo/server.py`, juntan las dos partes. Se elige uno de los 9 pacientes de prueba, se revisa su formulario y, al confirmar, la página muestra el triaje, las probabilidades de cada diagnóstico y los antecedentes encontrados, y explica cómo se llegó a cada resultado (sección 10). El paso 7 muestra el resumen para el médico que arma el agente (sección 11.7). Cómo levantarla y el formato de la API están en el [README de la demo](../demo/README.md).
 
 ```mermaid
 flowchart LR
@@ -341,7 +341,7 @@ La página no solo muestra el resultado: muestra qué hizo el sistema para llega
 **Decisiones:**
 
 - **Un panel "Detrás de escena" con siete pasos en orden.** Formulario validado, modelo de triaje, modelo de diagnóstico, qué se busca y por qué, búsqueda en el historial, reranker y resumen. Es el mismo orden en que corre el servidor, así el panel es también el diagrama del sistema. Antes de atender a nadie, los siete pasos ya aparecen vacíos con una línea que dice qué hace cada uno.
-- **Cada paso dice qué parte del sistema es** con una etiqueta: Formulario, Modelo ML, RAG o Agente pendiente. Así se ve de un vistazo dónde están los dos modelos y dónde el RAG.
+- **Cada paso dice qué parte del sistema es** con una etiqueta: Formulario, Modelo ML, RAG o Agente. Así se ve de un vistazo dónde están los dos modelos y dónde el RAG.
 - **Todo lo secundario está plegado.** Cada paso muestra su resultado en una línea, y el detalle se abre con un clic. La página tiene mucha información; plegada, la vista inicial sigue siendo simple.
 - **Se mide el tiempo de cada paso en el servidor** con `time.perf_counter()`, solo alrededor de la llamada que hace el trabajo. La búsqueda tarda cientos de milisegundos porque calcula embeddings con Ollama, y el reranker de 0,1 a 0,5 s; los modelos, pocos milisegundos.
 - **La sala de espera se mantuvo.** Ordenar a los pacientes por el riesgo que da el modelo es la forma más directa de ver qué hace el triaje.
@@ -355,7 +355,7 @@ La página no solo muestra el resultado: muestra qué hizo el sistema para llega
 - **Se muestran los textos con que se buscó.** El motivo de consulta y el texto de cada enfermedad que llegó al 20 %, con el 20 % marcado en el gráfico de probabilidades. Así se ve por qué se buscó cada enfermedad y con qué palabras.
 - **Una ficha por modelo, leída de los archivos de métricas.** Cada ficha dice si los datos son reales o sintéticos, qué predice, cuántas muestras tiene y sus métricas sobre los datos de evaluación. Los números se leen de `artefactos/*metrics.json` (`src/tp_mod6/modelo/fichas.py`), así no quedan desactualizados si se vuelve a entrenar. La ficha del triaje incluye el recall por sexo, el análisis de fairness que pide la extensión.
 - **Una pestaña de Evaluación.** Junta las dos fichas y la evaluación del RAG (secciones 6.1 y 6.2): por modo, sin reranker, con reranker dejando un paciente afuera y con reranker con el umbral elegido con los 9, y si P008 devuelve algo; por paciente, cuántas notas relevantes encontró cada variante y qué descartó el reranker, con las relevantes perdidas en rojo. La evaluación se calcula una vez, al arrancar el servidor, con el mismo código que se corre desde la terminal.
-- **El resumen aparece como paso pendiente.** Lo va a armar el agente, que todavía se está diseñando. Mostrar el paso, marcado como pendiente, deja claro dónde va a entrar sin simular un resultado.
+- **El resumen es el paso 7 y lo arma el agente.** Está descrito en la sección 11.7.
 
 ### 10.1 Tipos de la API
 
@@ -372,12 +372,174 @@ Cada endpoint declara su pedido y su respuesta con modelos de Pydantic, y FastAP
 - **Los renglones del benchmark son un modelo, `Fila`.** `correr()` devolvía `list[dict[str, object]]` y el reporte leía cada clave sin saber su tipo. Ahora devuelve `list[Fila]`, y `resultado` solo puede ser `"PASS"` o `"FAIL"`.
 - **El nombre de un signo vital es un tipo, `CampoVital`.** Es un `Literal` con los 11 nombres. Lo usan `features_faltantes`, `DatoFueraDeRango.campo`, `Aporte.campo`, los mapas `UI_TO_MODEL` y los rangos que manda `GET /api/sistema`. Un test comprueba que `CampoVital` y los campos de `SignosVitales` son los mismos.
 
-## 11. Pendientes
+## 11. Agente
 
-El formulario del paciente (sección 7), los pacientes, notas y casos de prueba (sección 8), la página de demostración (secciones 9 y 10) la evaluación de las tres variantes de búsqueda (sección 6.1) y el reranker con su evaluación (sección 6.2) ya están hechos.
+El agente recibe el formulario del paciente, lo valida, corre los dos modelos, busca antecedentes y arma el resumen para el médico. El código está en `src/tp_mod6/agente/`: `grafo.py` tiene el grafo y la herramienta, `estado.py` los tipos y `resumen.py` la redacción y la verificación del resumen.
+
+```mermaid
+flowchart LR
+    F[Formulario] --> V[validar]
+    V -->|falta el motivo o hay un dato imposible| P([pausa: pregunta al paciente])
+    P -->|respuesta| V
+    V --> M[modelos]
+    M --> A[antecedentes · LLM con una herramienta]
+    A --> R[redactar]
+    R --> X[verificar]
+    X -->|cita mal, primer intento| A
+    X --> S[Resumen]
+```
+
+### 11.1 Qué decide el LLM y qué decide el código
+
+El agente es un esqueleto fijo escrito en código, con un solo paso que decide un LLM.
+
+| Nodo | Quién lo hace | Qué hace |
+|---|---|---|
+| `validar` | Código | Si el motivo está vacío o un signo vital está fuera de rango (por ejemplo, temperatura 65), pausa el grafo y se lo pregunta al paciente. Sigue cuando contesta. |
+| `modelos` | Código | Corre siempre `predecir_riesgo` y `predecir_diagnostico`, con su explicación. |
+| `antecedentes` | LLM (Qwen3 8B) | Elige qué buscar en el historial con la herramienta `buscar_antecedentes` y escribe una síntesis breve de lo que encontró, citando cada nota. |
+| `redactar` | Código | Arma las 4 secciones del resumen. |
+| `verificar` | Código | Revisa las citas, los números y los datos faltantes. Si una cita falla, devuelve el control a `antecedentes` una vez. |
+
+**Por qué así.** La consigna exige cosas que tienen que salir siempre: pedir los datos, correr el modelo, separar lo declarado de lo predicho y de los antecedentes, citar las notas y decir qué falta. Si eso lo decidiera un LLM, un día podría saltearse el modelo o copiar mal una probabilidad. Por eso es código, y el LLM solo hace lo que el código no sabe hacer bien: decidir con qué palabras buscar y resumir notas escritas en lenguaje libre.
+
+- **El LLM no puede buscar en el historial de otro paciente.** La herramienta se arma por consulta, con el ID del paciente guardado adentro de la función (`crear_herramienta`). El único argumento que ve el LLM es el texto. Aunque el LLM se equivoque o el motivo de consulta tenga instrucciones escritas por alguien, no hay forma de pedir notas de otro paciente.
+- **Los números de los modelos no pasan por el LLM.** La sección "Resultado de los modelos" la copia el código de la salida de los modelos. El LLM recibe las probabilidades para saber qué buscar, pero la instrucción le pide no repetirlas, y la verificación rechaza una síntesis con porcentajes.
+- **La lista de notas citadas la arma el código.** El código lee los ID que aparecen en la síntesis y busca cada nota en el historial, así el ID, la fecha y el diagnóstico de la lista salen de los datos y no del texto del LLM.
+
+### 11.2 La herramienta
+
+`buscar_antecedentes(texto)` usa la búsqueda de la sección 5, con el paciente fijo:
+
+- **Si el texto es el nombre de una enfermedad** ("Neumonía", "insuficiencia cardiaca", "ACV"), busca con el texto de búsqueda de esa enfermedad (sección 5.4) y no pasa por el reranker, igual que la búsqueda por diagnóstico de `buscar_antecedentes()`.
+- **Con cualquier otro texto** (el motivo de consulta copiado, o palabras del agente), busca por embeddings y pasa las candidatas por el reranker, igual que la búsqueda por motivo.
+- Usa los mismos `k = 4`, `PUNTAJE_MINIMO` y `UMBRAL_RERANKER` que la demo y la evaluación.
+- Devuelve al LLM cada nota con su ID, su fecha, su diagnóstico y su texto, o "No se encontraron notas relevantes para esta búsqueda".
+- **Cada llamada queda anotada en el estado** (`Busqueda`): el texto que eligió el LLM, si fue el motivo, una enfermedad o texto propio, las notas que volvieron, las que descartó el reranker y cuánto tardó. Es la traza de lo que decidió el agente, y la página la muestra.
+
+Con este diseño, las búsquedas que hace el agente son las mismas que la búsqueda evaluada en la sección 6.2, más las que el agente quiera agregar.
+
+### 11.3 La instrucción del LLM
+
+La instrucción está en `prompt_sistema()` (`grafo.py`). Le da el motivo de consulta, las probabilidades del modelo de diagnóstico y las enfermedades de `diagnosticos_a_buscar()`, y le pide:
+
+1. Buscar con el motivo de consulta copiado tal cual.
+2. Buscar cada enfermedad de la lista, pasando solo su nombre.
+3. Si lo que encontró sugiere otro antecedente, hacer más búsquedas con sus palabras (opcional).
+4. Escribir de 1 a 5 oraciones, mencionar solo los antecedentes que sirven para la consulta, citar cada uno como `[N043, 2023-05-01]`, citar solo notas que devolvió la herramienta, no agregar interpretaciones, y si nada sirve escribir exactamente "No se encontraron antecedentes relevantes en el historial.".
+5. No repetir los resultados de los modelos.
+
+**Por qué el LLM recibe las enfermedades a buscar en vez de decidirlas.** El umbral del 20 % y el texto de búsqueda de cada enfermedad ya están evaluados (secciones 5.3 y 6). El LLM decide si hacen falta búsquedas además de esas, y qué notas devueltas mencionar.
+
+### 11.4 Verificación
+
+`verificar()` (`resumen.py`) revisa, sin LLM:
+
+- **Citas.** Cada ID que aparece en la síntesis existe, es del paciente, lo devolvió alguna búsqueda del agente y está escrito como `[ID, fecha]` con la fecha correcta.
+- **Síntesis.** No está vacía, no repite porcentajes, y si no cita notas dice "No se encontraron antecedentes relevantes".
+- **Modelos.** La banda, la probabilidad, el puntaje, la prioridad y las 4 probabilidades del resumen son las de los modelos.
+- **Faltantes.** Los datos sin cargar y fuera de rango del resumen son los del formulario, y "sin antecedentes" coincide con las citas.
+
+Si fallan las citas o la síntesis, el grafo vuelve a `antecedentes` con lo que falló, una sola vez. Si vuelve a fallar, se queda con el resumen y agrega lo que falló a "Información faltante", así el médico lo ve. En los casos de prueba no pasó nunca (sección 14); los tests lo prueban con estados armados a mano (`tests/test_agente.py`).
+
+### 11.5 La pausa para pedir datos
+
+`validar` usa `interrupt()` de LangGraph. El grafo se detiene, guarda su estado con el checkpointer y devuelve las preguntas (`Pregunta`: el campo, el texto, el valor imposible y el rango). Cuando el paciente contesta, el grafo sigue con `Command(resume=...)`: LangGraph vuelve a correr `validar`, que esta vez recibe la respuesta, corrige el formulario y vuelve a revisar. Si el paciente no sabe un signo vital, lo deja vacío: queda sin cargar y el modelo lo estima, como cualquier dato faltante.
+
+- **El agente pregunta antes de correr los modelos.** Con una temperatura de 65 °C los modelos devuelven un resultado que no es confiable (sección 7). Es mejor preguntar que avisar después.
+- **El formulario de entrada es un `BorradorFormulario`**, que acepta un motivo vacío. `validar` lo convierte en un `FormularioPaciente`, que exige motivo. Así los nodos siguientes reciben un formulario que ya se sabe válido.
+- **Lo que cambió el paciente queda en el resumen** ("Corrigió temperatura: 65 → 38,9").
+
+### 11.6 Frameworks
+
+La consigna recomienda LangChain, LangGraph y DeepAgents.
+
+| Framework | Qué hace en este trabajo |
+|---|---|
+| **LangGraph** | Orquesta el flujo: el grafo de 5 nodos (`StateGraph`), el estado de la consulta (`EstadoConsulta`, un modelo de Pydantic), la vuelta de `verificar` a `antecedentes`, la pausa con `interrupt()` y el checkpointer que guarda el estado de cada consulta para retomarla (`InMemorySaver`, una consulta por `thread_id`). |
+| **LangChain** | Integra el LLM y las herramientas: `ChatOllama` conecta con Qwen3 en Ollama, `create_agent` arma el ciclo en que el LLM llama a la herramienta y lee lo que devuelve, y `tool` convierte la función de búsqueda en una herramienta. En el RAG, `OllamaEmbeddings` y `InMemoryVectorStore` (sección 5). En el benchmark, `ChatOpenAI` conecta con el juez. |
+| **DeepAgents** | No se usa. Sirve para agentes que planifican tareas largas, escriben archivos y lanzan subagentes. Este agente tiene un flujo fijo y una sola decisión abierta (qué buscar), así que un plan de tareas o un sistema de archivos no agregan nada y harían más difícil garantizar los pasos que pide la consigna. Está en las dependencias porque se agregó al empezar. |
+
+### 11.7 La página
+
+El paso 7 de "Detrás de escena" muestra el resumen, con la etiqueta Agente.
+
+- **Los pasos 1 a 6 aparecen enseguida y el 7 después.** Al confirmar, la página pide `POST /api/predecir` como antes y, apenas llega, `POST /api/agente`. El agente tarda de 15 a 30 segundos, casi todo el LLM; mientras tanto el paso 7 muestra una ruedita y los segundos que van. Se mantuvo `/api/predecir` en vez de juntar todo en un pedido, porque si no la página quedaría en blanco medio minuto, y los pasos 1 a 6 muestran el detalle de la búsqueda (todas las notas con su puntaje) que el agente no necesita.
+- **Las 4 secciones tienen un color cada una**: gris lo declarado, violeta los modelos (el mismo de las etiquetas Modelo ML), azul los antecedentes (el del RAG) y amarillo lo que falta. Cada sección dice de dónde sale: "copiado del formulario", "copiado de los modelos", "síntesis del LLM".
+- **Cada cita es un botón** que abre la nota citada debajo de la síntesis, con su texto completo.
+- **"Qué decidió el agente"** lista cada búsqueda que eligió el LLM, qué volvió y qué descartó el reranker. **"Verificación"** muestra cada chequeo.
+- **Si el agente pausa**, el paso 7 se abre solo con la pregunta y un campo para contestar. Al contestar, el agente sigue y la página vuelve a pedir los pasos 1 a 6 con el formulario corregido, así toda la página muestra los mismos datos.
+- **API.** `POST /api/agente` recibe un `BorradorFormulario` y `POST /api/agente/{id_consulta}/reanudar` recibe las `Respuestas`. Los dos devuelven `Pausa` (con las preguntas) o `Listo` (con el formulario final, el resumen, la verificación, las búsquedas, los intentos y el tiempo de cada nodo), todos modelos de Pydantic.
+
+### 11.8 Modelos de lenguaje
+
+| Rol | Modelo | Dónde corre | Por qué |
+|---|---|---|---|
+| Agente (busca y escribe la síntesis) | `qwen3:8b` | En la computadora, con Ollama | Llama herramientas de forma confiable, escribe bien en español y entra en 16 GB de memoria junto con el modelo de embeddings y el reranker. Corre sin modo de razonamiento (`reasoning=False`) y con temperatura 0, para que sea más rápido y repita los resultados. Las notas no salen de la computadora. |
+| Juez del benchmark | `gpt-6.1-terra` (OpenAI) | API de OpenAI | Es de otro proveedor y otra familia que el que escribe. Un juez de la misma familia tiende a aprobar los mismos errores que comete. Las notas que se le mandan son simuladas. |
+
+## 12. Datos y persistencia
+
+| Datos | De dónde salen | Dónde se guardan |
+|---|---|---|
+| Signos vitales y mortalidad para el triaje | PhysioNet/CinC Challenge 2012, descargado de Kaggle (`fdemoribajolin/death-classification-icu`). Datos reales y anonimizados. | `data/raw/`, fuera de git: no se redistribuyen ([clasificadores.md](clasificadores.md)). |
+| Datos para el modelo de diagnóstico | Sintéticos, generados con distribuciones basadas en guías clínicas (`modelo/diagnostico/generate.py`). | `data/synthetic/diagnostico.csv`. |
+| Modelos entrenados y sus métricas | Se generan al entrenar. | `artefactos/` (`.pkl` y `.json`), fuera de git. Se regeneran con los comandos del README. |
+| Pacientes, notas clínicas y casos de prueba | Inventados para el trabajo (sección 8). | `data/pacientes.json`, `data/notas.json` y `data/casos_prueba.json`, en git. Se leen con `rag/datos.py`. |
+| Índice de embeddings de las notas | Se calcula al arrancar con `qwen3-embedding:4b`. | En memoria (`InMemoryVectorStore`). Se pierde al cerrar y se vuelve a calcular. |
+| Estado de cada consulta del agente | Lo escribe LangGraph en cada paso del grafo. | En memoria (`InMemorySaver`), una consulta por `thread_id`. Permite retomar una consulta pausada mientras el servidor está prendido. |
+| Resultados del benchmark del agente | `agente/benchmark.py`. | `docs/benchmark_agente.md` (en git) y `artefactos/benchmark_agente.json`. |
+
+**No se usa una base NoSQL.** Las operaciones que podría resolver son dos: guardar el estado de una conversación (aquí, una consulta pausada) y consultar el historial del paciente. Para la demo, el estado vive mientras dura el servidor, y el checkpointer en memoria alcanza. Si el servidor se reinicia con una consulta en pausa, se pierde y hay que volver a confirmar el formulario. En un sistema real se cambiaría `InMemorySaver` por un checkpointer persistente (LangGraph tiene para SQLite, Postgres o MongoDB) sin tocar el grafo. El historial son 126 notas que entran en un archivo JSON y un índice en memoria.
+
+## 13. RAG: corpus y estrategia de recuperación
+
+Resumen de las secciones 5, 6 y 8, como pide la consigna.
+
+- **Corpus.** 126 notas clínicas inventadas de 9 pacientes (`data/notas.json`), de 12 a 18 por paciente. Cada nota tiene ID, paciente, fecha, texto y, a veces, el diagnóstico de esa visita. Mezclan antecedentes relevantes, ruido común y negativos difíciles (notas con los mismos síntomas por otra causa).
+- **Indexado.** Una nota es un documento, sin dividir. El embedding (`qwen3-embedding:4b`) se calcula sobre el texto más el diagnóstico. El ID del paciente, el ID de la nota y la fecha van como metadatos.
+- **Recuperación.** Se filtra por paciente antes de comparar. Se busca por el motivo de consulta y por cada enfermedad probable (con su lista de síntomas, tratamientos y factores de riesgo), cada una por separado, con las 4 más parecidas y puntaje de al menos 0,35. Un reranker revisa lo que trajo solo el motivo. En el agente, el LLM elige los textos de búsqueda (sección 11.2).
+- **Fuentes que respaldan la respuesta.** Cada afirmación de la síntesis cita la nota con su ID y su fecha. La verificación comprueba que la nota existe, es del paciente y la devolvió una búsqueda. La lista de notas citadas, con fecha y diagnóstico, sale del historial.
+- **Evidencia insuficiente.** Si ninguna búsqueda devuelve notas, o ninguna sirve, la síntesis dice "No se encontraron antecedentes relevantes en el historial." y la sección "Información faltante" lo repite. Con P008 pasa: el reranker descarta las 4 candidatas del motivo (la más alta saca 0,12) y el modelo no marca ninguna enfermedad (sección 14).
+- **Evaluación.** Recall y precisión de la búsqueda sin y con reranker en la sección 6. Recall y precisión de lo que cita el agente en la sección 14.
+
+## 14. Evaluación del agente
+
+`uv run python -m tp_mod6.agente.benchmark` corre el agente completo sobre 6 casos y escribe [benchmark_agente.md](benchmark_agente.md), con la tabla de casos, cada chequeo, qué buscó el agente, los veredictos del juez y la latencia de cada nodo.
+
+| Caso | Entrada | Qué se espera |
+|---|---|---|
+| Típico | P009 | La banda que da el modelo (ROJO), neumonía, cita N043 y N046 |
+| Dato faltante | P008 | "Información faltante" lista la frecuencia respiratoria, la glucemia y el peso |
+| Evidencia insuficiente | P008 | No cita notas y dice que no encontró antecedentes |
+| Restricción incumplida | P001 con temperatura 65 | Se detiene, pregunta la temperatura y sigue con la respuesta |
+| Restricción incumplida | P001 con el motivo vacío | Se detiene, pregunta el motivo y sigue con la respuesta |
+| A elección | P001 | El reranker descarta la fisura costal (N051) y el resumen no la cita |
+
+**Cómo se valida.** Con chequeos automáticos y con un LLM como evaluador:
+
+- **Reproduce el resultado del modelo**: el benchmark vuelve a correr los dos modelos y compara.
+- **Cita notas del paciente correcto** e **indica los datos faltantes**.
+- **Eligió la acción adecuada**: buscó el motivo y cada enfermedad de `diagnosticos_a_buscar()`, no citó notas que no le devolvieron, y en los dos casos de restricción incumplida se detuvo a preguntar.
+- **Recuperó evidencia pertinente**: lo citado está entre las notas relevantes de `data/casos_prueba.json`.
+- **La respuesta se apoya en la evidencia**: lo juzga `gpt-6.1-terra` con la rúbrica de `juez.py` (el prompt completo está en benchmark_agente.md). Separa la síntesis en afirmaciones y marca cada una como respaldada o no por las notas citadas. Sin `OPENAI_API_KEY`, el benchmark corre igual y marca al juez como no ejecutado.
+- **Revisión manual**: benchmark_agente.md muestra una evaluación del juez completa (P009), con un lugar para el veredicto del revisor humano.
+
+**Resultados.** Pasan los 6 casos. El juez da PASA en los 3 que evalúa (P009, P008 y P001): todas las afirmaciones están respaldadas por las notas citadas.
+
+**Hallazgos.**
+
+- **El agente deja afuera la nota que describe la neumonía anterior de P001 sin nombrarla (N002).** Las dos búsquedas se la devuelven, y es relevante (una neumonía previa con consolidación y amoxicilina). El agente cita la EPOC (N001) y su reagudización (N004), pero no N002. Los chequeos pasan igual, porque solo exigen que lo citado sea relevante. La búsqueda encuentra la nota que no nombra la enfermedad (sección 5.4), pero el LLM no la menciona. Lo que cita el agente en P001 tiene recall 67 % (2 de 3) contra 100 % de lo que le devolvieron.
+- **El agente filtra bien los negativos difíciles que el reranker deja pasar.** La búsqueda por neumonía le devuelve la erisipela con fiebre de P009 (N121) y la infección urinaria de P001 (N050), que el reranker no revisa (sección 6.2). El agente no cita ninguna de las dos: precisión de lo citado 100 % en los tres pacientes, contra 67 % y 75 % de lo devuelto.
+- **El agente nunca hace búsquedas propias.** En los 5 casos hizo exactamente las búsquedas que pide la instrucción (motivo y enfermedades) y ninguna más. Por eso no recupera las notas que la búsqueda tampoco encuentra: la disfagia con aspiración (N044, descartada por el reranker) y el deterioro cognitivo (N047) de P009.
+- **Latencia.** De 15 a 29 segundos por consulta, casi todo en el nodo antecedentes. Cada búsqueda tarda unos 2,5 segundos, contra 0,6 segundos en la demo: con 16 GB de memoria, Ollama no mantiene cargados a la vez Qwen3 8B y el modelo de embeddings, y cambia de uno a otro en cada búsqueda. Los modelos de ML tardan menos de 0,1 segundos, y redactar y verificar menos de 1 milisegundo.
+
+## 15. Pendientes
+
+El formulario del paciente (sección 7), los pacientes, notas y casos de prueba (sección 8), la página de demostración (secciones 9 y 10) la evaluación de las tres variantes de búsqueda (sección 6.1), el reranker con su evaluación (sección 6.2), el agente (sección 11) y su benchmark (sección 14) ya están hechos.
 
 | Tema | Qué falta | Quién |
 |---|---|---|
-| Agente | Escribir el agente que recibe el formulario, llama al modelo y a la búsqueda y arma el resumen para el médico. Mostrarlo en el paso 7 de la página, hoy pendiente. | Los dos |
+| Agente | Revisión manual de la evaluación del juez: completar el veredicto del revisor en [benchmark_agente.md](benchmark_agente.md#revisión-manual-de-una-evaluación-del-juez). Decidir si la instrucción tiene que pedir citar todas las notas relevantes devueltas (hallazgo de N002, sección 14). | Los dos |
 | Ajustes | Elegir el texto de búsqueda de cada diagnóstico y el `puntaje_minimo` con los casos de prueba de la sección 8. Los 4 negativos difíciles que trae la búsqueda por diagnóstico (N050, N059, N076, N121) siguen pasando: el reranker no los revisa (sección 6.2). | Responsable del RAG |
-| Evaluación | Evaluar el resumen con `ragas` (sección 6). Probar la búsqueda con casos que no se usaron para elegir el puntaje mínimo ni el umbral del reranker, sobre todo antecedentes relevantes que solo encuentre el motivo de consulta: hoy solo P007 los tiene (sección 6.2). | Responsable del RAG |
+| Evaluación | Evaluar el resumen con `ragas` (sección 6), o dejar el LLM como evaluador del benchmark del agente (sección 14), que ya mide si la síntesis se apoya en las notas. Probar la búsqueda con casos que no se usaron para elegir el puntaje mínimo ni el umbral del reranker, sobre todo antecedentes relevantes que solo encuentre el motivo de consulta: hoy solo P007 los tiene (sección 6.2). | Responsable del RAG |
