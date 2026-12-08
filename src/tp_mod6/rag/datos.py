@@ -14,6 +14,8 @@ class CasoPrueba(BaseModel):
     """Respuesta esperada para un paciente de prueba. Solo se usa para evaluar."""
 
     id_paciente: str
+    descripcion: str
+    """Qué caso muestra este paciente, para la página de demostración. La búsqueda no lo lee."""
     diagnostico_esperado: Diagnostico
     notas_relevantes: list[str]
     """IDs de las notas que la búsqueda debería encontrar para la consulta actual."""

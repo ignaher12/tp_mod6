@@ -1,11 +1,11 @@
 [
-  {"id_paciente": "P001", "diagnostico_esperado": "neumonia", "notas_relevantes": ["N001", "N002", "N004"]},
-  {"id_paciente": "P002", "diagnostico_esperado": "neumonia", "notas_relevantes": ["N006", "N009"]},
-  {"id_paciente": "P003", "diagnostico_esperado": "insuficiencia_cardiaca", "notas_relevantes": ["N010", "N012", "N014", "N016", "N018"]},
-  {"id_paciente": "P004", "diagnostico_esperado": "insuficiencia_cardiaca", "notas_relevantes": ["N020", "N022", "N024"]},
-  {"id_paciente": "P005", "diagnostico_esperado": "acv", "notas_relevantes": ["N025", "N026", "N028"]},
-  {"id_paciente": "P006", "diagnostico_esperado": "acv", "notas_relevantes": ["N030", "N032"]},
-  {"id_paciente": "P007", "diagnostico_esperado": "ninguna", "notas_relevantes": ["N034", "N036"]},
-  {"id_paciente": "P008", "diagnostico_esperado": "ninguna", "notas_relevantes": []},
-  {"id_paciente": "P009", "diagnostico_esperado": "neumonia", "notas_relevantes": ["N043", "N044", "N046", "N047"]}
+  {"id_paciente": "P001", "descripcion": "Neumonía · una nota la describe sin nombrarla", "diagnostico_esperado": "neumonia", "notas_relevantes": ["N001", "N002", "N004"]},
+  {"id_paciente": "P002", "descripcion": "Neumonía · el motivo solo no alcanza", "diagnostico_esperado": "neumonia", "notas_relevantes": ["N006", "N009"]},
+  {"id_paciente": "P003", "descripcion": "Historial largo (10 notas)", "diagnostico_esperado": "insuficiencia_cardiaca", "notas_relevantes": ["N010", "N012", "N014", "N016", "N018"]},
+  {"id_paciente": "P004", "descripcion": "Insuficiencia cardíaca · fibrilación auricular previa", "diagnostico_esperado": "insuficiencia_cardiaca", "notas_relevantes": ["N020", "N022", "N024"]},
+  {"id_paciente": "P005", "descripcion": "ACV · un AIT previo sin nombrarlo", "diagnostico_esperado": "acv", "notas_relevantes": ["N025", "N026", "N028"]},
+  {"id_paciente": "P006", "descripcion": "ACV · el motivo no encuentra notas, el modelo sí", "diagnostico_esperado": "acv", "notas_relevantes": ["N030", "N032"]},
+  {"id_paciente": "P007", "descripcion": "El modelo dice ninguna, el motivo encuentra notas", "diagnostico_esperado": "ninguna", "notas_relevantes": ["N034", "N036"]},
+  {"id_paciente": "P008", "descripcion": "Sin antecedentes · falta un dato", "diagnostico_esperado": "ninguna", "notas_relevantes": []},
+  {"id_paciente": "P009", "descripcion": "Caso grave (triaje rojo)", "diagnostico_esperado": "neumonia", "notas_relevantes": ["N043", "N044", "N046", "N047"]}
 ]
