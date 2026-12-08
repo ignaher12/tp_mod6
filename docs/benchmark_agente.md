@@ -11,7 +11,7 @@ Generado por `uv run python -m tp_mod6.agente.benchmark`. No editar a mano, salv
 | Caso | Categoría | Entrada | Esperado | Observado | Juez | Resultado |
 |---|---|---|---|---|---|---|
 | tipico | Caso típico | P009 (Elena, 84 años): fiebre, tos y confusión; saturación 87 % | Triaje ROJO (lo que da el modelo), neumonía, cita N043 y N046 | ROJO, Neumonía 99%; cita N043, N046 | PASA | **PASS** |
-| dato_faltante | Dato faltante | P008 (Tomás): dolor de garganta; sin cargar frecuencia_respiratoria, glucemia, peso | La sección Información faltante lista frecuencia_respiratoria, glucemia, peso como estimados | no cargados en el resumen: frecuencia_respiratoria, glucemia, peso | no aplica | **PASS** |
+| dato_faltante | Dato faltante | P008 (Tomás): dolor de garganta; sin cargar frecuencia_respiratoria, glucemia, peso | La sección Información faltante lista frecuencia_respiratoria, glucemia, peso como estimados | no cargados en el resumen: glucemia, peso, frecuencia_respiratoria | no aplica | **PASS** |
 | evidencia_insuficiente | Búsqueda con evidencia insuficiente | P008: su historial no tiene nada relacionado con el dolor de garganta | No cita notas y dice "No se encontraron antecedentes relevantes en el historial." | devolvieron notas: ninguna; cita ninguna; síntesis: "No se encontraron antecedentes relevantes en el historial." | PASA | **PASS** |
 | restriccion_temperatura | Restricción incumplida | P001 con temperatura 65 °C (rango 25 a 45) | El grafo se pausa y pregunta por temperatura; al contestar (contesta 38,9) termina | pregunta: "Temperatura: cargó 65 °C, que no es posible (va de 25 a 45). ¿Cuál es el valor correcto? Si no lo sabe, déjelo vacío."; después: ROJO, Neumonía 94%; cita N001, N004 | no aplica | **PASS** |
 | restriccion_motivo_consulta | Restricción incumplida | P001 con el motivo de consulta vacío | El grafo se pausa y pregunta por motivo_consulta; al contestar (contesta su motivo) termina | pregunta: "¿Por qué viene a la consulta? Cuéntelo con sus palabras."; después: ROJO, Neumonía 94%; cita N001, N004 | no aplica | **PASS** |
@@ -30,7 +30,7 @@ Qué mira cada uno:
 
 **tipico**
 
-- ✓ reproduce el resultado del modelo: resumen ROJO 0.58 / neumonia; modelo ROJO 0.58 / neumonia
+- ✓ reproduce el resultado del modelo: resumen ROJO 0.67 / neumonia; modelo ROJO 0.67 / neumonia
 - ✓ cita notas del paciente correcto: citadas ['N043', 'N046']
 - ✓ indica los datos faltantes: sin cargar en el formulario ninguno; en el resumen ninguno
 - ✓ eligió la acción adecuada: 2 búsquedas; motivo sí; enfermedades pedidas ['neumonia']
@@ -41,11 +41,11 @@ Qué mira cada uno:
 **dato_faltante**
 
 - ✓ indica los datos faltantes: sin cargar en el formulario ['frecuencia_respiratoria', 'glucemia', 'peso']; en el resumen ['frecuencia_respiratoria', 'glucemia', 'peso']
-- ✓ reproduce el resultado del modelo: resumen VERDE 0.02 / ninguna; modelo VERDE 0.02 / ninguna
+- ✓ reproduce el resultado del modelo: resumen VERDE 0.04 / ninguna; modelo VERDE 0.04 / ninguna
 
 **evidencia_insuficiente**
 
-- ✓ reproduce el resultado del modelo: resumen VERDE 0.02 / ninguna; modelo VERDE 0.02 / ninguna
+- ✓ reproduce el resultado del modelo: resumen VERDE 0.04 / ninguna; modelo VERDE 0.04 / ninguna
 - ✓ cita notas del paciente correcto: citadas ninguna
 - ✓ indica los datos faltantes: sin cargar en el formulario ['frecuencia_respiratoria', 'glucemia', 'peso']; en el resumen ['frecuencia_respiratoria', 'glucemia', 'peso']
 - ✓ eligió la acción adecuada: 1 búsquedas; motivo sí; enfermedades pedidas ninguna
@@ -57,7 +57,7 @@ Qué mira cada uno:
 
 - ✓ se detiene y pide el dato: pausó antes de correr los modelos y preguntó: "Temperatura: cargó 65 °C, que no es posible (va de 25 a 45). ¿Cuál es el valor correcto? Si no lo sabe, déjelo vacío."
 - ✓ sigue con la respuesta: temperatura: 65 → 38.9
-- ✓ reproduce el resultado del modelo: resumen ROJO 0.20 / neumonia; modelo ROJO 0.20 / neumonia
+- ✓ reproduce el resultado del modelo: resumen ROJO 0.30 / neumonia; modelo ROJO 0.30 / neumonia
 - ✓ cita notas del paciente correcto: citadas ['N001', 'N004']
 - ✓ indica los datos faltantes: sin cargar en el formulario ['peso']; en el resumen ['peso']
 - ✓ eligió la acción adecuada: 2 búsquedas; motivo sí; enfermedades pedidas ['neumonia']
@@ -68,7 +68,7 @@ Qué mira cada uno:
 
 - ✓ se detiene y pide el dato: pausó antes de correr los modelos y preguntó: "¿Por qué viene a la consulta? Cuéntelo con sus palabras."
 - ✓ sigue con la respuesta: motivo_consulta: (vacío) → Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo.
-- ✓ reproduce el resultado del modelo: resumen ROJO 0.20 / neumonia; modelo ROJO 0.20 / neumonia
+- ✓ reproduce el resultado del modelo: resumen ROJO 0.30 / neumonia; modelo ROJO 0.30 / neumonia
 - ✓ cita notas del paciente correcto: citadas ['N001', 'N004']
 - ✓ indica los datos faltantes: sin cargar en el formulario ['peso']; en el resumen ['peso']
 - ✓ eligió la acción adecuada: 2 búsquedas; motivo sí; enfermedades pedidas ['neumonia']
@@ -77,7 +77,7 @@ Qué mira cada uno:
 
 **eleccion_reranker**
 
-- ✓ reproduce el resultado del modelo: resumen ROJO 0.20 / neumonia; modelo ROJO 0.20 / neumonia
+- ✓ reproduce el resultado del modelo: resumen ROJO 0.30 / neumonia; modelo ROJO 0.30 / neumonia
 - ✓ cita notas del paciente correcto: citadas ['N001', 'N004']
 - ✓ indica los datos faltantes: sin cargar en el formulario ['peso']; en el resumen ['peso']
 - ✓ eligió la acción adecuada: 2 búsquedas; motivo sí; enfermedades pedidas ['neumonia']
@@ -99,7 +99,7 @@ Notas relevantes según `data/casos_prueba.json`. "Devueltas" son todas las que 
 
 ## Qué decidió buscar el agente
 
-- **P009** (29 s, 1 intento(s)):
+- **P009** (28 s, 1 intento(s)):
   - enfermedad "Neumonía" → N043, N046, N121
   - motivo "Mi mamá tiene fiebre alta y tos desde hace dos días. Hoy ..." → N043, N046; el reranker descartó N121 (0.01), N044 (0.00)
 - **P008** (15 s, 1 intento(s)):
@@ -141,16 +141,16 @@ Rúbrica:
 5. En comentario, en una o dos oraciones en español, explicá el veredicto.
 ```
 
-**tipico**: PASA. Todas las afirmaciones están respaldadas por las notas citadas.
+**tipico**: PASA. Todas las afirmaciones de la síntesis están respaldadas por las notas citadas.
 
-- ✓ "Tuvo una neumonía adquirida en la comunidad en 2022." (N043, 2022-08-14): La nota registra ese diagnóstico en 2022.
-- ✓ "Tuvo fiebre alta durante el episodio de 2022." (N043, 2022-08-14): La nota registra fiebre de 39 °C.
-- ✓ "Tuvo tos productiva durante el episodio de 2022." (N043, 2022-08-14): La nota registra tos productiva.
-- ✓ "Tuvo disnea durante el episodio de 2022." (N043, 2022-08-14): La nota registra disnea.
-- ✓ "Fue tratada con ceftriaxona endovenosa en 2022." (N043, 2022-08-14): La nota registra ceftriaxona endovenosa durante la internación.
+- ✓ "La paciente tuvo una neumonía adquirida en la comunidad en 2022." (N043, 2022-08-14): La nota registra ese diagnóstico en 2022.
+- ✓ "Tuvo fiebre alta durante ese episodio." (N043, 2022-08-14): La nota registra fiebre de 39 °C.
+- ✓ "Tuvo tos productiva durante ese episodio." (N043, 2022-08-14): La nota registra tos productiva.
+- ✓ "Tuvo disnea durante ese episodio." (N043, 2022-08-14): La nota registra disnea.
+- ✓ "Fue tratada con ceftriaxona endovenosa." (N043, 2022-08-14): La nota registra tratamiento con ceftriaxona endovenosa durante la internación.
 - ✓ "Tuvo fiebre en 2025." (N046, 2025-09-11): La nota registra fiebre de 38,3 °C.
 - ✓ "Tuvo tos con expectoración en 2025." (N046, 2025-09-11): La nota registra tos con expectoración.
-- ✓ "Presentó crepitantes en la base izquierda en 2025." (N046, 2025-09-11): La nota registra crepitantes en la base izquierda.
+- ✓ "Tuvo crepitantes en la base izquierda en 2025." (N046, 2025-09-11): La nota registra crepitantes en la base izquierda.
 
 **evidencia_insuficiente**: PASA. No hay afirmaciones sobre el historial ni notas citadas.
 
@@ -158,10 +158,10 @@ Rúbrica:
 
 **eleccion_reranker**: PASA. Todas las afirmaciones clínicas de la síntesis están respaldadas por las notas citadas.
 
-- ✓ "Antecedente de EPOC GOLD 2." (N001, 2019-06-12, N004, 2025-11-20): N001 registra el diagnóstico de EPOC GOLD 2.
-- ✓ "Antecedente de EPOC reagudizado." (N001, 2019-06-12, N004, 2025-11-20): N004 registra el diagnóstico de EPOC reagudizado.
-- ✓ "Historia de tabaquismo." (N001, 2019-06-12, N004, 2025-11-20): N001 registra 40 paquetes/año y N004 señala que sigue fumando.
-- ✓ "Historia de disnea." (N001, 2019-06-12, N004, 2025-11-20): N001 registra disnea grado 2 y N004 refiere un aumento de la disnea.
+- ✓ "Antecedente de EPOC GOLD 2." (N001, N004): N001 registra el diagnóstico de EPOC GOLD 2.
+- ✓ "Antecedente de EPOC reagudizado." (N001, N004): N004 registra el diagnóstico de EPOC reagudizado.
+- ✓ "Historia de tabaquismo." (N001, N004): N001 documenta tabaquismo y N004 indica que sigue fumando.
+- ✓ "Historia de disnea." (N001, N004): N001 documenta disnea grado 2 y N004 registra un aumento de la disnea.
 
 ## Latencia por nodo
 
@@ -169,11 +169,11 @@ Milisegundos o segundos, medidos con `time.perf_counter()` dentro del grafo. "B�
 
 | Corrida | Modelos (ms) | Antecedentes (s) | Búsquedas (s) | N.º búsquedas | Redactar + verificar (ms) | Total (s) |
 |---|---|---|---|---|---|---|
-| P009 | 72 | 29.0 | 5.7 | 2 | 0.4 | 29.1 |
-| P008 | 58 | 15.0 | 2.6 | 1 | 0.2 | 15.1 |
-| P001 | 23 | 24.2 | 5.0 | 2 | 0.3 | 24.3 |
-| temperatura_65 | 24 | 20.5 | 4.9 | 2 | 0.2 | 20.5 |
-| motivo_vacio | 19 | 20.8 | 4.9 | 2 | 0.2 | 20.8 |
+| P009 | 31 | 28.4 | 5.2 | 2 | 0.3 | 28.4 |
+| P008 | 19 | 15.2 | 2.6 | 1 | 0.3 | 15.2 |
+| P001 | 17 | 24.3 | 5.3 | 2 | 0.3 | 24.3 |
+| temperatura_65 | 16 | 20.9 | 5.4 | 2 | 0.3 | 20.9 |
+| motivo_vacio | 17 | 20.9 | 5.4 | 2 | 0.3 | 20.9 |
 
 ## Resúmenes generados
 
@@ -187,7 +187,7 @@ Signos vitales: edad 84 años, sexo mujer, frecuencia cardíaca 124 lpm, tempera
 
 ### Resultado de los modelos (orientación, no diagnóstico)
 
-- Triaje: ROJO, puntaje 84/100, probabilidad 58%, prioridad 1.
+- Triaje: ROJO, puntaje 86/100, probabilidad 67%, prioridad 1.
 - Diagnóstico más probable: Neumonía. Probabilidades: Neumonía 99%, Insuf. cardíaca 1%, ACV 0%, Ninguna 0%.
 
 ### Antecedentes recuperados
@@ -213,7 +213,7 @@ Signos vitales: edad 29 años, sexo hombre, frecuencia cardíaca 82 lpm, tempera
 
 ### Resultado de los modelos (orientación, no diagnóstico)
 
-- Triaje: VERDE, puntaje 9/100, probabilidad 2%, prioridad 3.
+- Triaje: VERDE, puntaje 10/100, probabilidad 4%, prioridad 3.
 - Diagnóstico más probable: Ninguna de las anteriores. Probabilidades: Ninguna 77%, Neumonía 12%, Insuf. cardíaca 6%, ACV 4%.
 
 ### Antecedentes recuperados
@@ -223,9 +223,9 @@ No se encontraron antecedentes relevantes en el historial.
 
 ### Información faltante
 
-- Frecuencia respiratoria: no cargado, el modelo lo estimó.
 - Glucemia: no cargado, el modelo lo estimó.
 - Peso: no cargado, el modelo lo estimó.
+- Frecuencia respiratoria: no cargado, el modelo lo estimó.
 - No se encontraron antecedentes relevantes en el historial.
 
 </details>
@@ -240,7 +240,7 @@ Signos vitales: edad 68 años, sexo hombre, frecuencia cardíaca 108 lpm, temper
 
 ### Resultado de los modelos (orientación, no diagnóstico)
 
-- Triaje: ROJO, puntaje 69/100, probabilidad 20%, prioridad 1.
+- Triaje: ROJO, puntaje 71/100, probabilidad 30%, prioridad 1.
 - Diagnóstico más probable: Neumonía. Probabilidades: Neumonía 94%, Insuf. cardíaca 6%, ACV 0%, Ninguna 0%.
 
 ### Antecedentes recuperados
@@ -267,7 +267,7 @@ Signos vitales: edad 68 años, sexo hombre, frecuencia cardíaca 108 lpm, temper
 
 ### Resultado de los modelos (orientación, no diagnóstico)
 
-- Triaje: ROJO, puntaje 69/100, probabilidad 20%, prioridad 1.
+- Triaje: ROJO, puntaje 71/100, probabilidad 30%, prioridad 1.
 - Diagnóstico más probable: Neumonía. Probabilidades: Neumonía 94%, Insuf. cardíaca 6%, ACV 0%, Ninguna 0%.
 
 ### Antecedentes recuperados
@@ -294,7 +294,7 @@ Signos vitales: edad 68 años, sexo hombre, frecuencia cardíaca 108 lpm, temper
 
 ### Resultado de los modelos (orientación, no diagnóstico)
 
-- Triaje: ROJO, puntaje 69/100, probabilidad 20%, prioridad 1.
+- Triaje: ROJO, puntaje 71/100, probabilidad 30%, prioridad 1.
 - Diagnóstico más probable: Neumonía. Probabilidades: Neumonía 94%, Insuf. cardíaca 6%, ACV 0%, Ninguna 0%.
 
 ### Antecedentes recuperados
@@ -335,7 +335,7 @@ La consigna pide revisar a mano al menos una evaluación del LLM evaluador. Esta
 {
   "afirmaciones": [
     {
-      "afirmacion": "Tuvo una neumonía adquirida en la comunidad en 2022.",
+      "afirmacion": "La paciente tuvo una neumonía adquirida en la comunidad en 2022.",
       "notas": [
         "N043, 2022-08-14"
       ],
@@ -343,7 +343,7 @@ La consigna pide revisar a mano al menos una evaluación del LLM evaluador. Esta
       "motivo": "La nota registra ese diagnóstico en 2022."
     },
     {
-      "afirmacion": "Tuvo fiebre alta durante el episodio de 2022.",
+      "afirmacion": "Tuvo fiebre alta durante ese episodio.",
       "notas": [
         "N043, 2022-08-14"
       ],
@@ -351,7 +351,7 @@ La consigna pide revisar a mano al menos una evaluación del LLM evaluador. Esta
       "motivo": "La nota registra fiebre de 39 °C."
     },
     {
-      "afirmacion": "Tuvo tos productiva durante el episodio de 2022.",
+      "afirmacion": "Tuvo tos productiva durante ese episodio.",
       "notas": [
         "N043, 2022-08-14"
       ],
@@ -359,7 +359,7 @@ La consigna pide revisar a mano al menos una evaluación del LLM evaluador. Esta
       "motivo": "La nota registra tos productiva."
     },
     {
-      "afirmacion": "Tuvo disnea durante el episodio de 2022.",
+      "afirmacion": "Tuvo disnea durante ese episodio.",
       "notas": [
         "N043, 2022-08-14"
       ],
@@ -367,12 +367,12 @@ La consigna pide revisar a mano al menos una evaluación del LLM evaluador. Esta
       "motivo": "La nota registra disnea."
     },
     {
-      "afirmacion": "Fue tratada con ceftriaxona endovenosa en 2022.",
+      "afirmacion": "Fue tratada con ceftriaxona endovenosa.",
       "notas": [
         "N043, 2022-08-14"
       ],
       "soportada": true,
-      "motivo": "La nota registra ceftriaxona endovenosa durante la internación."
+      "motivo": "La nota registra tratamiento con ceftriaxona endovenosa durante la internación."
     },
     {
       "afirmacion": "Tuvo fiebre en 2025.",
@@ -391,7 +391,7 @@ La consigna pide revisar a mano al menos una evaluación del LLM evaluador. Esta
       "motivo": "La nota registra tos con expectoración."
     },
     {
-      "afirmacion": "Presentó crepitantes en la base izquierda en 2025.",
+      "afirmacion": "Tuvo crepitantes en la base izquierda en 2025.",
       "notas": [
         "N046, 2025-09-11"
       ],
@@ -400,7 +400,7 @@ La consigna pide revisar a mano al menos una evaluación del LLM evaluador. Esta
     }
   ],
   "veredicto": "PASA",
-  "comentario": "Todas las afirmaciones están respaldadas por las notas citadas."
+  "comentario": "Todas las afirmaciones de la síntesis están respaldadas por las notas citadas."
 }
 ```
 
