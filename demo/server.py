@@ -3,7 +3,7 @@
 El HTML (demo/triaje.html) consume este backend por fetch, asi la inferencia
 corre sobre los pipelines de scikit-learn entrenados (unica fuente de verdad;
 sin logica de modelo duplicada en JavaScript). Tambien busca los antecedentes
-del paciente con el RAG, que necesita Ollama corriendo.
+del paciente con el RAG, que necesita Ollama corriendo y un reranker local.
 
 Ademas de los resultados, devuelve lo que pasa detras de escena: la explicacion
 de cada prediccion, los textos con que se busco, el puntaje de todas las notas
@@ -49,17 +49,17 @@ from tp_mod6.rag.busqueda import (
     Consulta,
     NotaPuntuada,
     NotaRecuperada,
-    buscar_antecedentes,
+    buscar_candidatos,
     consultas,
     crear_indice,
     puntuar_historial,
+    revisar_con_reranker,
 )
 from tp_mod6.rag.datos import cargar_casos, cargar_notas, cargar_pacientes
-from tp_mod6.rag.evaluacion import ResultadoModo, evaluar
+from tp_mod6.rag.evaluacion import K, ResultadoModo, evaluar
+from tp_mod6.rag.reranker import MODELO_RERANKER, UMBRAL_RERANKER, cargar_reranker
 
 DEMO_DIR = Path(__file__).resolve().parent
-K = 4
-"""Notas que trae cada búsqueda, como en la evaluación."""
 
 NOTA_DIAGNOSTICO = (
     "Orientación diagnóstica de un modelo entrenado con datos sintéticos. No es un "
@@ -81,7 +81,10 @@ class NombreDiagnostico(BaseModel):
 
 class ConfigBusqueda(BaseModel):
     k: int
+    """Notas que trae cada búsqueda, como en la evaluación."""
     puntaje_minimo: float
+    modelo_reranker: str
+    umbral_reranker: float
     probabilidad_minima: float
     """Probabilidad desde la cual se buscan antecedentes de una enfermedad."""
     notas_total: int
@@ -120,9 +123,9 @@ class ResultadoBusqueda(BaseModel):
     notas_paciente: int
     """Notas del historial del paciente. La búsqueda no mira las de otros."""
     notas: list[NotaPuntuada]
-    """Todas las notas del paciente, de mayor a menor puntaje."""
+    """Todas las notas del paciente, de mayor a menor puntaje de embeddings."""
     antecedentes: list[NotaRecuperada]
-    """Lo que devuelve buscar_antecedentes: las notas que quedan."""
+    """Las notas que quedan después del reranker."""
 
 
 class Tiempos(BaseModel):
@@ -133,6 +136,8 @@ class Tiempos(BaseModel):
     seleccion: float
     """Elegir qué enfermedades buscar."""
     busqueda: float
+    """Búsqueda por embeddings: calcular el embedding de cada consulta y comparar."""
+    reranker: float
 
 
 class Resultado(BaseModel):
@@ -146,6 +151,7 @@ class Resultado(BaseModel):
 
 NOTAS = cargar_notas()
 INDICE = crear_indice(NOTAS)
+RERANKER = cargar_reranker()
 CASOS = {c.id_paciente: c for c in cargar_casos()}
 
 SISTEMA = Sistema(
@@ -157,11 +163,13 @@ SISTEMA = Sistema(
     busqueda=ConfigBusqueda(
         k=K,
         puntaje_minimo=PUNTAJE_MINIMO,
+        modelo_reranker=MODELO_RERANKER,
+        umbral_reranker=UMBRAL_RERANKER,
         probabilidad_minima=PROBABILIDAD_MINIMA_BUSQUEDA,
         notas_total=len(NOTAS),
     ),
 )
-EVALUACION = evaluar(INDICE)
+EVALUACION = evaluar(INDICE, RERANKER)
 
 app = FastAPI(
     title="Sala de Triaje · API",
@@ -194,7 +202,7 @@ def sistema() -> Sistema:
 
 @app.get("/api/evaluacion")
 def evaluacion() -> list[ResultadoModo]:
-    """Evaluación de la búsqueda sobre los casos de prueba. Se calcula al arrancar."""
+    """Evaluación de la búsqueda sobre los casos de prueba, sin y con reranker. Se calcula al arrancar."""
     return EVALUACION
 
 
@@ -218,11 +226,16 @@ def predecir(form: FormularioPaciente) -> Resultado:
     ms_seleccion = _ms(inicio)
 
     inicio = time.perf_counter()
-    antecedentes = buscar_antecedentes(
+    candidatos = buscar_candidatos(
         INDICE, form.id_paciente, form.motivo_consulta, diagnosticos, k=K,
         puntaje_minimo=PUNTAJE_MINIMO,
     )
     ms_busqueda = _ms(inicio)
+
+    inicio = time.perf_counter()
+    candidatos = revisar_con_reranker(RERANKER, form.motivo_consulta, candidatos)
+    ms_reranker = _ms(inicio)
+    antecedentes = [n for n in candidatos if n.queda(UMBRAL_RERANKER)]
 
     umbral_amarillo, umbral_rojo = umbrales_banda()
     return Resultado(
@@ -242,8 +255,8 @@ def predecir(form: FormularioPaciente) -> Resultado:
             consultas=consultas(form.motivo_consulta, diagnosticos),
             notas_paciente=sum(n.id_paciente == form.id_paciente for n in NOTAS),
             notas=puntuar_historial(
-                INDICE, form.id_paciente, form.motivo_consulta, diagnosticos, antecedentes,
-                k=K, puntaje_minimo=PUNTAJE_MINIMO,
+                INDICE, form.id_paciente, form.motivo_consulta, diagnosticos, candidatos,
+                k=K, puntaje_minimo=PUNTAJE_MINIMO, umbral_reranker=UMBRAL_RERANKER,
             ),
             antecedentes=antecedentes,
         ),
@@ -252,6 +265,7 @@ def predecir(form: FormularioPaciente) -> Resultado:
             diagnostico=ms_diagnostico,
             seleccion=ms_seleccion,
             busqueda=ms_busqueda,
+            reranker=ms_reranker,
         ),
     )
 
