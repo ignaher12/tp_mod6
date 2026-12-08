@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "deepagents>=0.7.46",
+    "fastapi>=0.165.2",
     "joblib>=1.6.0",
     "langchain>=1.5.2",
     "langchain-community>=0.4.2",
@@ -19,6 +20,7 @@ dependencies = [
     "pypdf>=7.3.1",
     "ragas>=0.4.4",
     "scikit-learn>=1.9.1",
+    "uvicorn[standard]>=0.56.0",
 ]
 
 [project.scripts]
@@ -32,6 +34,7 @@ build-backend = "uv_build"
 dev = [
     "ipykernel>=7.4.0",
     "pyrefly>=1.5.2",
+    "pytest>=9.2.0",
 ]
 
 [tool.pyrefly]

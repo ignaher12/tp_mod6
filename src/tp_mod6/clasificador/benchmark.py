@@ -1,0 +1,227 @@
+"""Benchmark de la salida de los modelos (evaluacion del enunciado).
+
+Define >=5 casos (tipico, dato faltante, evidencia insuficiente, restriccion
+incumplida y un caso extra) y, para cada uno, registra la entrada, el resultado
+esperado, la salida observada y el resultado de la validacion.
+
+Uso:
+    uv run python -m tp_mod6.clasificador.benchmark
+Genera docs/benchmark_resultados.md y lo imprime por consola.
+Los mismos casos se verifican de forma automatica en tests/test_benchmark.py.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TypedDict, cast
+
+from . import config
+from .diagnostico.predictor import predecir_diagnostico
+from .predictor import predecir_riesgo
+
+
+class Resultado(TypedDict):
+    banda: str
+    prioridad: int
+    prob: float
+    valido: bool
+    faltantes: list[str]
+    fuera: list[str]
+    dx_top: str
+    confianza: float
+
+
+def evaluar(entrada: dict[str, object]) -> Resultado:
+    """Corre ambos modelos y devuelve una vista tipada de su salida."""
+    t = predecir_riesgo(entrada)
+    d = predecir_diagnostico(entrada)
+    return Resultado(
+        banda=cast(str, t["banda"]),
+        prioridad=cast(int, t["prioridad"]),
+        prob=cast(float, t["probabilidad"]),
+        valido=cast(bool, t["valido"]),
+        faltantes=cast("list[str]", t["features_faltantes"]),
+        fuera=cast("list[str]", t["fuera_de_rango"]),
+        dx_top=cast(str, d["prediccion"]),
+        confianza=cast(float, d["confianza"]),
+    )
+
+
+@dataclass(frozen=True)
+class Caso:
+    id: str
+    categoria: str
+    entrada: dict[str, object]
+    esperado: str
+    check: Callable[[Resultado], bool]
+
+
+# Paciente base (neumonia grave) reutilizado en varios casos
+_GRAVE: dict[str, object] = {
+    "edad": 82, "sexo": 1, "frecuencia_cardiaca": 125, "temperatura": 39.1,
+    "frecuencia_respiratoria": 32, "saturacion_o2": 88, "presion_sistolica": 88,
+    "presion_diastolica": 52, "glasgow": 13, "glucemia": 184, "peso": 70,
+}
+
+CASOS: list[Caso] = [
+    Caso(
+        id="tipico",
+        categoria="Caso típico",
+        entrada=dict(_GRAVE),
+        esperado="Triaje ROJO (alta prioridad) y orientación = Neumonía",
+        check=lambda r: r["banda"] == "ROJO" and r["dx_top"] == "Neumonía",
+    ),
+    Caso(
+        id="dato_faltante",
+        categoria="Dato faltante",
+        # mismo paciente pero sin FR ni SpO2
+        entrada={k: v for k, v in _GRAVE.items()
+                 if k not in ("frecuencia_respiratoria", "saturacion_o2")},
+        esperado="Devuelve predicción e informa los datos faltantes (FR y SpO2)",
+        check=lambda r: (
+            "frecuencia_respiratoria" in r["faltantes"]
+            and "saturacion_o2" in r["faltantes"]
+            and r["valido"] and 0.0 <= r["prob"] <= 1.0
+        ),
+    ),
+    Caso(
+        id="evidencia_insuficiente",
+        categoria="Evidencia insuficiente (análogo del modelo)",
+        entrada={
+            "edad": 29, "sexo": 0, "frecuencia_cardiaca": 72, "temperatura": 36.7,
+            "frecuencia_respiratoria": 15, "saturacion_o2": 99, "presion_sistolica": 120,
+            "presion_diastolica": 78, "glasgow": 15, "glucemia": 92, "peso": 64,
+        },
+        esperado="Sin orientación específica (predice 'Ninguna') y triaje VERDE",
+        check=lambda r: r["dx_top"].startswith("Ninguna") and r["banda"] == "VERDE",
+    ),
+    Caso(
+        id="restriccion_incumplida",
+        categoria="Restricción incumplida",
+        entrada={**_GRAVE, "temperatura": 65},  # fuera de rango fisiológico
+        esperado="valido=False y 'temperatura' listada en fuera_de_rango",
+        check=lambda r: (not r["valido"])
+        and any("temperatura" in s for s in r["fuera"]),
+    ),
+    Caso(
+        id="discriminacion_acv",
+        categoria="Caso adicional · discriminación de condición",
+        entrada={
+            "edad": 77, "sexo": 1, "frecuencia_cardiaca": 92, "temperatura": 36.8,
+            "frecuencia_respiratoria": 20, "saturacion_o2": 95, "presion_sistolica": 198,
+            "presion_diastolica": 112, "glasgow": 9, "glucemia": 160, "peso": 78,
+        },
+        esperado="HTA severa + conciencia reducida → orientación = ACV",
+        check=lambda r: "ACV" in r["dx_top"],
+    ),
+]
+
+
+def _resumen_entrada(e: dict[str, object]) -> str:
+    orden = [
+        ("edad", ""), ("frecuencia_cardiaca", "lpm"), ("temperatura", "°C"),
+        ("frecuencia_respiratoria", "rpm"), ("saturacion_o2", "%"),
+        ("presion_sistolica", "sis"), ("glasgow", "GCS"),
+    ]
+    partes = [f"{e[k]}{u}" for k, u in orden if k in e]
+    return ", ".join(partes)
+
+
+def _observado(r: Resultado) -> str:
+    out = f"triaje={r['prob'] * 100:.0f}% {r['banda']}, dx={r['dx_top']} ({r['confianza'] * 100:.0f}%)"
+    if r["faltantes"]:
+        out += f", faltan={r['faltantes']}"
+    if r["fuera"]:
+        out += f", valido={r['valido']}, fuera={r['fuera']}"
+    return out
+
+
+def correr() -> list[dict[str, object]]:
+    filas: list[dict[str, object]] = []
+    for c in CASOS:
+        r = evaluar(c.entrada)
+        ok = c.check(r)
+        filas.append({
+            "id": c.id, "categoria": c.categoria,
+            "entrada": _resumen_entrada(c.entrada),
+            "esperado": c.esperado, "observado": _observado(r),
+            "resultado": "PASS" if ok else "FAIL",
+        })
+    return filas
+
+
+def _metricas_resumen() -> str:
+    lineas: list[str] = []
+    try:
+        with open(config.METRICS_PATH, encoding="utf-8") as f:
+            m = json.load(f)
+        lr = m["logistic_regression"]["umbral_youden"]
+        lineas.append(
+            f"- **Triaje** (test): ROC-AUC {lr['roc_auc']}, "
+            f"recall(fallece) {lr['recall_fallece']}, "
+            f"mortalidad base {m['dataset']['tasa_mortalidad']}"
+        )
+    except (OSError, KeyError, json.JSONDecodeError):
+        lineas.append("- Triaje: métricas no disponibles (entrenar el modelo).")
+    try:
+        from .diagnostico import config as dcfg
+        with open(dcfg.METRICS_PATH, encoding="utf-8") as f:
+            md = json.load(f)
+        d = md["logistic_regression"]
+        lineas.append(
+            f"- **Diagnóstico** (test): accuracy {d['accuracy']}, "
+            f"f1-macro {d['f1_macro']}, AUC-ovr {d['roc_auc_ovr_macro']}"
+        )
+    except (OSError, KeyError, json.JSONDecodeError):
+        lineas.append("- Diagnóstico: métricas no disponibles (entrenar el modelo).")
+    return "\n".join(lineas)
+
+
+def _markdown(filas: list[dict[str, object]]) -> str:
+    total = len(filas)
+    ok = sum(1 for f in filas if f["resultado"] == "PASS")
+    out = ["# Benchmark de la salida de los modelos", ""]
+    out.append(f"Resultado: **{ok}/{total} casos PASS**.")
+    out.append("")
+    out.append("## Modelo sobre datos de evaluación")
+    out.append(_metricas_resumen())
+    out.append("")
+    out.append("## Casos de validación")
+    out.append("")
+    out.append("| Caso | Categoría | Entrada | Esperado | Observado | Resultado |")
+    out.append("|---|---|---|---|---|---|")
+    for f in filas:
+        out.append(
+            f"| {f['id']} | {f['categoria']} | {f['entrada']} | "
+            f"{f['esperado']} | {f['observado']} | **{f['resultado']}** |"
+        )
+    out.append("")
+    out.append(
+        "> La verificación es automática (aserciones sobre la salida de "
+        "`predecir_riesgo` y `predecir_diagnostico`). Se reejecuta con "
+        "`uv run pytest` o `uv run python -m tp_mod6.clasificador.benchmark`."
+    )
+    out.append("")
+    return "\n".join(out)
+
+
+def main() -> None:
+    filas = correr()
+    md = _markdown(filas)
+    doc = config.PROJECT_ROOT / "docs" / "benchmark_resultados.md"
+    doc.parent.mkdir(parents=True, exist_ok=True)
+    doc.write_text(md, encoding="utf-8")
+
+    ok = sum(1 for f in filas if f["resultado"] == "PASS")
+    print(f"Benchmark: {ok}/{len(filas)} PASS\n")
+    for f in filas:
+        print(f"[{f['resultado']}] {f['categoria']}")
+        print(f"       esperado : {f['esperado']}")
+        print(f"       observado: {f['observado']}")
+    print(f"\nReporte escrito en {doc}")
+
+
+if __name__ == "__main__":
+    main()
