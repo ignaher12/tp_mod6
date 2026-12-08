@@ -9,12 +9,18 @@ faltantes.
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Any
 
 import joblib
 import pandas as pd
+from sklearn.pipeline import Pipeline
 
-from tp_mod6.contratos import Banda, CampoVital, DatoFueraDeRango, PrediccionRiesgo, SignosVitales
+from tp_mod6.contratos import (
+    Banda,
+    CampoVital,
+    DatoFueraDeRango,
+    PrediccionRiesgo,
+    SignosVitales,
+)
 
 from . import config
 from .explicacion import Explicacion, explicar
@@ -22,7 +28,7 @@ from .train import MetaTriaje
 
 
 @lru_cache(maxsize=1)
-def _cargar_modelo() -> tuple[Any, MetaTriaje]:
+def _cargar_modelo() -> tuple[Pipeline, MetaTriaje]:
     if not config.MODEL_PATH.exists() or not config.META_PATH.exists():
         raise FileNotFoundError(
             "Modelo no entrenado. Ejecutar primero: "

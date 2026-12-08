@@ -7,19 +7,25 @@ El modelo es sintetico (POC academico): sus probabilidades son orientativas.
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Any
 
 import joblib
 import pandas as pd
+from sklearn.pipeline import Pipeline
 
-from tp_mod6.contratos import CampoVital, DatoFueraDeRango, Diagnostico, PrediccionDiagnostico, SignosVitales
+from tp_mod6.contratos import (
+    CampoVital,
+    DatoFueraDeRango,
+    Diagnostico,
+    PrediccionDiagnostico,
+    SignosVitales,
+)
 
 from ..explicacion import Explicacion, explicar
 from . import config
 
 
 @lru_cache(maxsize=1)
-def _cargar_modelo() -> Any:
+def _cargar_modelo() -> Pipeline:
     if not config.MODEL_PATH.exists():
         raise FileNotFoundError(
             "Modelo de diagnostico no entrenado. Ejecutar primero:\n"
@@ -96,4 +102,4 @@ def explicar_diagnostico(signos: SignosVitales, clase: Diagnostico) -> Explicaci
     """Aporte de cada dato al logit de `clase` (ver `explicacion.py`)."""
     modelo = _cargar_modelo()
     campos = [config.MODEL_TO_UI[c] for c in config.MODEL_FEATURES]
-    return explicar(modelo, _fila(_valores(signos)), campos, clase.value)
+    return explicar(modelo, _fila(_valores(signos)), campos, clase)
