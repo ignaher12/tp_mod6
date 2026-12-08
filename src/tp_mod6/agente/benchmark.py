@@ -164,6 +164,19 @@ def chequeo_pertinencia(r: Listo, ctx: Contexto) -> Chequeo:
     )
 
 
+def chequeo_completitud(r: Listo, ctx: Contexto) -> Chequeo:
+    """Citó todas las notas relevantes que le devolvieron sus búsquedas."""
+    relevantes = set(ctx.casos[r.formulario.id_paciente].notas_relevantes)
+    recibidas = relevantes & _devueltas(r)
+    omitidas = sorted(recibidas - set(_citadas(r)))
+    return Chequeo(
+        nombre="citó todas las relevantes que recibió",
+        ok=not omitidas,
+        detalle=f"citó {len(recibidas) - len(omitidas)} de {len(recibidas)} relevantes recibidas"
+        + (f"; omitió {omitidas}" if omitidas else ""),
+    )
+
+
 def chequeo_verificacion(r: Listo) -> Chequeo:
     fallas = [c.detalle for c in r.verificacion.chequeos if not c.ok]
     return Chequeo(
@@ -176,7 +189,7 @@ def chequeo_verificacion(r: Listo) -> Chequeo:
 def comunes(r: Listo, ctx: Contexto) -> list[Chequeo]:
     return [
         chequeo_modelos(r), chequeo_paciente(r, ctx), chequeo_faltantes(r), chequeo_accion(r),
-        chequeo_pertinencia(r, ctx), chequeo_verificacion(r),
+        chequeo_pertinencia(r, ctx), chequeo_completitud(r, ctx), chequeo_verificacion(r),
     ]
 
 
@@ -506,6 +519,8 @@ la sección Información faltante, y aparecen en el texto.
 restricción incumplida, además, se detuvo a preguntar.
 - **recuperó evidencia pertinente**: todo lo citado está entre las notas relevantes marcadas a \
 mano en `data/casos_prueba.json`.
+- **citó todas las relevantes que recibió**: cada nota relevante que devolvió alguna de sus \
+búsquedas aparece citada en la síntesis.
 - **pasó la verificación del agente**: el nodo `verificar` no encontró problemas.
 
 {detalle}
