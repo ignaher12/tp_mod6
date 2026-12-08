@@ -6,7 +6,6 @@ El modelo es sintetico (POC academico): sus probabilidades son orientativas.
 
 from __future__ import annotations
 
-import json
 from functools import lru_cache
 from typing import Any
 
@@ -20,17 +19,14 @@ from . import config
 
 
 @lru_cache(maxsize=1)
-def _cargar_modelo() -> tuple[Any, dict[str, Any]]:
-    if not config.MODEL_PATH.exists() or not config.META_PATH.exists():
+def _cargar_modelo() -> Any:
+    if not config.MODEL_PATH.exists():
         raise FileNotFoundError(
             "Modelo de diagnostico no entrenado. Ejecutar primero:\n"
             "  uv run python -m tp_mod6.modelo.diagnostico.generate\n"
             "  uv run python -m tp_mod6.modelo.diagnostico.train"
         )
-    modelo = joblib.load(config.MODEL_PATH)
-    with open(config.META_PATH, encoding="utf-8") as f:
-        meta = json.load(f)
-    return modelo, meta
+    return joblib.load(config.MODEL_PATH)
 
 
 def _valores(signos: SignosVitales) -> dict[str, float]:
@@ -78,7 +74,7 @@ def predecir_diagnostico(signos: SignosVitales) -> PrediccionDiagnostico:
     PrediccionDiagnostico (ver tp_mod6.contratos): probabilidad de cada
     Diagnostico, datos faltantes y datos fuera de rango.
     """
-    modelo, meta = _cargar_modelo()
+    modelo = _cargar_modelo()
 
     valores = _valores(signos)
     faltantes, fuera = _validar(valores)
@@ -98,6 +94,6 @@ def predecir_diagnostico(signos: SignosVitales) -> PrediccionDiagnostico:
 
 def explicar_diagnostico(signos: SignosVitales, clase: Diagnostico) -> Explicacion:
     """Aporte de cada dato al logit de `clase` (ver `explicacion.py`)."""
-    modelo, _ = _cargar_modelo()
+    modelo = _cargar_modelo()
     campos = [config.MODEL_TO_UI[c] for c in config.MODEL_FEATURES]
     return explicar(modelo, _fila(_valores(signos)), campos, clase.value)

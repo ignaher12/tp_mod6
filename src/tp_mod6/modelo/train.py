@@ -11,7 +11,6 @@ Genera en artefactos/:
 
 from __future__ import annotations
 
-import json
 from typing import Literal
 
 import joblib
@@ -34,8 +33,25 @@ from sklearn.model_selection import cross_val_predict, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from tp_mod6.contratos import Banda, CampoVital
+
 from . import config
 from .data import cargar_datos, resumen_faltantes
+
+
+class MetaTriaje(BaseModel):
+    """Contenido de `artefactos/modelo_meta.json`: lo que la inferencia usa además del pipeline."""
+
+    model_features: list[str]
+    """Columnas del pipeline, en orden."""
+    ui_to_model: dict[CampoVital, str]
+    target: str
+    umbral_amarillo: float
+    """Desde esta probabilidad la banda es AMARILLO. Es la mitad del rojo."""
+    umbral_rojo: float
+    """Desde esta probabilidad la banda es ROJO. Es el umbral de Youden."""
+    banda_prioridad: dict[Banda, int]
+    rangos: dict[str, tuple[float, float]]
 
 
 # --- Esquema de metrics.json -------------------------------------------------
@@ -219,28 +235,21 @@ def main() -> None:
 
     # --- Bandas de triaje a partir del umbral ------------------------------
     umbral_rojo = round(umbral, 4)
-    umbral_verde = round(umbral / 2, 4)
+    umbral_amarillo = round(umbral / 2, 4)
 
     # --- Persistencia ------------------------------------------------------
     joblib.dump(lr, config.MODEL_PATH)
 
-    meta = {
-        "model_features": config.MODEL_FEATURES,
-        "ui_to_model": config.UI_TO_MODEL,
-        "target": config.TARGET,
-        "umbral_decision": umbral_rojo,
-        "bandas": {
-            "ROJO": f"proba >= {umbral_rojo}",
-            "AMARILLO": f"{umbral_verde} <= proba < {umbral_rojo}",
-            "VERDE": f"proba < {umbral_verde}",
-            "_umbral_rojo": umbral_rojo,
-            "_umbral_verde": umbral_verde,
-        },
-        "banda_prioridad": config.BANDA_PRIORIDAD,
-        "rangos": config.RANGOS,
-    }
-    with open(config.META_PATH, "w", encoding="utf-8") as f:
-        json.dump(meta, f, indent=2, ensure_ascii=False)
+    meta = MetaTriaje(
+        model_features=config.MODEL_FEATURES,
+        ui_to_model=config.UI_TO_MODEL,
+        target=config.TARGET,
+        umbral_amarillo=umbral_amarillo,
+        umbral_rojo=umbral_rojo,
+        banda_prioridad=config.BANDA_PRIORIDAD,
+        rangos=config.RANGOS,
+    )
+    config.META_PATH.write_text(meta.model_dump_json(indent=2), encoding="utf-8")
 
     metrics = MetricasTriaje(
         dataset=DatosTriaje(

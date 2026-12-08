@@ -8,8 +8,6 @@ Reusa los mismos splits (random_state fijo) y los modelos de artefactos/.
 
 from __future__ import annotations
 
-import json
-
 import joblib
 import matplotlib
 
@@ -23,6 +21,7 @@ from sklearn.model_selection import train_test_split
 from tp_mod6.modelo import config as tcfg
 from tp_mod6.modelo.data import cargar_datos
 from tp_mod6.modelo.diagnostico import config as dcfg
+from tp_mod6.modelo.train import MetaTriaje
 
 IMG = tcfg.PROJECT_ROOT / "docs" / "img"
 IMG.mkdir(parents=True, exist_ok=True)
@@ -43,7 +42,10 @@ plt.rcParams.update({
 })
 
 
-def heatmap(cm, labels, titulo, archivo, xlab="Predicho", ylab="Real"):
+def heatmap(
+    cm: np.ndarray, labels: list[str], titulo: str, archivo: str,
+    xlab: str = "Predicho", ylab: str = "Real",
+) -> None:
     n = len(labels)
     fig, ax = plt.subplots(figsize=(0.9 * n + 2.2, 0.9 * n + 1.8))
     im = ax.imshow(cm, cmap="Blues")
@@ -71,8 +73,7 @@ def main() -> None:
     )
     tri = joblib.load(tcfg.MODEL_PATH)
     proba = tri.predict_proba(Xte)[:, 1]
-    with open(tcfg.META_PATH, encoding="utf-8") as f:
-        thr = json.load(f)["bandas"]["_umbral_rojo"]
+    thr = MetaTriaje.model_validate_json(tcfg.META_PATH.read_bytes()).umbral_rojo
     auc = roc_auc_score(yte, proba)
 
     # ROC
@@ -110,7 +111,8 @@ def main() -> None:
             "Diagnóstico · matriz de confusión", "diagnostico_confusion.png")
 
     # Recall por clase
-    rec = recall_score(ydte, predd, labels=clases, average=None)
+    # sin `average` devuelve un arreglo por clase; sklearn lo declara como float | arreglo
+    rec = np.asarray(recall_score(ydte, predd, labels=clases, average=None))
     fig, ax = plt.subplots(figsize=(5.2, 3.4))
     pos = np.arange(len(clases))
     ax.bar(pos, rec, color=ACCENT, width=0.62)

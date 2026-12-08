@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tp_mod6.contratos import CampoVital
+from tp_mod6.contratos import Banda, CampoVital
 
 # --- Rutas (relativas a la raiz del proyecto tp_mod6) ---------------------
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -79,4 +79,4 @@ RANGOS: dict[str, tuple[float, float]] = {
 # ROJO  -> prioridad 1 (mas urgente)
 # AMARILLO -> prioridad 2
 # VERDE -> prioridad 3
-BANDA_PRIORIDAD: dict[str, int] = {"ROJO": 1, "AMARILLO": 2, "VERDE": 3}
+BANDA_PRIORIDAD: dict[Banda, int] = {"ROJO": 1, "AMARILLO": 2, "VERDE": 3}

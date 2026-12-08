@@ -8,7 +8,6 @@ faltantes.
 
 from __future__ import annotations
 
-import json
 from functools import lru_cache
 from typing import Any
 
@@ -19,19 +18,18 @@ from tp_mod6.contratos import Banda, CampoVital, DatoFueraDeRango, PrediccionRie
 
 from . import config
 from .explicacion import Explicacion, explicar
+from .train import MetaTriaje
 
 
 @lru_cache(maxsize=1)
-def _cargar_modelo() -> tuple[Any, dict[str, Any]]:
+def _cargar_modelo() -> tuple[Any, MetaTriaje]:
     if not config.MODEL_PATH.exists() or not config.META_PATH.exists():
         raise FileNotFoundError(
             "Modelo no entrenado. Ejecutar primero: "
             "uv run python -m tp_mod6.modelo.train"
         )
     modelo = joblib.load(config.MODEL_PATH)
-    with open(config.META_PATH, encoding="utf-8") as f:
-        meta = json.load(f)
-    return modelo, meta
+    return modelo, MetaTriaje.model_validate_json(config.META_PATH.read_bytes())
 
 
 def _valores(signos: SignosVitales) -> dict[str, float]:
@@ -67,11 +65,10 @@ def _fila(valores: dict[str, float]) -> pd.DataFrame:
     )
 
 
-def _banda(proba: float, meta: dict[str, Any]) -> Banda:
-    b = meta["bandas"]
-    if proba >= b["_umbral_rojo"]:
+def _banda(proba: float, meta: MetaTriaje) -> Banda:
+    if proba >= meta.umbral_rojo:
         return "ROJO"
-    if proba >= b["_umbral_verde"]:
+    if proba >= meta.umbral_amarillo:
         return "AMARILLO"
     return "VERDE"
 
@@ -100,7 +97,7 @@ def predecir_riesgo(signos: SignosVitales) -> PrediccionRiesgo:
     return PrediccionRiesgo(
         probabilidad=round(proba, 4),
         banda=banda,
-        prioridad=meta["banda_prioridad"][banda],
+        prioridad=meta.banda_prioridad[banda],
         features_faltantes=faltantes,
         fuera_de_rango=fuera,
     )
@@ -114,6 +111,6 @@ def explicar_riesgo(signos: SignosVitales) -> Explicacion:
 
 
 def umbrales_banda() -> tuple[float, float]:
-    """(umbral_verde, umbral_rojo): desde ahi la banda pasa a AMARILLO y a ROJO."""
+    """(umbral_amarillo, umbral_rojo): desde ahi la banda pasa a AMARILLO y a ROJO."""
     _, meta = _cargar_modelo()
-    return meta["bandas"]["_umbral_verde"], meta["bandas"]["_umbral_rojo"]
+    return meta.umbral_amarillo, meta.umbral_rojo

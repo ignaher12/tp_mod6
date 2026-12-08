@@ -10,8 +10,6 @@ diagnostico_metrics.json.
 
 from __future__ import annotations
 
-import json
-
 import joblib
 import numpy as np
 import pandas as pd
@@ -31,10 +29,29 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from tp_mod6.contratos import Diagnostico
+from tp_mod6.contratos import CampoVital, Diagnostico
 
 from . import config
 from .generate import generar
+
+
+class MetaDiagnostico(BaseModel):
+    """Contenido de `artefactos/diagnostico_meta.json`: cómo se generaron los datos sintéticos.
+
+    La inferencia no lo lee. Queda como documentación del modelo entrenado.
+    """
+
+    tipo: str
+    model_features: list[str]
+    ui_to_model: dict[CampoVital, str]
+    clases: list[str]
+    clase_a_etiqueta: dict[str, str]
+    rangos: dict[str, tuple[float, float]]
+    proporciones: dict[str, float]
+    distribuciones: dict[str, dict[str, tuple[float, float]]]
+    """Media y desvío de cada columna, por clase."""
+    missing_rate: dict[str, float]
+    referencias: dict[str, str]
 
 
 # --- Esquema de diagnostico_metrics.json ------------------------------------
@@ -173,20 +190,19 @@ def main() -> None:
     # --- Persistencia ------------------------------------------------------
     joblib.dump(lr, config.MODEL_PATH)
 
-    meta = {
-        "tipo": "SINTETICO - orientacion diagnostica (POC academico)",
-        "model_features": config.MODEL_FEATURES,
-        "ui_to_model": config.UI_TO_MODEL,
-        "clases": clases,
-        "clase_a_etiqueta": config.CLASE_A_ETIQUETA,
-        "rangos": config.RANGOS,
-        "proporciones": config.PROPORCIONES,
-        "distribuciones": config.DISTRIBUCIONES,
-        "missing_rate": config.MISSING_RATE,
-        "referencias": config.REFERENCIAS,
-    }
-    with open(config.META_PATH, "w", encoding="utf-8") as f:
-        json.dump(meta, f, indent=2, ensure_ascii=False)
+    meta = MetaDiagnostico(
+        tipo="SINTETICO - orientacion diagnostica (POC academico)",
+        model_features=config.MODEL_FEATURES,
+        ui_to_model=config.UI_TO_MODEL,
+        clases=clases,
+        clase_a_etiqueta=config.CLASE_A_ETIQUETA,
+        rangos=config.RANGOS,
+        proporciones=config.PROPORCIONES,
+        distribuciones=config.DISTRIBUCIONES,
+        missing_rate=config.MISSING_RATE,
+        referencias=config.REFERENCIAS,
+    )
+    config.META_PATH.write_text(meta.model_dump_json(indent=2), encoding="utf-8")
 
     metrics = MetricasDiagnostico(
         modelo_primario="LogisticRegression multinomial (impute+scale, balanced)",
