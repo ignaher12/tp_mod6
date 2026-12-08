@@ -10,7 +10,7 @@ Uso (necesita Ollama):
 from typing import Literal
 
 from langchain_core.vectorstores import InMemoryVectorStore
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 
 from tp_mod6.modelo import predecir_diagnostico
 from tp_mod6.rag.busqueda import PUNTAJE_MINIMO, buscar_antecedentes, crear_indice
@@ -25,15 +25,18 @@ class ResultadoCaso(BaseModel):
     esperadas: list[str]
     devueltas: list[str]
 
+    @computed_field
     @property
     def aciertos(self) -> int:
         return len(set(self.esperadas) & set(self.devueltas))
 
+    @computed_field
     @property
     def recall(self) -> float | None:
         """De las notas que debía encontrar, qué parte encontró. None si no debía encontrar ninguna."""
         return self.aciertos / len(self.esperadas) if self.esperadas else None
 
+    @computed_field
     @property
     def precision(self) -> float | None:
         """De las notas que devolvió, qué parte eran correctas. None si no devolvió ninguna."""
@@ -44,11 +47,13 @@ class ResultadoModo(BaseModel):
     modo: Modo
     casos: list[ResultadoCaso]
 
+    @computed_field
     @property
     def recall(self) -> float:
         """Sobre todas las notas esperadas de todos los pacientes juntas."""
         return sum(c.aciertos for c in self.casos) / sum(len(c.esperadas) for c in self.casos)
 
+    @computed_field
     @property
     def precision(self) -> float:
         """Sobre todas las notas devueltas de todos los pacientes juntas."""

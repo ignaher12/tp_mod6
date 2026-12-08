@@ -54,6 +54,25 @@ class NotaRecuperada(BaseModel):
     encontrada_por: list[Fuente]
 
 
+class NotaPuntuada(BaseModel):
+    """Una nota del historial del paciente, con su puntaje aunque no haya quedado como antecedente."""
+
+    nota: Nota
+    puntaje: float
+    usada: bool
+    """True si `buscar_antecedentes` la devolvió como antecedente."""
+    encontrada_por: list[Fuente]
+    """Qué búsquedas la devolvieron. Vacía si no se usó."""
+    descarte: str | None
+    """Por qué no se usó. None si se usó."""
+
+
+class Consulta(BaseModel):
+    fuente: Fuente
+    texto: str
+    """El texto con que se calcula el embedding de la consulta."""
+
+
 class _EmbeddingsQwen(OllamaEmbeddings):
     """Qwen3-Embedding espera que la consulta lleve una instrucción con la tarea.
 
@@ -75,6 +94,20 @@ def crear_indice(notas: list[Nota]) -> InMemoryVectorStore:
     return indice
 
 
+def consultas(
+    motivo_consulta: str | None, diagnosticos: list[Diagnostico] | None
+) -> list[Consulta]:
+    """Las búsquedas que hace `buscar_antecedentes`: el motivo, si hay, y una por diagnóstico."""
+    resultado: list[Consulta] = []
+    if motivo_consulta is not None:
+        resultado.append(Consulta(fuente="motivo_consulta", texto=motivo_consulta))
+    for diagnostico in diagnosticos or []:
+        texto = texto_busqueda(diagnostico)
+        if texto is not None:
+            resultado.append(Consulta(fuente=diagnostico, texto=texto))
+    return resultado
+
+
 def buscar_antecedentes(
     indice: InMemoryVectorStore,
     id_paciente: str,
@@ -89,21 +122,14 @@ def buscar_antecedentes(
     siempre solo entre las notas del paciente. Junta los resultados sin repetir notas y
     los ordena de mayor a menor puntaje.
     """
-    consultas: list[tuple[Fuente, str]] = []
-    if motivo_consulta is not None:
-        consultas.append(("motivo_consulta", motivo_consulta))
-    for diagnostico in diagnosticos or []:
-        texto = texto_busqueda(diagnostico)
-        if texto is not None:
-            consultas.append((diagnostico, texto))
-
     def es_del_paciente(doc: Document) -> bool:
         return doc.metadata["id_paciente"] == id_paciente
 
     encontradas: dict[str, NotaRecuperada] = {}
-    for fuente, consulta in consultas:
+    for consulta in consultas(motivo_consulta, diagnosticos):
+        fuente = consulta.fuente
         resultados = indice.similarity_search_with_score(
-            consulta, k=k, filter=es_del_paciente
+            consulta.texto, k=k, filter=es_del_paciente
         )
         for doc, puntaje in resultados:
             if puntaje < puntaje_minimo:
@@ -119,3 +145,46 @@ def buscar_antecedentes(
                 previa.encontrada_por.append(fuente)
 
     return sorted(encontradas.values(), key=lambda r: r.puntaje, reverse=True)
+
+
+def puntuar_historial(
+    indice: InMemoryVectorStore,
+    id_paciente: str,
+    motivo_consulta: str | None,
+    diagnosticos: list[Diagnostico] | None,
+    usadas: list[NotaRecuperada],
+    k: int,
+    puntaje_minimo: float,
+) -> list[NotaPuntuada]:
+    """Todas las notas del paciente con su puntaje, marcando cuáles son antecedentes.
+
+    `usadas` es lo que devolvió `buscar_antecedentes` con esos `k` y `puntaje_minimo`.
+    Repite la búsqueda sin límite de notas ni puntaje mínimo para conocer el puntaje de las
+    demás. Sirve para mostrar qué se descartó y por qué.
+    """
+    todas = buscar_antecedentes(
+        indice, id_paciente, motivo_consulta, diagnosticos, k=len(indice.store), puntaje_minimo=-1.0
+    )
+    por_id = {r.nota.id_nota: r for r in usadas}
+    puntuadas: list[NotaPuntuada] = []
+    for r in todas:
+        usada = por_id.get(r.nota.id_nota)
+        if usada is not None:
+            puntuadas.append(
+                NotaPuntuada(
+                    nota=usada.nota,
+                    puntaje=usada.puntaje,
+                    usada=True,
+                    encontrada_por=usada.encontrada_por,
+                    descarte=None,
+                )
+            )
+            continue
+        if r.puntaje < puntaje_minimo:
+            descarte = "puntaje menor al mínimo"
+        else:
+            descarte = f"no quedó entre las {k} más parecidas de ninguna búsqueda"
+        puntuadas.append(
+            NotaPuntuada(nota=r.nota, puntaje=r.puntaje, usada=False, encontrada_por=[], descarte=descarte)
+        )
+    return sorted(puntuadas, key=lambda n: n.puntaje, reverse=True)
