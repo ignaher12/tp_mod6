@@ -4,7 +4,7 @@ Uso:
     uv run python -m tp_mod6.modelo.train
 
 Genera en artefactos/:
-    - modelo.pkl        (pipeline LogisticRegression serializado con joblib)
+    - modelo.pkl        (pipeline de regresión logística serializado con joblib)
     - modelo_meta.json  (orden de features, umbral, bandas, mapa UI)
     - metrics.json      (metricas sobre test + comparacion + fairness)
 """
@@ -18,8 +18,6 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel
 from sklearn.ensemble import HistGradientBoostingClassifier
-from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score,
     confusion_matrix,
@@ -31,12 +29,13 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import cross_val_predict, train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
 
 from tp_mod6.contratos import Banda, CampoVital
 
 from . import config
 from .data import cargar_datos, resumen_faltantes
+from .explicacion import grupos
+from .pipeline_triaje import construir_pipeline_triaje
 
 
 class MetaTriaje(BaseModel):
@@ -107,34 +106,10 @@ class MetricasTriaje(BaseModel):
     logistic_regression: MetricasLR
     comparacion_hist_gradient_boosting: MetricasUmbral
     """Con umbral 0,5."""
-    importancias_lr: dict[str, float]
-    """Coeficiente de cada columna, de mayor a menor en valor absoluto."""
+    aporte_tipico_lr: dict[str, float]
+    """Desvío, en el entrenamiento, del aporte al logit de cada dato y de cada indicador
+    `faltante_`: cuánto mueve el puntaje de un paciente a otro. De mayor a menor."""
     fairness_por_sexo_umbral_youden: dict[Literal["mujer", "hombre"], RecallSexo]
-
-
-def construir_pipeline_lr() -> Pipeline:
-    """Pipeline interpretable: imputacion por mediana + escalado + regresion logistica.
-
-    Cada vital faltante se reemplaza por su mediana en el entrenamiento. Se probo
-    IterativeImputer (MICE): predice igual (AUC test 0,701 contra 0,703 con mediana)
-    pero, sin limites, extrapola valores absurdos en combinaciones poco comunes (un
-    peso de 189 kg). Se mantiene `add_indicator` porque el hecho de que una vital no
-    se haya medido resulto ser predictivo.
-    """
-    return Pipeline(
-        steps=[
-            ("imputer", SimpleImputer(strategy="median", add_indicator=True)),
-            ("scaler", StandardScaler()),
-            (
-                "clf",
-                LogisticRegression(
-                    max_iter=2000,
-                    class_weight="balanced",
-                    random_state=config.RANDOM_STATE,
-                ),
-            ),
-        ]
-    )
 
 
 def _umbral_youden(y_true: pd.Series, proba: np.ndarray) -> float:
@@ -164,19 +139,15 @@ def _metricas(y_true: pd.Series, proba: np.ndarray, umbral: float) -> MetricasUm
     )
 
 
-def _importancias_lr(pipe: Pipeline) -> dict[str, float]:
-    """Coeficientes de la LR mapeados a nombres de feature (explicabilidad)."""
-    imputer: SimpleImputer = pipe.named_steps["imputer"]
-    base = list(config.MODEL_FEATURES)
-    # add_indicator agrega columnas 'faltante_<feature>' para las que tenian NaN
-    if imputer.indicator_ is not None:
-        ind: list[str] = [f"faltante_{base[i]}" for i in imputer.indicator_.features_]
-    else:
-        ind = []
-    nombres = base + ind
-    coefs = pipe.named_steps["clf"].coef_[0]
-    pares = sorted(zip(nombres, coefs), key=lambda kv: abs(kv[1]), reverse=True)
-    return {n: round(float(c), 4) for n, c in pares}
+def _aporte_tipico(pipe: Pipeline, X: pd.DataFrame) -> dict[str, float]:
+    """Cuánto mueve el logit cada dato (y cada indicador `faltante_`) en `X`: el desvío de su
+    aporte entre pacientes, de mayor a menor. El aporte es el de `explicar()`."""
+    escalados: np.ndarray = pipe[:-1].transform(X)
+    coefs: np.ndarray = pipe.named_steps["clf"].coef_[0]
+    tipicos = {
+        g.nombre: float((escalados[:, g.indices] @ coefs[g.indices]).std()) for g in grupos(pipe)
+    }
+    return {n: round(v, 4) for n, v in sorted(tipicos.items(), key=lambda kv: kv[1], reverse=True)}
 
 
 def _fairness_por_sexo(
@@ -211,7 +182,7 @@ def main() -> None:
     )
 
     # --- Modelo primario: Regresion Logistica -----------------------------
-    lr = construir_pipeline_lr()
+    lr = construir_pipeline_triaje()
 
     # Umbral elegido con validacion cruzada SOBRE TRAIN (sin tocar test)
     proba_cv = cross_val_predict(
@@ -260,10 +231,11 @@ def main() -> None:
             tasa_mortalidad=round(float(y.mean()), 4),
             llenado_pct={str(c): float(v) for c, v in resumen_faltantes(X).items()},
         ),
-        modelo_primario="LogisticRegression (impute+scale, class_weight=balanced)",
+        modelo_primario="LogisticRegression (splines, Glasgow por categorías, indicadores de "
+        "faltante, C=0.02, sin pesos por clase)",
         logistic_regression=MetricasLR(umbral_05=met_lr_05, umbral_youden=met_lr_thr),
         comparacion_hist_gradient_boosting=met_hgb_05,
-        importancias_lr=_importancias_lr(lr),
+        aporte_tipico_lr=_aporte_tipico(lr, X_train),
         fairness_por_sexo_umbral_youden=_fairness_por_sexo(
             X_test, y_test, proba_test_lr, umbral
         ),
@@ -282,8 +254,8 @@ def main() -> None:
     print("\n=== Fairness (recall por sexo, umbral Youden) ===")
     for k, v in metrics.fairness_por_sexo_umbral_youden.items():
         print(f"  {k}: {v}")
-    print(f"\nTop features (|coef| LR): "
-          f"{list(metrics.importancias_lr.items())[:5]}")
+    print(f"\nDatos que más mueven el logit (desvío del aporte en train): "
+          f"{list(metrics.aporte_tipico_lr.items())[:5]}")
     print(f"\nGuardado: {config.MODEL_PATH.name}, {config.META_PATH.name}, "
           f"{config.METRICS_PATH.name} en {config.MODELS_DIR}")
 

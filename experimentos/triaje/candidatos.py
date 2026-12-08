@@ -23,8 +23,7 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, SplineTransformer, StandardScaler
 
 from tp_mod6.modelo import config
-
-from .pipeline_final import construir_pipeline_triaje
+from tp_mod6.modelo.pipeline_triaje import construir_pipeline_triaje
 
 FEATURES = config.MODEL_FEATURES
 CONTINUAS = [c for c in FEATURES if c not in ("Gender", "GCS_first")]
@@ -211,7 +210,8 @@ INDICADORES_SIN_DUPLICADOS = [
     "Weight",
 ]
 
-# Lo que quedó: c15 (ver decision.tsv). `pipeline_final.py` lo escribe sin esta maquinaria.
+# Lo que quedó: c15 (ver decision.tsv). `tp_mod6.modelo.pipeline_triaje` lo escribe sin esta
+# maquinaria.
 T_FINAL = T14
 INDICADORES_FINALES = INDICADORES_SIN_DUPLICADOS[1:]
 
@@ -382,7 +382,7 @@ CANDIDATOS: list[Candidato] = [
     Candidato(
         "final",
         "c15_sin_indicador_fc",
-        "control: pipeline_final.construir_pipeline_triaje escrito a mano es c15",
+        "control: pipeline_triaje.construir_pipeline_triaje, el modelo que se entrega, es c15",
         construir_pipeline_triaje,
     ),
     Candidato(

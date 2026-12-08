@@ -101,5 +101,4 @@ def predecir_diagnostico(signos: SignosVitales) -> PrediccionDiagnostico:
 def explicar_diagnostico(signos: SignosVitales, clase: Diagnostico) -> Explicacion:
     """Aporte de cada dato al logit de `clase` (ver `explicacion.py`)."""
     modelo = _cargar_modelo()
-    campos = [config.MODEL_TO_UI[c] for c in config.MODEL_FEATURES]
-    return explicar(modelo, _fila(_valores(signos)), campos, clase)
+    return explicar(modelo, _fila(_valores(signos)), config.MODEL_TO_UI, clase)

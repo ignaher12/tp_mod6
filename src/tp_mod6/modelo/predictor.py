@@ -112,8 +112,7 @@ def predecir_riesgo(signos: SignosVitales) -> PrediccionRiesgo:
 def explicar_riesgo(signos: SignosVitales) -> Explicacion:
     """Aporte de cada dato al logit del riesgo (ver `explicacion.py`)."""
     modelo, _ = _cargar_modelo()
-    campos = [config.MODEL_TO_UI[c] for c in config.MODEL_FEATURES]
-    return explicar(modelo, _fila(_valores(signos)), campos, clase=1)
+    return explicar(modelo, _fila(_valores(signos)), config.MODEL_TO_UI, clase=1)
 
 
 def umbrales_banda() -> tuple[float, float]:

@@ -27,7 +27,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from sklearn.impute import SimpleImputer
 from sklearn.metrics import (
     average_precision_score,
     brier_score_loss,
@@ -40,9 +39,10 @@ from sklearn.model_selection import cross_val_predict, learning_curve
 from sklearn.pipeline import Pipeline
 
 from tp_mod6.modelo import config
+from tp_mod6.modelo.explicacion import explicar, grupos
+from tp_mod6.modelo.pipeline_triaje import construir_pipeline_triaje
 
 from .candidatos import construir_pipeline_base
-from .pipeline_final import aportes_por_variable, construir_pipeline_triaje
 from .protocolo import Particion, particion, pendiente_calibracion, validacion_cruzada
 
 IMG = config.PROJECT_ROOT / "docs" / "img"
@@ -110,9 +110,9 @@ def curvas_de_aprendizaje(datos: Particion) -> dict[str, dict[str, list[float]]]
 
 
 def _tabla_calibracion(y: np.ndarray, proba: np.ndarray, n_grupos: int = 10) -> pd.DataFrame:
-    grupos = pd.qcut(proba, n_grupos, labels=False, duplicates="drop")
+    deciles = pd.qcut(proba, n_grupos, labels=False, duplicates="drop")
     return (
-        pd.DataFrame({"predicha": proba, "observada": y, "grupo": grupos})
+        pd.DataFrame({"predicha": proba, "observada": y, "grupo": deciles})
         .groupby("grupo")
         .agg(predicha=("predicha", "mean"), observada=("observada", "mean"), n=("observada", "size"))
     )
@@ -146,27 +146,6 @@ def grafico_calibracion(
     plt.close(fig)
 
 
-def _grupos_base(modelo: Pipeline) -> dict[str, list[int]]:
-    imputador: SimpleImputer = modelo.named_steps["imputer"]
-    features = list(config.MODEL_FEATURES)
-    grupos = {c: [i] for i, c in enumerate(features)}
-    indicador = imputador.indicator_
-    if indicador is not None:
-        for k, i in enumerate(indicador.features_):
-            grupos[f"faltante_{features[i]}"] = [len(features) + k]
-    return grupos
-
-
-def _grupos(modelo: Pipeline) -> dict[str, list[int]]:
-    if "variables" not in modelo.named_steps:
-        return _grupos_base(modelo)
-    return {
-        n: list(range(s.start, s.stop))
-        for n, s in modelo.named_steps["variables"].output_indices_.items()
-        if s.stop > s.start
-    }
-
-
 def estabilidad(datos: Particion) -> dict[str, dict[str, list[float]]]:
     """Por pliegue, el desvío del aporte de cada dato entre los pacientes: cuánto mueve el logit."""
     salida: dict[str, dict[str, list[float]]] = {}
@@ -177,8 +156,8 @@ def estabilidad(datos: Particion) -> dict[str, dict[str, list[float]]]:
             modelo = construir().fit(X, datos.y_train.iloc[idx_tr])
             Z = modelo[:-1].transform(X)
             coef = modelo.named_steps["clf"].coef_[0]
-            for nombre, cols in _grupos(modelo).items():
-                pesos.setdefault(nombre, []).append(float((Z[:, cols] @ coef[cols]).std()))
+            for g in grupos(modelo):
+                pesos.setdefault(g.nombre, []).append(float((Z[:, g.indices] @ coef[g.indices]).std()))
         salida[id_] = {n: [round(float(np.mean(v)), 3), round(float(np.std(v)), 3)] for n, v in pesos.items()}
     return salida
 
@@ -229,13 +208,13 @@ def _metricas_test(
 
 
 def comprobar_explicacion(modelo: Pipeline, X: pd.DataFrame) -> float:
-    """Máxima diferencia entre intercepto + aportes por dato y el logit del modelo."""
-    intercepto = float(modelo.named_steps["clf"].intercept_[0])
+    """Máxima diferencia entre intercepto + aportes de `explicar()` y el logit del modelo."""
     logits = modelo.decision_function(X)
-    return max(
-        abs(intercepto + sum(aportes_por_variable(modelo, X.iloc[[i]]).values()) - logits[i])
-        for i in range(len(X))
-    )
+    maximo = 0.0
+    for i in range(len(X)):
+        e = explicar(modelo, X.iloc[[i]], config.MODEL_TO_UI, clase=1)
+        maximo = max(maximo, abs(e.intercepto + sum(a.aporte for a in e.aportes) - logits[i]))
+    return maximo
 
 
 def main() -> None:

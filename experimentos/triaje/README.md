@@ -24,7 +24,6 @@ uv run pyrefly check experimentos/
 | `protocolo.py` | Partición, validación cruzada, métricas y comparación pareada |
 | `candidatos.py` | Cada intento, con su padre y su hipótesis |
 | `decision.tsv` | Una fila por intento: hipótesis, cambio, antes, después, evidencia, veredicto |
-| `pipeline_final.py` | `construir_pipeline_triaje()` y `aportes_por_variable()`, listos para llevar a `train.py` |
 | `final.py` | Curvas de aprendizaje, calibración, estabilidad y la evaluación sobre la prueba |
 | `resultados_final.json` | Lo que escribió `final.py` |
 
@@ -111,7 +110,9 @@ indicadores "no se midió"          FR, SpO2, presión, glucemia, peso
 → StandardScaler → LogisticRegression(C=0.02), sin pesos por clase
 ```
 
-Son 43 columnas, y cada una depende de un solo dato. El código está en `pipeline_final.py`.
+Son 43 columnas, y cada una depende de un solo dato. El código está en
+`src/tp_mod6/modelo/pipeline_triaje.py`; los experimentos lo importan de ahí (es el candidato
+`final`, idéntico a c15 en los 25 pliegues).
 
 ## Resultados
 
@@ -180,30 +181,23 @@ hombres y de 0,635 a 0,625 en mujeres (desvío ≈ 0,05). Las mujeres no pierden
 medir, pero la brecha entre sexos crece. En la prueba, la brecha de recall es de 0,09, es decir,
 unas 4 muertes. Conviene decirlo en el informe.
 
-## Cómo llevarlo a `train.py`
+## Cómo se llevó a `train.py`
 
-1. Reemplazar `construir_pipeline_lr()` por `construir_pipeline_triaje()` de `pipeline_final.py`,
-   con `_categoria_glasgow` y las constantes. El resto de `main()` sirve igual: el umbral de Youden
-   se recalcula solo y queda en ≈ 0,13, porque ahora las probabilidades están calibradas.
-2. `_importancias_lr` ya no puede leer un coeficiente por dato. Conviene reportar el aporte típico de
-   cada dato (el desvío de su aporte en el entrenamiento, como en `final.py`).
-3. `explicar()` tiene que agrupar las columnas por transformador. Hoy toma `modelo[0]` como imputador
-   y supone una columna por dato. Con el modelo nuevo, `modelo[0]` es el `ColumnTransformer`
-   `variables`, y `variables.output_indices_` da, para cada nombre, las columnas que produjo:
-   - `aporte` de un nombre = `coef_[cols] @ escalados[cols]`, con
-     `escalados = modelo[:-1].transform(fila)[0]`. Así lo hace `aportes_por_variable()`.
-   - Un nombre `faltante_<col>` es el aporte "se midió" (`medido=True`) del dato `<col>`. Los demás
-     nombres son el aporte del valor.
-   - `valor_usado` = `variables.named_transformers_[col][0].transform(fila[[col]])[0, 0]` (el
-     `SimpleImputer` de ese dato).
-   - Hay que saltear `remainder`, que tiene 0 columnas.
-
-   Intercepto + suma de aportes = logit, con un error máximo de 9e-16 en los 720 pacientes de prueba.
-4. Ahora la página muestra el aporte "se midió" solo para FR, SpO2, presión, glucemia y peso.
+1. `construir_pipeline_triaje()` está en `src/tp_mod6/modelo/pipeline_triaje.py` y reemplaza a
+   `construir_pipeline_lr()`. Va en un módulo propio porque `modelo.pkl` guarda una referencia a
+   `_categoria_glasgow`, que tiene que importarse igual al entrenar y al predecir. El umbral de
+   Youden se recalcula solo y queda en 0,134, porque ahora las probabilidades están calibradas.
+2. `metrics.json` ya no trae un coeficiente por dato (`importancias_lr`), sino el aporte típico de
+   cada dato (`aporte_tipico_lr`): el desvío de su aporte al logit en el entrenamiento.
+3. `explicar()` agrupa las columnas por dato con `grupos()` de `explicacion.py`. En el triaje usa
+   `variables.output_indices_`: el aporte de un dato es `coef_[cols] @ escalados[cols]` y un
+   nombre `faltante_<col>` es el aporte "se midió" (`medido=True`) de `<col>`. En el diagnóstico,
+   que sigue siendo imputador -> escalador -> regresión logística, cada dato tiene una columna.
+   `final.py` comprueba la explicación con esa misma función.
+4. La página muestra el aporte "se midió" solo para FR, SpO2, presión, glucemia y peso.
 5. Los pacientes de la demo mantienen casi el mismo orden (P009 > P001 > P003 > P005 > P006 > …).
    Las bandas cambian con el umbral nuevo: P009 sigue en ROJO (0,58), P001 pasa a ROJO (0,20) y
-   P003, P005 y P006 pasan a AMARILLO. Hay que actualizar lo que dice `docs/diseno.md` sobre P009 y
-   los primeros 8 pacientes.
+   P003, P005 y P006 pasan a AMARILLO.
 
 ## Límites
 
