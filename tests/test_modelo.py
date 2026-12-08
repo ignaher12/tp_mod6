@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import json
-
 from tp_mod6.contratos import SignosVitales
 from tp_mod6.modelo import config
 from tp_mod6.modelo.benchmark import evaluar
 from tp_mod6.modelo.diagnostico import config as dcfg
+from tp_mod6.modelo.diagnostico.train import MetricasDiagnostico
+from tp_mod6.modelo.train import MetricasTriaje
 
 
 def test_sin_fuga_de_time() -> None:
@@ -25,16 +25,14 @@ def test_determinismo() -> None:
 
 
 def test_metricas_triaje() -> None:
-    with open(config.METRICS_PATH, encoding="utf-8") as f:
-        m = json.load(f)
-    thr = m["logistic_regression"]["umbral_youden"]
-    assert thr["roc_auc"] >= 0.65
-    assert thr["recall_fallece"] >= 0.50
+    m = MetricasTriaje.model_validate_json(config.METRICS_PATH.read_bytes())
+    thr = m.logistic_regression.umbral_youden
+    assert thr.roc_auc >= 0.65
+    assert thr.recall_fallece >= 0.50
 
 
 def test_metricas_diagnostico() -> None:
-    with open(dcfg.METRICS_PATH, encoding="utf-8") as f:
-        md = json.load(f)
-    lr = md["logistic_regression"]
-    assert lr["accuracy"] >= 0.70
-    assert lr["roc_auc_ovr_macro"] >= 0.80
+    md = MetricasDiagnostico.model_validate_json(dcfg.METRICS_PATH.read_bytes())
+    lr = md.logistic_regression
+    assert lr.accuracy >= 0.70
+    assert lr.roc_auc_ovr_macro >= 0.80

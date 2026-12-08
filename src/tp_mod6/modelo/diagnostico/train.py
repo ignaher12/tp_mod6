@@ -11,28 +11,69 @@ diagnostico_metrics.json.
 from __future__ import annotations
 
 import json
-from typing import cast
 
 import joblib
 import numpy as np
 import pandas as pd
+from pydantic import BaseModel
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
-    classification_report,
     confusion_matrix,
     f1_score,
+    precision_recall_fscore_support,
     roc_auc_score,
 )
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from tp_mod6.contratos import Diagnostico
+
 from . import config
 from .generate import generar
+
+
+# --- Esquema de diagnostico_metrics.json ------------------------------------
+
+
+class MetricasClase(BaseModel):
+    precision: float
+    recall: float
+    f1: float
+    n: int
+    """Pacientes de esa clase en los datos de evaluación."""
+
+
+class MatrizConfusion(BaseModel):
+    labels: list[str]
+    matriz: list[list[int]]
+    """Fila: clase real. Columna: clase predicha. En el orden de `labels`."""
+
+
+class MetricasMulticlase(BaseModel):
+    """Métricas de un clasificador sobre los datos de evaluación."""
+
+    accuracy: float
+    balanced_accuracy: float
+    f1_macro: float
+    roc_auc_ovr_macro: float
+    por_clase: dict[Diagnostico, MetricasClase]
+    matriz_confusion: MatrizConfusion
+
+
+class MetricasDiagnostico(BaseModel):
+    """Contenido de `artefactos/diagnostico_metrics.json`."""
+
+    modelo_primario: str
+    n_train: int
+    n_test: int
+    logistic_regression: MetricasMulticlase
+    comparacion_random_forest: MetricasMulticlase
+    referencias: dict[str, str]
 
 
 def construir_pipeline_lr() -> Pipeline:
@@ -64,27 +105,36 @@ def _cargar() -> pd.DataFrame:
 
 def _metricas_multiclase(
     y_true: pd.Series, y_pred: np.ndarray, proba: np.ndarray, clases: list[str]
-) -> dict[str, object]:
+) -> MetricasMulticlase:
     # roc_auc_score exige labels ordenadas y columnas de proba en ese orden
     orden = sorted(clases)
     idx = [clases.index(c) for c in orden]
     proba_ord = proba[:, idx]
-    return {
-        "accuracy": round(float(accuracy_score(y_true, y_pred)), 4),
-        "balanced_accuracy": round(float(balanced_accuracy_score(y_true, y_pred)), 4),
-        "f1_macro": round(float(f1_score(y_true, y_pred, average="macro")), 4),
-        "roc_auc_ovr_macro": round(
+    # sin `average` devuelve un arreglo por clase; sklearn lo declara como float | arreglo
+    precision, recall, f1, n = (
+        np.asarray(v)
+        for v in precision_recall_fscore_support(y_true, y_pred, labels=clases, zero_division=0)
+    )
+    return MetricasMulticlase(
+        accuracy=round(float(accuracy_score(y_true, y_pred)), 4),
+        balanced_accuracy=round(float(balanced_accuracy_score(y_true, y_pred)), 4),
+        f1_macro=round(float(f1_score(y_true, y_pred, average="macro")), 4),
+        roc_auc_ovr_macro=round(
             float(roc_auc_score(y_true, proba_ord, multi_class="ovr",
                                 average="macro", labels=orden)), 4
         ),
-        "classification_report": classification_report(
-            y_true, y_pred, labels=clases, output_dict=True, zero_division=0
-        ),
-        "matriz_confusion": {
-            "labels": clases,
-            "matriz": confusion_matrix(y_true, y_pred, labels=clases).tolist(),
+        por_clase={
+            Diagnostico(c): MetricasClase(
+                precision=float(precision[i]), recall=float(recall[i]), f1=float(f1[i]),
+                n=int(n[i]),
+            )
+            for i, c in enumerate(clases)
         },
-    }
+        matriz_confusion=MatrizConfusion(
+            labels=clases,
+            matriz=confusion_matrix(y_true, y_pred, labels=clases).tolist(),
+        ),
+    )
 
 
 def main() -> None:
@@ -138,29 +188,26 @@ def main() -> None:
     with open(config.META_PATH, "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2, ensure_ascii=False)
 
-    metrics = {
-        "modelo_primario": "LogisticRegression multinomial (impute+scale, balanced)",
-        "n_train": len(X_train),
-        "n_test": len(X_test),
-        "logistic_regression": met_lr,
-        "comparacion_random_forest": met_rf,
-        "referencias": config.REFERENCIAS,
-    }
-    with open(config.METRICS_PATH, "w", encoding="utf-8") as f:
-        json.dump(metrics, f, indent=2, ensure_ascii=False)
+    metrics = MetricasDiagnostico(
+        modelo_primario="LogisticRegression multinomial (impute+scale, balanced)",
+        n_train=len(X_train),
+        n_test=len(X_test),
+        logistic_regression=met_lr,
+        comparacion_random_forest=met_rf,
+        referencias=config.REFERENCIAS,
+    )
+    config.METRICS_PATH.write_text(metrics.model_dump_json(indent=2), encoding="utf-8")
 
     # --- Reporte -----------------------------------------------------------
     print("\n=== Regresion Logistica (test) ===")
-    print(f"  accuracy={met_lr['accuracy']}  balanced_acc={met_lr['balanced_accuracy']}"
-          f"  f1_macro={met_lr['f1_macro']}  AUC_ovr={met_lr['roc_auc_ovr_macro']}")
+    print(f"  accuracy={met_lr.accuracy}  balanced_acc={met_lr.balanced_accuracy}"
+          f"  f1_macro={met_lr.f1_macro}  AUC_ovr={met_lr.roc_auc_ovr_macro}")
     print("  recall por clase:")
-    reporte = cast("dict[str, dict[str, float]]", met_lr["classification_report"])
-    for c in clases:
-        print(f"    {c:<14} recall={reporte[c]['recall']:.3f}"
-              f"  precision={reporte[c]['precision']:.3f}")
+    for d, m in met_lr.por_clase.items():
+        print(f"    {d.value:<14} recall={m.recall:.3f}  precision={m.precision:.3f}")
     print(f"\n=== Random Forest (comparacion) ===")
-    print(f"  accuracy={met_rf['accuracy']}  f1_macro={met_rf['f1_macro']}"
-          f"  AUC_ovr={met_rf['roc_auc_ovr_macro']}")
+    print(f"  accuracy={met_rf.accuracy}  f1_macro={met_rf.f1_macro}"
+          f"  AUC_ovr={met_rf.roc_auc_ovr_macro}")
     print(f"\nGuardado en {config.MODELS_DIR}")
 
 

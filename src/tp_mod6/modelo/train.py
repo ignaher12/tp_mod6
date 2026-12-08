@@ -12,10 +12,12 @@ Genera en artefactos/:
 from __future__ import annotations
 
 import json
+from typing import Literal
 
 import joblib
 import numpy as np
 import pandas as pd
+from pydantic import BaseModel
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
@@ -34,6 +36,64 @@ from sklearn.preprocessing import StandardScaler
 
 from . import config
 from .data import cargar_datos, resumen_faltantes
+
+
+# --- Esquema de metrics.json -------------------------------------------------
+
+
+class MatrizConfusion(BaseModel):
+    tn: int
+    fp: int
+    fn: int
+    tp: int
+
+
+class MetricasUmbral(BaseModel):
+    """Métricas de un modelo con un umbral de decisión, sobre los datos de evaluación."""
+
+    umbral: float
+    roc_auc: float
+    pr_auc: float
+    recall_fallece: float
+    precision_fallece: float
+    f1_fallece: float
+    matriz_confusion: MatrizConfusion
+
+
+class MetricasLR(BaseModel):
+    umbral_05: MetricasUmbral
+    umbral_youden: MetricasUmbral
+    """Con el umbral de la banda roja."""
+
+
+class DatosTriaje(BaseModel):
+    fuente: str
+    n_total: int
+    n_train: int
+    n_test: int
+    tasa_mortalidad: float
+    llenado_pct: dict[str, float]
+    """Porcentaje de pacientes con cada columna cargada."""
+
+
+class RecallSexo(BaseModel):
+    n: int
+    positivos_reales: int
+    """Pacientes de ese sexo que murieron: la base del recall."""
+    recall_fallece: float
+
+
+class MetricasTriaje(BaseModel):
+    """Contenido de `artefactos/metrics.json`."""
+
+    dataset: DatosTriaje
+    modelo_primario: str
+    logistic_regression: MetricasLR
+    comparacion_hist_gradient_boosting: MetricasUmbral
+    """Con umbral 0,5."""
+    importancias_lr: dict[str, float]
+    """Coeficiente de cada columna, de mayor a menor en valor absoluto."""
+    fairness_por_sexo_umbral_youden: dict[Literal["mujer", "hombre"], RecallSexo]
 
 
 def construir_pipeline_lr() -> Pipeline:
@@ -72,20 +132,20 @@ def _umbral_youden(y_true: pd.Series, proba: np.ndarray) -> float:
     return float(thr[int(np.argmax(j))])
 
 
-def _metricas(y_true: pd.Series, proba: np.ndarray, umbral: float) -> dict[str, object]:
+def _metricas(y_true: pd.Series, proba: np.ndarray, umbral: float) -> MetricasUmbral:
     pred = (proba >= umbral).astype(int)
     tn, fp, fn, tp = confusion_matrix(y_true, pred, labels=[0, 1]).ravel()
-    return {
-        "umbral": round(float(umbral), 4),
-        "roc_auc": round(float(roc_auc_score(y_true, proba)), 4),
-        "pr_auc": round(float(average_precision_score(y_true, proba)), 4),
-        "recall_fallece": round(float(recall_score(y_true, pred, pos_label=1)), 4),
-        "precision_fallece": round(
+    return MetricasUmbral(
+        umbral=round(float(umbral), 4),
+        roc_auc=round(float(roc_auc_score(y_true, proba)), 4),
+        pr_auc=round(float(average_precision_score(y_true, proba)), 4),
+        recall_fallece=round(float(recall_score(y_true, pred, pos_label=1)), 4),
+        precision_fallece=round(
             float(precision_score(y_true, pred, pos_label=1, zero_division=0)), 4
         ),
-        "f1_fallece": round(float(f1_score(y_true, pred, pos_label=1)), 4),
-        "matriz_confusion": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
-    }
+        f1_fallece=round(float(f1_score(y_true, pred, pos_label=1)), 4),
+        matriz_confusion=MatrizConfusion(tn=int(tn), fp=int(fp), fn=int(fn), tp=int(tp)),
+    )
 
 
 def _importancias_lr(pipe: Pipeline) -> dict[str, float]:
@@ -105,24 +165,21 @@ def _importancias_lr(pipe: Pipeline) -> dict[str, float]:
 
 def _fairness_por_sexo(
     X_test: pd.DataFrame, y_test: pd.Series, proba: np.ndarray, umbral: float
-) -> dict[str, dict[str, object]]:
+) -> dict[Literal["mujer", "hombre"], RecallSexo]:
+    """Recall de cada sexo. Un sexo sin pacientes que murieron no tiene recall y no aparece."""
     pred = (proba >= umbral).astype(int)
-    out: dict[str, dict[str, object]] = {}
-    for val, etiqueta in [(0.0, "mujer"), (1.0, "hombre")]:
+    sexos: list[tuple[float, Literal["mujer", "hombre"]]] = [(0.0, "mujer"), (1.0, "hombre")]
+    out: dict[Literal["mujer", "hombre"], RecallSexo] = {}
+    for val, etiqueta in sexos:
         mask = (X_test["Gender"] == val).to_numpy()
-        if mask.sum() == 0:
-            continue
         yt = y_test.to_numpy()[mask]
         if yt.sum() == 0:
-            out[etiqueta] = {"n": int(mask.sum()), "recall_fallece": None}
             continue
-        out[etiqueta] = {
-            "n": int(mask.sum()),
-            "positivos_reales": int(yt.sum()),
-            "recall_fallece": round(
-                float(recall_score(yt, pred[mask], pos_label=1)), 4
-            ),
-        }
+        out[etiqueta] = RecallSexo(
+            n=int(mask.sum()),
+            positivos_reales=int(yt.sum()),
+            recall_fallece=round(float(recall_score(yt, pred[mask], pos_label=1)), 4),
+        )
     return out
 
 
@@ -185,43 +242,39 @@ def main() -> None:
     with open(config.META_PATH, "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2, ensure_ascii=False)
 
-    metrics = {
-        "dataset": {
-            "fuente": "PhysioNet/CinC Challenge 2012 (Kaggle: death-classification-icu)",
-            "n_total": len(X),
-            "n_train": len(X_train),
-            "n_test": len(X_test),
-            "tasa_mortalidad": round(float(y.mean()), 4),
-            "llenado_pct": resumen_faltantes(X).to_dict(),
-        },
-        "modelo_primario": "LogisticRegression (impute+scale, class_weight=balanced)",
-        "logistic_regression": {
-            "umbral_0.5": met_lr_05,
-            "umbral_youden": met_lr_thr,
-        },
-        "comparacion_hist_gradient_boosting": {"umbral_0.5": met_hgb_05},
-        "importancias_lr": _importancias_lr(lr),
-        "fairness_por_sexo_umbral_youden": _fairness_por_sexo(
+    metrics = MetricasTriaje(
+        dataset=DatosTriaje(
+            fuente="PhysioNet/CinC Challenge 2012 (Kaggle: death-classification-icu)",
+            n_total=len(X),
+            n_train=len(X_train),
+            n_test=len(X_test),
+            tasa_mortalidad=round(float(y.mean()), 4),
+            llenado_pct={str(c): float(v) for c, v in resumen_faltantes(X).items()},
+        ),
+        modelo_primario="LogisticRegression (impute+scale, class_weight=balanced)",
+        logistic_regression=MetricasLR(umbral_05=met_lr_05, umbral_youden=met_lr_thr),
+        comparacion_hist_gradient_boosting=met_hgb_05,
+        importancias_lr=_importancias_lr(lr),
+        fairness_por_sexo_umbral_youden=_fairness_por_sexo(
             X_test, y_test, proba_test_lr, umbral
         ),
-    }
-    with open(config.METRICS_PATH, "w", encoding="utf-8") as f:
-        json.dump(metrics, f, indent=2, ensure_ascii=False)
+    )
+    config.METRICS_PATH.write_text(metrics.model_dump_json(indent=2), encoding="utf-8")
 
     # --- Reporte en consola ------------------------------------------------
     print("\n=== Regresion Logistica (test) ===")
-    print(f"  Umbral 0.5    -> recall_fallece={met_lr_05['recall_fallece']}  "
-          f"precision={met_lr_05['precision_fallece']}  AUC={met_lr_05['roc_auc']}")
-    print(f"  Umbral Youden={umbral_rojo} -> recall_fallece={met_lr_thr['recall_fallece']}  "
-          f"precision={met_lr_thr['precision_fallece']}  f1={met_lr_thr['f1_fallece']}")
+    print(f"  Umbral 0.5    -> recall_fallece={met_lr_05.recall_fallece}  "
+          f"precision={met_lr_05.precision_fallece}  AUC={met_lr_05.roc_auc}")
+    print(f"  Umbral Youden={umbral_rojo} -> recall_fallece={met_lr_thr.recall_fallece}  "
+          f"precision={met_lr_thr.precision_fallece}  f1={met_lr_thr.f1_fallece}")
     print(f"\n=== HistGradientBoosting (test, umbral 0.5) ===")
-    print(f"  recall_fallece={met_hgb_05['recall_fallece']}  "
-          f"precision={met_hgb_05['precision_fallece']}  AUC={met_hgb_05['roc_auc']}")
+    print(f"  recall_fallece={met_hgb_05.recall_fallece}  "
+          f"precision={met_hgb_05.precision_fallece}  AUC={met_hgb_05.roc_auc}")
     print("\n=== Fairness (recall por sexo, umbral Youden) ===")
-    for k, v in metrics["fairness_por_sexo_umbral_youden"].items():
+    for k, v in metrics.fairness_por_sexo_umbral_youden.items():
         print(f"  {k}: {v}")
     print(f"\nTop features (|coef| LR): "
-          f"{list(metrics['importancias_lr'].items())[:5]}")
+          f"{list(metrics.importancias_lr.items())[:5]}")
     print(f"\nGuardado: {config.MODEL_PATH.name}, {config.META_PATH.name}, "
           f"{config.METRICS_PATH.name} en {config.MODELS_DIR}")
 

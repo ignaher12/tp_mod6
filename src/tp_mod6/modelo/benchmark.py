@@ -12,14 +12,18 @@ Los mismos casos se verifican de forma automatica en tests/test_benchmark.py.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TypedDict
 
+from pydantic import ValidationError
+
 from tp_mod6.contratos import CampoVital, DatoFueraDeRango, SignosVitales
 
 from . import config
+from .diagnostico import config as dcfg
+from .diagnostico.train import MetricasDiagnostico
+from .train import MetricasTriaje
 from .diagnostico.predictor import predecir_diagnostico
 from .predictor import predecir_riesgo
 
@@ -160,26 +164,23 @@ def correr() -> list[dict[str, object]]:
 def _metricas_resumen() -> str:
     lineas: list[str] = []
     try:
-        with open(config.METRICS_PATH, encoding="utf-8") as f:
-            m = json.load(f)
-        lr = m["logistic_regression"]["umbral_youden"]
+        m = MetricasTriaje.model_validate_json(config.METRICS_PATH.read_bytes())
+        lr = m.logistic_regression.umbral_youden
         lineas.append(
-            f"- **Triaje** (test): ROC-AUC {lr['roc_auc']}, "
-            f"recall(fallece) {lr['recall_fallece']}, "
-            f"mortalidad base {m['dataset']['tasa_mortalidad']}"
+            f"- **Triaje** (test): ROC-AUC {lr.roc_auc}, "
+            f"recall(fallece) {lr.recall_fallece}, "
+            f"mortalidad base {m.dataset.tasa_mortalidad}"
         )
-    except (OSError, KeyError, json.JSONDecodeError):
+    except (OSError, ValidationError):
         lineas.append("- Triaje: métricas no disponibles (entrenar el modelo).")
     try:
-        from .diagnostico import config as dcfg
-        with open(dcfg.METRICS_PATH, encoding="utf-8") as f:
-            md = json.load(f)
-        d = md["logistic_regression"]
+        md = MetricasDiagnostico.model_validate_json(dcfg.METRICS_PATH.read_bytes())
+        d = md.logistic_regression
         lineas.append(
-            f"- **Diagnóstico** (test): accuracy {d['accuracy']}, "
-            f"f1-macro {d['f1_macro']}, AUC-ovr {d['roc_auc_ovr_macro']}"
+            f"- **Diagnóstico** (test): accuracy {d.accuracy}, "
+            f"f1-macro {d.f1_macro}, AUC-ovr {d.roc_auc_ovr_macro}"
         )
-    except (OSError, KeyError, json.JSONDecodeError):
+    except (OSError, ValidationError):
         lineas.append("- Diagnóstico: métricas no disponibles (entrenar el modelo).")
     return "\n".join(lineas)
 
