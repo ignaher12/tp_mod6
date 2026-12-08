@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sala de Triaje</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+html{-webkit-text-size-adjust:100%}
+body{margin:0}
+img{max-width:100%}
+[hidden]{display:none!important}
+/* Layout: una sala (entrada · mostrador · sillas) con avatares que se desplazan,
+   y debajo un panel de mostrador y uno de detalle del paciente seleccionado. */
+:root{
+  --bg:#eef2f5; --surface:#ffffff; --surface-2:#f6f9fb; --floor:#e7edf1; --fg:#13212e;
+  --muted:#5a6b7b; --border:#d7e0e8; --accent:#0d9488; --accent-fg:#ffffff;
+  --rojo:#dc2626; --amarillo:#d97706; --verde:#16a34a;
+  --rojo-bg:#fdecec; --amarillo-bg:#fdf3e6; --verde-bg:#e9f7ee;
+  --shadow:0 1px 2px rgba(16,32,48,.06), 0 6px 20px rgba(16,32,48,.06);
+  --ff-head:"Space Grotesk",system-ui,sans-serif;
+  --ff-body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c131a; --surface:#141f29; --surface-2:#1a2733; --floor:#111b24; --fg:#e7eef4;
+  --muted:#93a6b6; --border:#273742; --accent:#2dd4bf; --accent-fg:#06211d;
+  --rojo:#f87171; --amarillo:#fbbf24; --verde:#4ade80;
+  --rojo-bg:#2a1718; --amarillo-bg:#2a2214; --verde-bg:#152a1d;
+  --shadow:0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.35); color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0c131a; --surface:#141f29; --surface-2:#1a2733; --floor:#111b24; --fg:#e7eef4;
+  --muted:#93a6b6; --border:#273742; --accent:#2dd4bf; --accent-fg:#06211d;
+  --rojo:#f87171; --amarillo:#fbbf24; --verde:#4ade80;
+  --rojo-bg:#2a1718; --amarillo-bg:#2a2214; --verde-bg:#152a1d;
+  --shadow:0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.35); color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--ff-body);line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 48px;padding-left:16px;padding-right:16px}
+h1,h2,h3{font-family:var(--ff-head);margin:0;text-wrap:balance}
+.tnum{font-variant-numeric:tabular-nums}
+
+header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+header.top h1{font-size:1.5rem;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:.9rem;margin-top:2px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+button{font-family:var(--ff-body);font-size:.9rem;font-weight:600;border-radius:10px;border:1px solid var(--border);
+  background:var(--surface);color:var(--fg);padding:10px 16px;cursor:pointer;transition:transform .08s,background .15s,border-color .15s}
+button:hover{border-color:var(--accent)}
+button:active{transform:translateY(1px)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button.primary:disabled{opacity:.45;cursor:not-allowed;border-color:var(--border)}
+button.ghost{background:transparent}
+
+.banner{margin-top:14px;padding:11px 14px;border-radius:10px;font-size:.86rem;display:none}
+.banner.show{display:block}
+.banner.err{background:var(--rojo-bg);color:var(--rojo);border:1px solid var(--rojo)}
+
+/* ===== LA SALA ===== */
+.stage{margin-top:18px;background:var(--floor);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);
+  display:flex;gap:12px;padding:14px;min-height:300px;overflow:hidden}
+.zone{display:flex;flex-direction:column;gap:8px;min-width:0}
+.zone.entrada{flex:0 0 118px}
+.zone.counter{flex:0 0 172px}
+.zone.chairs{flex:1 1 auto}
+.zlabel{font-family:var(--ff-head);font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.zbody{flex:1;border-radius:12px;padding:10px;background:color-mix(in srgb,var(--surface) 55%,transparent);border:1px dashed var(--border)}
+.zone.entrada .zbody{display:flex;flex-direction:column;gap:8px;align-items:center;overflow:auto}
+.counter-wrap{flex:1;display:flex;flex-direction:column;gap:8px}
+.desk{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;color:var(--muted)}
+.desk svg{width:22px;height:22px;flex:none}
+.desk .dk{font-size:.74rem;line-height:1.25}
+.desk .dk b{color:var(--fg);font-weight:600;display:block;font-size:.8rem}
+.zbody.spot{display:flex;align-items:center;justify-content:center;min-height:120px}
+.zone.chairs .zbody{display:flex;flex-wrap:wrap;gap:10px 8px;align-content:flex-start}
+.door{margin-left:auto;font-size:.68rem;color:var(--muted);display:inline-flex;align-items:center;gap:5px}
+.door i{width:9px;height:9px;border-radius:2px;background:var(--accent)}
+.hintfloor{width:100%;color:var(--muted);font-size:.84rem;text-align:center;align-self:center;padding:24px 8px}
+
+/* ===== AVATAR / PERSONA ===== */
+.person{display:flex;flex-direction:column;align-items:center;gap:3px;width:62px;will-change:transform}
+.avatar{position:relative;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
+  background:var(--surface);border:2px solid var(--border)}
+.avatar svg{width:22px;height:22px;color:var(--muted)}
+.avatar .num{position:absolute;right:-5px;bottom:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;
+  background:var(--accent);color:var(--accent-fg);font-size:.66rem;font-weight:700;display:grid;place-items:center;border:2px solid var(--surface)}
+.pname{font-size:.66rem;color:var(--muted);max-width:62px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.plabel{display:none}
+/* en entrada: resaltar al próximo */
+.person.next .avatar{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+/* en el mostrador */
+.person.atcounter .avatar{width:52px;height:52px;border-color:var(--accent)}
+.person.atcounter .avatar svg{width:27px;height:27px}
+/* sentado: silla + anillo de banda + etiqueta */
+.person.seated{cursor:pointer}
+.person.seated .seat{display:block}
+.person.seated .avatar{border-color:var(--band)}
+.person.seated.sel .avatar{box-shadow:0 0 0 3px color-mix(in srgb,var(--band) 35%,transparent)}
+.person.seated .plabel{display:flex;align-items:center;gap:5px;font-size:.64rem;font-weight:600;color:var(--band);font-variant-numeric:tabular-nums}
+.person.seated .plabel .rk{color:var(--muted)}
+.seat{display:none;position:absolute;inset:auto 0 -7px;height:9px;margin:0 9px;border-radius:0 0 6px 6px;background:var(--band);opacity:.5}
+.avatar-wrap{position:relative}
+@media (prefers-reduced-motion:reduce){.person{transition:none!important}}
+
+/* ===== PANELES INFERIORES ===== */
+.lower{display:grid;grid-template-columns:1fr 340px;gap:16px;margin-top:16px;align-items:start}
+@media (max-width:860px){.lower{grid-template-columns:1fr}.stage{flex-direction:column}.zone.entrada,.zone.counter{flex:none}
+  .zone.entrada .zbody{flex-direction:row;flex-wrap:wrap}}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);min-width:0}
+.panel-h{padding:13px 16px;border-bottom:1px solid var(--border)}
+.panel-h h2{font-size:1rem}
+.panel-h .mini{font-size:.8rem;color:var(--muted);margin-top:1px}
+.panel-b{padding:16px}
+.form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 14px}
+@media (max-width:620px){.form-grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:420px){.form-grid{grid-template-columns:1fr}}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-size:.72rem;font-weight:600;color:var(--muted);letter-spacing:.02em;text-transform:uppercase}
+.field .unit{font-weight:400;text-transform:none;letter-spacing:0}
+.field input,.field select{font-family:var(--ff-body);font-size:.95rem;color:var(--fg);background:var(--surface);
+  border:1px solid var(--border);border-radius:9px;padding:8px 10px;width:100%}
+.field input:focus,.field select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.field.changed input{border-color:var(--amarillo);background:var(--amarillo-bg)}
+.form-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;flex-wrap:wrap}
+.hint-prefill{font-size:.78rem;color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--amarillo);margin-right:5px;vertical-align:middle}
+.idle{color:var(--muted);font-size:.9rem;padding:8px 2px}
+
+/* detalle */
+.band{font-size:.68rem;font-weight:700;letter-spacing:.04em;padding:2px 8px;border-radius:999px}
+.band.ROJO{background:var(--rojo-bg);color:var(--rojo)}
+.band.AMARILLO{background:var(--amarillo-bg);color:var(--amarillo)}
+.band.VERDE{background:var(--verde-bg);color:var(--verde)}
+.risk{display:flex;align-items:baseline;gap:6px;margin:10px 0 2px}
+.risk .big{font-family:var(--ff-head);font-weight:700;font-size:1.5rem}
+.risk .lbl{font-size:.74rem;color:var(--muted)}
+.dx{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.dx .row{display:grid;grid-template-columns:96px 1fr 42px;align-items:center;gap:8px;font-size:.78rem}
+.dx .row .dname{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dx .row.top .dname{color:var(--fg);font-weight:600}
+.bar{height:8px;border-radius:999px;background:var(--border);overflow:hidden}
+.bar > i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.dx .pct{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.notely{font-size:.72rem;color:var(--muted);margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:16px;font-size:.78rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px}
+footer{margin-top:20px;font-size:.78rem;color:var(--muted);line-height:1.6}
+footer b{color:var(--fg);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Sala de Triaje</h1>
+      <div class="sub">Los pacientes pasan por el mostrador y se sientan ordenados por riesgo</div>
+    </div>
+    <div class="actions">
+      <button id="btn-next" class="primary">Llamar al siguiente →</button>
+      <button id="btn-reset" class="ghost">Reiniciar</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner err"></div>
+
+  <!-- SALA -->
+  <div class="stage">
+    <div class="zone entrada">
+      <div class="zlabel">Entrada · <span id="c-arr" class="tnum">0</span></div>
+      <div class="zbody" id="entrada"></div>
+    </div>
+    <div class="zone counter">
+      <div class="zlabel">Mostrador</div>
+      <div class="counter-wrap">
+        <div class="desk">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20v-1a4 4 0 0 1 4-4h2"/><circle cx="9" cy="8" r="3.2"/><path d="M14 14h6M14 17.5h6M14 11h6"/></svg>
+          <div class="dk"><b>Recepción</b>admisión y triaje</div>
+        </div>
+        <div class="zbody spot" id="counterSpot"><span class="hintfloor" id="spot-hint">Nadie en el mostrador</span></div>
+      </div>
+    </div>
+    <div class="zone chairs">
+      <div class="zlabel">Sala de espera · por prioridad <span class="door"><i></i>Consultorio</span></div>
+      <div class="zbody" id="chairs"><span class="hintfloor" id="chairs-hint">Las sillas están vacías. Atendé pacientes para llenarlas.</span></div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><i style="background:var(--rojo)"></i> Rojo · prioridad alta</span>
+    <span><i style="background:var(--amarillo)"></i> Amarillo · media</span>
+    <span><i style="background:var(--verde)"></i> Verde · baja</span>
+    <span><i style="background:var(--amarillo);border-radius:50%"></i> Campo editado</span>
+  </div>
+
+  <!-- PANELES -->
+  <div class="lower">
+    <section class="panel" id="form-panel">
+      <div class="panel-h"><h2 id="fp-title">Mostrador</h2><div class="mini" id="fp-mini">Llamá a un paciente para cargar sus datos.</div></div>
+      <div class="panel-b" id="fp-body"><div class="idle">El mostrador está libre.</div></div>
+    </section>
+    <section class="panel" id="detail-panel">
+      <div class="panel-h"><h2>Detalle</h2><div class="mini" id="dp-mini">Tocá a un paciente sentado para ver sus probabilidades.</div></div>
+      <div class="panel-b" id="dp-body"><div class="idle">Sin paciente seleccionado.</div></div>
+    </section>
+  </div>
+
+  <footer>
+    <b>Cómo funciona.</b> Cada paciente llega con sus signos vitales ya cargados. Al <b>llamar al siguiente</b>, camina al mostrador;
+    ahí podés corregir cualquier dato. Al <b>confirmar</b>, la página envía los datos al servidor Python, que ejecuta los modelos reales
+    de triaje y orientación diagnóstica; el paciente se va a sentar a la <b>sala de espera</b>, en el lugar que le corresponde según su riesgo
+    (los demás se reacomodan si alguien más urgente se sienta). Demo académica con datos simulados: no es una herramienta clínica.
+  </footer>
+</div>
+
+<script>
+const PACIENTES = [
+  {id:1, nombre:"Ana Rodríguez",  edad:29, sexo:0, frecuencia_cardiaca:72, temperatura:36.7, frecuencia_respiratoria:15, saturacion_o2:99, presion_sistolica:120, presion_diastolica:78, glasgow:15, glucemia:92,  peso:64},
+  {id:2, nombre:"Carlos Méndez",  edad:82, sexo:1, frecuencia_cardiaca:125,temperatura:39.1, frecuencia_respiratoria:32, saturacion_o2:88, presion_sistolica:88,  presion_diastolica:52, glasgow:13, glucemia:184, peso:70},
+  {id:3, nombre:"Marta Giuliani", edad:74, sexo:0, frecuencia_cardiaca:98, temperatura:36.9, frecuencia_respiratoria:26, saturacion_o2:91, presion_sistolica:148, presion_diastolica:90, glasgow:15, glucemia:150, peso:80},
+  {id:4, nombre:"Jorge Pereyra",  edad:68, sexo:1, frecuencia_cardiaca:84, temperatura:37.0, frecuencia_respiratoria:18, saturacion_o2:96, presion_sistolica:186, presion_diastolica:104,glasgow:11, glucemia:138, peso:82},
+  {id:5, nombre:"Lucía Ferrer",   edad:55, sexo:0, frecuencia_cardiaca:104,temperatura:38.4, frecuencia_respiratoria:24, saturacion_o2:93, presion_sistolica:118, presion_diastolica:74, glasgow:15, glucemia:128, peso:68},
+  {id:6, nombre:"Pedro Sosa",     edad:61, sexo:1, frecuencia_cardiaca:112,temperatura:36.6, frecuencia_respiratoria:28, saturacion_o2:90, presion_sistolica:100, presion_diastolica:60, glasgow:14, glucemia:262, peso:91},
+  {id:7, nombre:"Sofía Herrera",  edad:40, sexo:0, frecuencia_cardiaca:88, temperatura:37.2, frecuencia_respiratoria:18, saturacion_o2:97, presion_sistolica:125, presion_diastolica:80, glasgow:15, glucemia:110, peso:70},
+  {id:8, nombre:"Raúl Antúnez",   edad:77, sexo:1, frecuencia_cardiaca:92, temperatura:36.8, frecuencia_respiratoria:20, saturacion_o2:95, presion_sistolica:198, presion_diastolica:112,glasgow:9,  glucemia:160, peso:78},
+];
+const CAMPOS = [
+  {k:"edad",l:"Edad",u:"años",step:1,min:0,max:120},
+  {k:"sexo",l:"Sexo",sel:[["0","Mujer"],["1","Hombre"]]},
+  {k:"frecuencia_cardiaca",l:"Frec. cardíaca",u:"lpm",step:1,min:20,max:300},
+  {k:"temperatura",l:"Temperatura",u:"°C",step:0.1,min:30,max:44},
+  {k:"frecuencia_respiratoria",l:"Frec. respirat.",u:"rpm",step:1,min:3,max:80},
+  {k:"saturacion_o2",l:"Saturación O₂",u:"%",step:1,min:40,max:100},
+  {k:"presion_sistolica",l:"TA sistólica",u:"mmHg",step:1,min:40,max:300},
+  {k:"presion_diastolica",l:"TA diastólica",u:"mmHg",step:1,min:20,max:200},
+  {k:"glasgow",l:"Glasgow",u:"/15",step:1,min:3,max:15},
+  {k:"glucemia",l:"Glucemia",u:"mg/dL",step:1,min:10,max:600},
+  {k:"peso",l:"Peso",u:"kg",step:0.5,min:20,max:300},
+];
+const PERSON_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 21v-1.5a4.5 4.5 0 0 1 4.5-4.5h7A4.5 4.5 0 0 1 20 19.5V21"/><circle cx="12" cy="7.5" r="3.6"/></svg>';
+const REDUCE = matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+let cola=[], actual=null, espera=[], selId=null;
+const nodes=new Map();        // id -> .person element
+const info=new Map();         // id -> paciente
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sexoTxt=s=>Number(s)===1?"Hombre":"Mujer";
+const pct=p=>Math.round(p*100);
+function updateNextBtn(){ $("#btn-next").disabled=!!actual||cola.length===0; }
+function showError(m){const b=$("#banner");b.textContent=m;b.classList.add("show");}
+function clearError(){$("#banner").classList.remove("show");}
+
+async function evaluar(datos){
+  const r=await fetch("/api/predecir",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(datos)});
+  if(!r.ok) throw new Error("El servidor respondió "+r.status);
+  return r.json();
+}
+
+function makeNode(p){
+  const el=document.createElement("div");
+  el.className="person"; el.dataset.id=p.id;
+  el.innerHTML=`<div class="avatar-wrap"><div class="avatar">${PERSON_SVG}<span class="num tnum">${p.id}</span><span class="seat"></span></div></div>
+                <div class="pname">${esc(p.nombre.split(" ")[0])}</div>
+                <div class="plabel"></div>`;
+  el.addEventListener("click",()=>{ if(el.classList.contains("seated")){ selId=p.id; renderDetail(); paintSelection(); }});
+  return el;
+}
+
+/* ---- FLIP: reubica cada avatar y anima el desplazamiento ---- */
+function layout(){
+  const first=new Map();
+  nodes.forEach((el,id)=>first.set(id,el.getBoundingClientRect()));
+  // entrada
+  const ent=$("#entrada"); cola.forEach(p=>ent.appendChild(nodes.get(p.id)));
+  // mostrador
+  const spot=$("#counterSpot"); if(actual) spot.appendChild(nodes.get(actual.id));
+  // sillas (orden = prioridad)
+  const ch=$("#chairs"); espera.forEach(e=>ch.appendChild(nodes.get(e.id)));
+  paintStates();
+  // hints de piso
+  $("#spot-hint").style.display=actual?"none":"";
+  $("#chairs-hint").style.display=espera.length?"none":"";
+  $("#c-arr").textContent=cola.length;
+  updateNextBtn();
+  if(REDUCE) return;
+  nodes.forEach((el,id)=>{
+    const f=first.get(id); if(!f) return;
+    const l=el.getBoundingClientRect(); const dx=f.left-l.left, dy=f.top-l.top;
+    if(dx||dy){
+      el.style.transition="none"; el.style.transform=`translate(${dx}px,${dy}px)`;
+      requestAnimationFrame(()=>{ el.style.transition="transform .55s cubic-bezier(.22,.61,.36,1)"; el.style.transform=""; });
+    }
+  });
+}
+
+function paintStates(){
+  nodes.forEach((el,id)=>{ el.classList.remove("next","atcounter","seated","sel"); el.style.removeProperty("--band"); });
+  if(!actual && cola.length) nodes.get(cola[0].id).classList.add("next");
+  if(actual) nodes.get(actual.id).classList.add("atcounter");
+  const col={ROJO:"var(--rojo)",AMARILLO:"var(--amarillo)",VERDE:"var(--verde)"};
+  espera.forEach((e,i)=>{
+    const el=nodes.get(e.id); el.classList.add("seated"); el.style.setProperty("--band",col[e.banda]);
+    el.querySelector(".plabel").innerHTML=`<span class="rk">#${i+1}</span> ${e.banda} · ${pct(e.prob)}%`;
+  });
+  paintSelection();
+}
+function paintSelection(){ nodes.forEach((el,id)=>el.classList.toggle("sel",id===selId && el.classList.contains("seated"))); }
+
+/* ---- Mostrador (formulario) ---- */
+function renderForm(){
+  const body=$("#fp-body"), title=$("#fp-title"), mini=$("#fp-mini");
+  if(!actual){ title.textContent="Mostrador"; mini.textContent="Llamá a un paciente para cargar sus datos.";
+    body.innerHTML='<div class="idle">El mostrador está libre.</div>'; return; }
+  title.textContent=actual.nombre;
+  mini.textContent=`Paciente #${actual.id} · ${actual.edad} años · ${sexoTxt(actual.sexo)}`;
+  body.innerHTML=`<form id="form" novalidate><div class="form-grid">
+    ${CAMPOS.map(c=>{const v=actual[c.k];
+      if(c.sel) return `<div class="field" data-k="${c.k}"><label for="f_${c.k}">${c.l}</label>
+        <select id="f_${c.k}" data-k="${c.k}">${c.sel.map(o=>`<option value="${o[0]}" ${String(v)===o[0]?'selected':''}>${o[1]}</option>`).join("")}</select></div>`;
+      return `<div class="field" data-k="${c.k}"><label for="f_${c.k}">${c.l} <span class="unit">${c.u}</span></label>
+        <input id="f_${c.k}" data-k="${c.k}" type="number" inputmode="decimal" step="${c.step}" min="${c.min}" max="${c.max}" value="${v}"></div>`;
+    }).join("")}
+    </div><div class="form-foot">
+      <span class="hint-prefill"><span class="dot"></span>Prellenado · editá lo que haga falta</span>
+      <button type="submit" class="primary" id="btn-confirm">Confirmar y sentar →</button>
+    </div></form>`;
+  body.querySelectorAll("[data-k]").forEach(inp=>inp.addEventListener("input",()=>{
+    inp.closest(".field").classList.toggle("changed",String(inp.value)!==String(actual[inp.dataset.k]));
+  }));
+  $("#form").addEventListener("submit",e=>{e.preventDefault();confirmar();});
+}
+function leerForm(){const d={};document.querySelectorAll("#form [data-k]").forEach(i=>{d[i.dataset.k]=i.value===""?null:Number(i.value);});return d;}
+
+/* ---- Detalle (probabilidades del seleccionado) ---- */
+function renderDetail(){
+  const body=$("#dp-body"), mini=$("#dp-mini");
+  const e=espera.find(x=>x.id===selId);
+  if(!e){ mini.textContent="Tocá a un paciente sentado para ver sus probabilidades.";
+    body.innerHTML='<div class="idle">Sin paciente seleccionado.</div>'; return; }
+  const rank=espera.findIndex(x=>x.id===e.id)+1;
+  mini.textContent=`${e.nombre} · #${rank} en la fila`;
+  const filas=e.dx.map((d,j)=>`<div class="row ${j===0?'top':''}">
+      <span class="dname">${esc(d.corto||d.nombre)}</span>
+      <span class="bar"><i style="width:${Math.max(2,pct(d.p))}%"></i></span>
+      <span class="pct tnum">${pct(d.p)}%</span></div>`).join("");
+  body.innerHTML=`<div style="display:flex;align-items:center;gap:8px">
+      <span class="band ${e.banda}">${e.banda}</span><span class="mini" style="color:var(--muted);font-size:.8rem">prioridad ${e.prioridad}</span></div>
+    <div class="risk"><span class="big tnum">${pct(e.prob)}%</span><span class="lbl">riesgo estimado (triaje)</span></div>
+    <div class="mini" style="color:var(--muted);font-size:.78rem;margin-top:4px">Orientación diagnóstica</div>
+    <div class="dx">${filas}</div>
+    <div class="notely">${esc(e.nota||"")}</div>`;
+}
+
+/* ---- Acciones ---- */
+function callNext(){ if(actual||!cola.length){updateNextBtn();return;}
+  actual=cola.shift(); layout(); renderForm(); }
+
+async function confirmar(){
+  const datos=leerForm(); const btn=$("#btn-confirm");
+  btn.disabled=true; btn.textContent="Evaluando…"; clearError();
+  try{
+    const res=await evaluar(datos);
+    espera.push({id:actual.id,nombre:actual.nombre,prob:res.triage.probabilidad,banda:res.triage.banda,
+      prioridad:res.triage.prioridad,dx:res.diagnostico.ranking,nota:res.diagnostico.nota});
+    espera.sort((a,b)=>b.prob-a.prob);
+    selId=actual.id; actual=null;
+    layout(); renderForm(); renderDetail();
+  }catch(err){ showError("No se pudo contactar al servidor de modelos. ¿Está corriendo? ("+err.message+")");
+    btn.disabled=false; btn.textContent="Confirmar y sentar →"; }
+}
+
+function reset(){
+  cola=PACIENTES.map(p=>({...p})); actual=null; espera=[]; selId=null; clearError();
+  nodes.clear(); info.clear();
+  $("#entrada").innerHTML=""; $("#chairs").innerHTML='<span class="hintfloor" id="chairs-hint">Las sillas están vacías. Atendé pacientes para llenarlas.</span>';
+  $("#counterSpot").innerHTML='<span class="hintfloor" id="spot-hint">Nadie en el mostrador</span>';
+  cola.forEach(p=>{ info.set(p.id,p); const el=makeNode(p); nodes.set(p.id,el); $("#entrada").appendChild(el); });
+  paintStates(); $("#c-arr").textContent=cola.length; updateNextBtn();
+  renderForm(); renderDetail();
+}
+
+$("#btn-next").addEventListener("click",callNext);
+$("#btn-reset").addEventListener("click",reset);
+reset();
+</script>
+</body>
+</html>
