@@ -244,7 +244,7 @@ flowchart LR
 - **Un solo pedido devuelve triaje, diagnóstico y antecedentes.** La búsqueda necesita los diagnósticos que predice el modelo, así que las tres cosas se calculan juntas en el servidor.
 - **El índice de notas se arma una vez, al arrancar el servidor.** Calcular el embedding de las 41 notas tarda unos segundos. Hacerlo en cada pedido haría lenta la página.
 - **Los antecedentes se muestran como notas citadas.** Cada nota aparece con su ID y su fecha ("N002 · 2023-07-03"), igual que las va a citar el resumen. También se muestra su diagnóstico, si tiene, y qué búsqueda la encontró, con el nombre para mostrar ("Motivo de consulta", "Neumonía"). El texto de la nota se despliega al tocarla, para que el panel no quede largo.
-- **`PUNTAJE_MINIMO` provisorio de 0,35** (en `demo/server.py`). En los casos de prueba, con `k=4`, las notas relevantes sacan al menos 0,370 y las irrelevantes como mucho 0,330. Con 0,35 la página devuelve exactamente las notas marcadas en `casos_prueba.json` para los 9 pacientes, y ninguna para P008. Se midió con pocos pacientes, así que es un valor para la demo. Se vuelve a revisar al diseñar el agente.
+- **`PUNTAJE_MINIMO` provisorio de 0,35** (en `src/tp_mod6/rag/busqueda.py`, para que la página y la evaluación usen el mismo valor). En los casos de prueba, con `k=4`, las notas relevantes sacan al menos 0,370 y las irrelevantes como mucho 0,330. Con 0,35 la página devuelve exactamente las notas marcadas en `casos_prueba.json` para los 9 pacientes, y ninguna para P008. Se midió con pocos pacientes, así que es un valor para la demo. Se vuelve a revisar al diseñar el agente.
 
 ## 10. Pendientes
 

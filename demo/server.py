@@ -20,14 +20,15 @@ from fastapi.responses import FileResponse
 
 from tp_mod6.contratos import Diagnostico, FormularioPaciente
 from tp_mod6.modelo import predecir_diagnostico, predecir_riesgo
-from tp_mod6.rag.busqueda import Fuente, buscar_antecedentes, crear_indice
+from tp_mod6.rag.busqueda import (
+    PUNTAJE_MINIMO,
+    Fuente,
+    buscar_antecedentes,
+    crear_indice,
+)
 from tp_mod6.rag.datos import cargar_notas, cargar_pacientes
 
 DEMO_DIR = Path(__file__).resolve().parent
-
-# Provisorio: en los casos de prueba, con k=4, las notas relevantes sacan >= 0,370
-# y las irrelevantes <= 0,330. Se revisa al diseñar el agente.
-PUNTAJE_MINIMO = 0.35
 
 NOTA_DIAGNOSTICO = (
     "Orientacion diagnostica (modelo sintetico, POC). No es un "

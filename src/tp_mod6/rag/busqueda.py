@@ -21,6 +21,13 @@ INSTRUCCION_BUSQUEDA = (
     "relevantes para la consulta"
 )
 
+PUNTAJE_MINIMO = 0.35
+"""Puntaje desde el cual una nota cuenta como antecedente. Lo usan la demo y la evaluación.
+
+Provisorio: en los casos de prueba, con k=4, las notas relevantes sacan >= 0,370 y las
+irrelevantes <= 0,330. Se revisa al diseñar el agente.
+"""
+
 type Fuente = Literal["motivo_consulta"] | Diagnostico
 """Qué búsqueda encontró una nota: el motivo de consulta o un diagnóstico."""
 

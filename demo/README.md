@@ -81,7 +81,7 @@ La respuesta tiene tres partes:
 ```
 
 - `antecedentes` está ordenado de mayor a menor `puntaje`. Solo incluye notas con
-  puntaje de al menos `PUNTAJE_MINIMO` (0,35, en `demo/server.py`).
+  puntaje de al menos `PUNTAJE_MINIMO` (0,35, en `src/tp_mod6/rag/busqueda.py`).
 - `encontrada_por` dice qué búsqueda encontró la nota: "Motivo de consulta" o el
   nombre de un diagnóstico.
 - Una lista vacía significa que no se encontraron antecedentes relevantes.
