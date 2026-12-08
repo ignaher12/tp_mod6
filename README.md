@@ -10,6 +10,12 @@ Requiere [uv](https://docs.astral.sh/uv/).
 uv sync
 ```
 
+El RAG calcula los embeddings en la computadora con [Ollama](https://ollama.com/). Instalarlo y descargar el modelo:
+
+```bash
+ollama pull nomic-embed-text-v2-moe
+```
+
 ## Organización
 
 | Carpeta | Contenido | Responsable |
