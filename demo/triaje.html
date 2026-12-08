@@ -574,16 +574,16 @@ function renderScene(){
 
   // 1 · formulario
   const faltan=[...new Set([...t.features_faltantes,...d.features_faltantes])];
-  // el servidor informa "temperatura=65.0 (rango 25-45)": el campo es lo que está antes del "="
-  const fuera=[...new Set([...t.fuera_de_rango,...d.fuera_de_rango].map(s=>s.split("=")[0]))];
+  // los dos modelos informan los mismos datos fuera de rango: uno por campo
+  const fuera=[...new Map([...t.fuera_de_rango,...d.fuera_de_rango].map(o=>[o.campo,o])).values()];
   const usado=(expl,k)=>expl.aportes.find(a=>a.campo===k&&!a.medido);
   const filasFalta=faltan.map(k=>{const ut=usado(t.explicacion,k), ud=usado(d.explicacion,k);
     const est=[ut&&`triaje ${valorTxt(k,ut.valor_usado)}`, ud&&`diagnóstico ${valorTxt(k,ud.valor_usado)}`].filter(Boolean).join(", ");
     return `<dt>${esc(CAMPO[k].l)}</dt><dd>no cargado · el modelo usó un valor estimado (${est})</dd>`;}).join("");
-  const filasFuera=fuera.map(k=>`<dt class="bad-t">${esc(CAMPO[k].l)}</dt><dd class="bad-t">${valorTxt(k,datos[k])}: fuera de rango (${num(SISTEMA.rangos[k][0])} a ${num(SISTEMA.rangos[k][1])} ${CAMPO[k].u}). El resultado no es confiable.</dd>`).join("");
+  const filasFuera=fuera.map(o=>`<dt class="bad-t">${esc(CAMPO[o.campo].l)}</dt><dd class="bad-t">${valorTxt(o.campo,o.valor)}: fuera de rango (${num(o.minimo)} a ${num(o.maximo)} ${CAMPO[o.campo].u}). El resultado no es confiable.</dd>`).join("");
   const cargados=CAMPOS.length-t.features_faltantes.length;
   const r1=fuera.length
-    ? `<span class="bad-t">Dato fuera de rango: ${fuera.map(k=>`${esc(CAMPO[k].l)} ${valorTxt(k,datos[k])}`).join(", ")}. El resultado no es confiable.</span>`
+    ? `<span class="bad-t">Dato fuera de rango: ${fuera.map(o=>`${esc(CAMPO[o.campo].l)} ${valorTxt(o.campo,o.valor)}`).join(", ")}. El resultado no es confiable.</span>`
     : `<span class="ok">Motivo ✓</span> · ${cargados} de ${CAMPOS.length} datos cargados${faltan.length?` · <span style="color:var(--amarillo);font-weight:600">${faltan.length} estimado${faltan.length>1?"s":""}</span>`:""}`;
   const d1=`<dl class="dl"><dt>Motivo</dt><dd>obligatorio · cargado</dd>${filasFuera}${filasFalta}</dl>
     ${!faltan.length&&!fuera.length?'<div class="ok">Todos los datos están cargados y dentro de rango.</div>':""}

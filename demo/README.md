@@ -148,7 +148,8 @@ Caso exitoso: el ejemplo de arriba devuelve banda **AMARILLO** (0,46), **Neumon�
 diagnóstico más probable y las notas N002, N004 y N001.
 
 Caso problemático (dato fuera de rango): enviar p.ej. `"temperatura":65` devuelve
-`valido = false` en las dos predicciones y lista el campo en `fuera_de_rango`.
+`valido = false` en las dos predicciones, y `fuera_de_rango` trae
+`{"campo":"temperatura","valor":65.0,"minimo":25.0,"maximo":45.0}`.
 
 Caso sin antecedentes: P008 (dolor de garganta) devuelve `antecedentes: []`.
 

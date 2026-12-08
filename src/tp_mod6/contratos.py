@@ -67,6 +67,15 @@ type Banda = Literal["ROJO", "AMARILLO", "VERDE"]
 """Banda de triaje: ROJO es la más urgente."""
 
 
+class DatoFueraDeRango(BaseModel):
+    """Un signo vital con un valor imposible para una persona, como una temperatura de 65 °C."""
+
+    campo: CampoVital
+    valor: float
+    minimo: float
+    maximo: float
+
+
 class PrediccionRiesgo(BaseModel):
     """Salida del modelo de triaje."""
 
@@ -77,8 +86,8 @@ class PrediccionRiesgo(BaseModel):
     """1 (más urgente) a 3 (menos urgente)."""
     features_faltantes: list[CampoVital]
     """Datos del formulario que no se cargaron; el modelo los imputó."""
-    fuera_de_rango: list[str]
-    """Datos con valores imposibles para una persona, como 'temperatura=65.0 (rango 25-45)'."""
+    fuera_de_rango: list[DatoFueraDeRango]
+    """Datos con valores imposibles para una persona."""
 
     @computed_field
     @property
@@ -94,8 +103,8 @@ class PrediccionDiagnostico(BaseModel):
     """Probabilidad de cada una de las 4 clases. Suman 1."""
     features_faltantes: list[CampoVital]
     """Datos del formulario que no se cargaron; el modelo los imputó."""
-    fuera_de_rango: list[str]
-    """Datos con valores imposibles para una persona, como una temperatura de 65 °C."""
+    fuera_de_rango: list[DatoFueraDeRango]
+    """Datos con valores imposibles para una persona."""
 
     @computed_field
     @property

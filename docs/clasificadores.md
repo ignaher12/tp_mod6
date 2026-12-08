@@ -185,8 +185,11 @@ datos = SignosVitales(
 )
 
 predecir_riesgo(datos)
-# {'probabilidad': 0.69, 'banda': 'ROJO', 'prioridad': 1,
-#  'features_faltantes': [], 'fuera_de_rango': [], 'valido': True}
+# PrediccionRiesgo(probabilidad=0.5123, banda='AMARILLO', prioridad=2,
+#   features_faltantes=[], fuera_de_rango=[], valido=True)
+
+predecir_riesgo(datos.model_copy(update={"temperatura": 65})).fuera_de_rango
+# [DatoFueraDeRango(campo='temperatura', valor=65.0, minimo=25.0, maximo=45.0)]
 
 predecir_diagnostico(datos)
 # PrediccionDiagnostico(
@@ -203,7 +206,9 @@ Los dos reciben un `SignosVitales` (en `contratos.py`), con los campos `edad, se
 frecuencia_cardiaca, temperatura, frecuencia_respiratoria, saturacion_o2,
 presion_sistolica, presion_diastolica, glasgow, glucemia, peso`. Todos son
 opcionales: los que faltan se imputan y se listan en `features_faltantes`.
-Un `FormularioPaciente` también sirve, porque hereda de `SignosVitales`. Valores fuera de rango fisiológico → `valido: False`.
+Un `FormularioPaciente` también sirve, porque hereda de `SignosVitales`. Cada
+valor fuera de rango fisiológico se informa en `fuera_de_rango` como un
+`DatoFueraDeRango` (campo, valor, mínimo y máximo), y pone `valido` en `False`.
 
 ---
 

@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TypedDict
 
-from tp_mod6.contratos import CampoVital, SignosVitales
+from tp_mod6.contratos import CampoVital, DatoFueraDeRango, SignosVitales
 
 from . import config
 from .diagnostico.predictor import predecir_diagnostico
@@ -30,7 +30,7 @@ class Resultado(TypedDict):
     prob: float
     valido: bool
     faltantes: list[CampoVital]
-    fuera: list[str]
+    fuera: list[DatoFueraDeRango]
     dx_top: str
     confianza: float
 
@@ -106,7 +106,7 @@ CASOS: list[Caso] = [
         entrada=_GRAVE.model_copy(update={"temperatura": 65}),  # fuera de rango fisiológico
         esperado="valido=False y 'temperatura' listada en fuera_de_rango",
         check=lambda r: (not r["valido"])
-        and any("temperatura" in s for s in r["fuera"]),
+        and any(d.campo == "temperatura" for d in r["fuera"]),
     ),
     Caso(
         id="discriminacion_acv",
@@ -138,7 +138,8 @@ def _observado(r: Resultado) -> str:
     if r["faltantes"]:
         out += f", faltan={r['faltantes']}"
     if r["fuera"]:
-        out += f", valido={r['valido']}, fuera={r['fuera']}"
+        fuera = [f"{d.campo}={d.valor:g} (rango {d.minimo:g}-{d.maximo:g})" for d in r["fuera"]]
+        out += f", valido={r['valido']}, fuera={fuera}"
     return out
 
 

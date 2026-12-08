@@ -13,7 +13,7 @@ from typing import Any
 import joblib
 import pandas as pd
 
-from tp_mod6.contratos import CampoVital, Diagnostico, PrediccionDiagnostico, SignosVitales
+from tp_mod6.contratos import CampoVital, DatoFueraDeRango, Diagnostico, PrediccionDiagnostico, SignosVitales
 
 from ..explicacion import Explicacion, explicar
 from . import config
@@ -43,17 +43,17 @@ def _valores(signos: SignosVitales) -> dict[str, float]:
     }
 
 
-def _validar(valores: dict[str, float]) -> tuple[list[CampoVital], list[str]]:
+def _validar(valores: dict[str, float]) -> tuple[list[CampoVital], list[DatoFueraDeRango]]:
     faltantes: list[CampoVital] = []
-    fuera: list[str] = []
+    fuera: list[DatoFueraDeRango] = []
     for col in config.MODEL_FEATURES:
         amigable = config.MODEL_TO_UI[col]
         if col not in valores:
             faltantes.append(amigable)
             continue
-        lo, hi = config.RANGOS.get(col, (float("-inf"), float("inf")))
+        lo, hi = config.RANGOS[col]
         if not (lo <= valores[col] <= hi):
-            fuera.append(f"{amigable}={valores[col]} (rango {lo}-{hi})")
+            fuera.append(DatoFueraDeRango(campo=amigable, valor=valores[col], minimo=lo, maximo=hi))
     return faltantes, fuera
 
 

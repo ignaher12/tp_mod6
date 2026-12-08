@@ -77,7 +77,8 @@ Además del clasificador de diagnóstico, la parte del modelo incluye un segundo
 `predecir_diagnostico()` devuelve un `PrediccionDiagnostico`, definido en `contratos.py`:
 
 - `probabilidades`: la probabilidad de cada una de las 4 clases, con `Diagnostico` como clave.
-- `features_faltantes` y `fuera_de_rango`: los datos del formulario que faltaron o que tienen valores imposibles.
+- `features_faltantes`: los datos del formulario que faltaron, como `CampoVital`.
+- `fuera_de_rango`: los datos con valores imposibles, cada uno un `DatoFueraDeRango` con el campo, el valor y el rango válido.
 - `prediccion`, `confianza` y `valido` se calculan a partir de los campos anteriores: la clase más probable, su probabilidad, y si todos los datos están dentro de rango.
 - `diagnosticos_a_buscar()` devuelve las enfermedades que el RAG tiene que buscar (sección 5.3).
 
@@ -295,6 +296,7 @@ Cada endpoint declara su pedido y su respuesta con modelos de Pydantic, y FastAP
 - **La respuesta reusa los tipos existentes** en vez de copiarlos a diccionarios: los antecedentes son `NotaRecuperada` y cada nota trae su `Nota` completa. La página traduce los valores de `Diagnostico` a nombres con la tabla que manda `GET /api/sistema`.
 - **`predecir_riesgo()` devuelve un `PrediccionRiesgo`.** Antes devolvía un diccionario, y quien lo leía tenía que suponer el tipo de cada valor (el benchmark usaba `cast`). Ahora Pyrefly revisa cada lectura.
 - **Los predictores reciben `SignosVitales`, no un diccionario.** Antes recibían un `dict[str, object]`: aceptaban claves amigables o nombres de columna, y una clave mal escrita se tomaba como dato faltante sin avisar. Con `SignosVitales`, Pyrefly marca un nombre mal escrito o un valor de otro tipo en quien llama. Adentro, cada predictor lee los valores con `SignosVitales.valores()` y los pasa a columnas del modelo con `UI_TO_MODEL`, sin pasar por un diccionario sin tipo. Se borró `FormularioPaciente.datos_modelo()`.
+- **Cada dato fuera de rango es un `DatoFueraDeRango`, no un texto.** Antes era un texto como `"temperatura=65.0 (rango 25-45)"`, y la página lo cortaba en el `=` para saber el campo. Ahora trae `campo`, `valor`, `minimo` y `maximo`: la página los lee directo y el benchmark compara `campo == "temperatura"`. Lo que ve el usuario no cambió.
 - **El nombre de un signo vital es un tipo, `CampoVital`.** Es un `Literal` con los 11 nombres. Lo usan `features_faltantes`, `DatoFueraDeRango.campo`, `Aporte.campo`, los mapas `UI_TO_MODEL` y los rangos que manda `GET /api/sistema`. Un test comprueba que `CampoVital` y los campos de `SignosVitales` son los mismos.
 
 ## 11. Pendientes
