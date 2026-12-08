@@ -46,5 +46,11 @@
 
   {"id_nota": "N039", "id_paciente": "P008", "fecha": "2018-07-23", "texto": "Caída jugando al fútbol con apoyo de la mano izquierda. Rx: fractura de radio distal sin desplazamiento. Yeso antebraquiopalmar por 6 semanas.", "diagnostico": "Fractura de radio distal"},
   {"id_nota": "N040", "id_paciente": "P008", "fecha": "2022-04-12", "texto": "Solicita apto físico para el gimnasio. Asintomático. ECG normal, examen físico normal. Se otorga apto."},
-  {"id_nota": "N041", "id_paciente": "P008", "fecha": "2024-10-05", "texto": "Pápulas y pústulas en espalda y hombros. Se indica gel de peróxido de benzoilo al 5 % por la noche.", "diagnostico": "Acné vulgar"}
+  {"id_nota": "N041", "id_paciente": "P008", "fecha": "2024-10-05", "texto": "Pápulas y pústulas en espalda y hombros. Se indica gel de peróxido de benzoilo al 5 % por la noche.", "diagnostico": "Acné vulgar"},
+  {"id_nota": "N042", "id_paciente": "P009", "fecha": "2016-05-10", "texto": "Control de presión arterial. 132/80 con losartán 50 mg/día. Buena adherencia. Se mantiene el tratamiento.", "diagnostico": "Hipertensión arterial"},
+  {"id_nota": "N043", "id_paciente": "P009", "fecha": "2022-08-14", "texto": "Ingresa por fiebre de 39 °C, tos productiva y disnea. SatO2 89 %. Rx de tórax: consolidación bilateral en bases. Internación 6 días con ceftriaxona endovenosa. Alta con buena evolución.", "diagnostico": "Neumonía adquirida en la comunidad"},
+  {"id_nota": "N044", "id_paciente": "P009", "fecha": "2023-03-02", "texto": "La hija refiere que se atraganta con los líquidos. Videodeglución: aspiración leve con líquidos finos. Se indica espesante y comer sentada.", "diagnostico": "Disfagia orofaríngea"},
+  {"id_nota": "N045", "id_paciente": "P009", "fecha": "2024-06-20", "texto": "Disminución de la visión en ojo derecho. Catarata nuclear. Se deriva a oftalmología para cirugía.", "diagnostico": "Catarata"},
+  {"id_nota": "N046", "id_paciente": "P009", "fecha": "2025-09-11", "texto": "Fiebre de 38,3 °C y tos con expectoración de 3 días. Crepitantes en base izquierda. Se indica amoxicilina-clavulánico 875/125 mg cada 12 h por 7 días."},
+  {"id_nota": "N047", "id_paciente": "P009", "fecha": "2025-12-01", "texto": "Control por olvidos frecuentes. MMSE 24/30. Deterioro cognitivo leve. Se indica estimulación cognitiva y control en 6 meses.", "diagnostico": "Deterioro cognitivo leve"}
 ]

@@ -25,7 +25,7 @@ Desde la raíz del repo (`tp_mod6/`):
 uv run python demo/server.py
 ```
 
-Al arrancar, el servidor calcula el embedding de las 41 notas de `data/notas.json`.
+Al arrancar, el servidor calcula el embedding de las 47 notas de `data/notas.json`.
 Tarda unos segundos. Si Ollama no está corriendo, el servidor no arranca.
 
 Luego abrir en el navegador:
@@ -38,7 +38,7 @@ Luego abrir en el navegador:
 
 ## Flujo
 
-1. La página pide los pacientes de prueba (P001 a P008, `data/pacientes.json`) y
+1. La página pide los pacientes de prueba (P001 a P009, `data/pacientes.json`) y
    los pone en la **sala de llegada**, con su nombre.
 2. "Llamar al siguiente" lo pasa al **mostrador** con el formulario prellenado y
    editable: el motivo de consulta y los signos vitales. El motivo es obligatorio.

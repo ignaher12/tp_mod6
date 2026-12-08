@@ -190,8 +190,8 @@ Los datos inventados están en `data/` y se cargan con las funciones de `src/tp_
 
 | Archivo | Contenido | Función |
 |---|---|---|
-| `pacientes.json` | 8 formularios, P001 a P008 | `cargar_pacientes()` |
-| `notas.json` | 41 notas clínicas, N001 a N041 | `cargar_notas()` |
+| `pacientes.json` | 9 formularios, P001 a P009 | `cargar_pacientes()` |
+| `notas.json` | 47 notas clínicas, N001 a N047 | `cargar_notas()` |
 | `casos_prueba.json` | Para cada paciente, el diagnóstico esperado y las notas que la búsqueda debería encontrar | `cargar_casos()` |
 
 | Paciente | Diagnóstico esperado | Notas | Relevantes |
@@ -204,10 +204,12 @@ Los datos inventados están en `data/` y se cargan con las funciones de `src/tp_
 | P006 | ACV | 4 | Fibrilación auricular sin anticoagular, colesterol alto |
 | P007 | Ninguna | 5 | Dos episodios anteriores de lumbalgia, el mismo motivo de la consulta actual |
 | P008 | Ninguna | 3 | Ninguna |
+| P009 | Neumonía | 6 | Neumonía anterior con internación, disfagia con aspiración, un episodio reciente tratado con antibiótico que no se nombra, deterioro cognitivo previo |
 
 **Decisiones:**
 
-- **Dos pacientes por clase.** Alcanza para mostrar cada caso de la consigna, y los datos se pueden escribir y revisar a mano.
+- **Dos pacientes por clase, más un caso grave.** Dos por clase alcanza para mostrar cada caso de la consigna, y los datos se pueden escribir y revisar a mano. P009 se agregó para que la demo tenga un paciente con triaje ROJO: con los primeros 8, el modelo de triaje no le daba riesgo alto a ninguno. Es una mujer de 84 años con neumonía grave (saturación 87 %, presión 86/50, Glasgow 13). El triaje le da 0,58 y el diagnóstico, neumonía con 0,99.
+- **En P009, el deterioro cognitivo previo cuenta como relevante.** La familia consulta porque hoy está confundida. Para interpretar esa confusión, el médico necesita saber que ya tenía un deterioro leve. La búsqueda la encuentra por el motivo de consulta (0,37).
 - **Los signos vitales se eligieron para que el modelo prediga la clase esperada.** Se tomaron valores típicos de cada clase según las distribuciones del modelo (`DISTRIBUCIONES` en la configuración del diagnóstico) y se comprobó con `predecir_diagnostico()`. Las confianzas van de 0,77 a 0,94. Un test vuelve a comprobarlo, para detectar si un cambio en el modelo cambia las predicciones.
 - **El motivo de consulta está escrito como lo diría el paciente**, sin palabras técnicas ("me falta el aire cuando camino media cuadra"). Las notas, en cambio, usan el lenguaje del médico. Así la búsqueda por motivo tiene que unir los dos lenguajes, como pasaría en la realidad.
 - **Las notas mezclan antecedentes relevantes con consultas que no tienen relación** (lumbalgia, vacunas, dermatología, controles). Si todas las notas fueran relevantes, la búsqueda no tendría nada que separar.
@@ -220,7 +222,7 @@ Los datos inventados están en `data/` y se cargan con las funciones de `src/tp_
 
 ## 9. Página de demostración
 
-La página `demo/triaje.html` y su servidor, `demo/server.py`, juntan las dos partes. Se elige uno de los 8 pacientes de prueba, se revisa su formulario y, al confirmar, la página muestra el triaje, las probabilidades de cada diagnóstico y los antecedentes encontrados. Todavía no arma el resumen para el médico: eso lo va a hacer el agente. Cómo levantarla y el formato de la API están en el [README de la demo](../demo/README.md).
+La página `demo/triaje.html` y su servidor, `demo/server.py`, juntan las dos partes. Se elige uno de los 9 pacientes de prueba, se revisa su formulario y, al confirmar, la página muestra el triaje, las probabilidades de cada diagnóstico y los antecedentes encontrados. Todavía no arma el resumen para el médico: eso lo va a hacer el agente. Cómo levantarla y el formato de la API están en el [README de la demo](../demo/README.md).
 
 ```mermaid
 flowchart LR
@@ -242,7 +244,7 @@ flowchart LR
 - **Un solo pedido devuelve triaje, diagnóstico y antecedentes.** La búsqueda necesita los diagnósticos que predice el modelo, así que las tres cosas se calculan juntas en el servidor.
 - **El índice de notas se arma una vez, al arrancar el servidor.** Calcular el embedding de las 41 notas tarda unos segundos. Hacerlo en cada pedido haría lenta la página.
 - **Los antecedentes se muestran como notas citadas.** Cada nota aparece con su ID y su fecha ("N002 · 2023-07-03"), igual que las va a citar el resumen. También se muestra su diagnóstico, si tiene, y qué búsqueda la encontró, con el nombre para mostrar ("Motivo de consulta", "Neumonía"). El texto de la nota se despliega al tocarla, para que el panel no quede largo.
-- **`PUNTAJE_MINIMO` provisorio de 0,35** (en `demo/server.py`). En los casos de prueba, con `k=4`, las notas relevantes sacan al menos 0,383 y las irrelevantes como mucho 0,330. Con 0,35 la página devuelve exactamente las notas marcadas en `casos_prueba.json` para los 8 pacientes, y ninguna para P008. Se midió con 8 pacientes, así que es un valor para la demo. Se vuelve a revisar al diseñar el agente.
+- **`PUNTAJE_MINIMO` provisorio de 0,35** (en `demo/server.py`). En los casos de prueba, con `k=4`, las notas relevantes sacan al menos 0,370 y las irrelevantes como mucho 0,330. Con 0,35 la página devuelve exactamente las notas marcadas en `casos_prueba.json` para los 9 pacientes, y ninguna para P008. Se midió con pocos pacientes, así que es un valor para la demo. Se vuelve a revisar al diseñar el agente.
 
 ## 10. Pendientes
 

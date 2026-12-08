@@ -69,5 +69,14 @@
     "edad": 29, "sexo": 1,
     "frecuencia_cardiaca": 82, "temperatura": 37.3,
     "saturacion_o2": 98, "presion_sistolica": 120, "presion_diastolica": 76, "glasgow": 15
+  },
+  {
+    "id_paciente": "P009",
+    "nombre": "Elena Suárez",
+    "motivo_consulta": "Mi mamá tiene fiebre alta y tos desde hace dos días. Hoy está confundida, respira muy rápido y casi no comió.",
+    "edad": 84, "sexo": 0,
+    "frecuencia_cardiaca": 124, "temperatura": 39.2, "frecuencia_respiratoria": 32,
+    "saturacion_o2": 87, "presion_sistolica": 86, "presion_diastolica": 50, "glasgow": 13,
+    "glucemia": 176, "peso": 58
   }
 ]

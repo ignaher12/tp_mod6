@@ -6,5 +6,6 @@
   {"id_paciente": "P005", "diagnostico_esperado": "acv", "notas_relevantes": ["N025", "N026", "N028"]},
   {"id_paciente": "P006", "diagnostico_esperado": "acv", "notas_relevantes": ["N030", "N032"]},
   {"id_paciente": "P007", "diagnostico_esperado": "ninguna", "notas_relevantes": ["N034", "N036"]},
-  {"id_paciente": "P008", "diagnostico_esperado": "ninguna", "notas_relevantes": []}
+  {"id_paciente": "P008", "diagnostico_esperado": "ninguna", "notas_relevantes": []},
+  {"id_paciente": "P009", "diagnostico_esperado": "neumonia", "notas_relevantes": ["N043", "N044", "N046", "N047"]}
 ]
