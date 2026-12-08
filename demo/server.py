@@ -25,6 +25,8 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from tp_mod6.agente.estado import BorradorFormulario, Respuestas
+from tp_mod6.agente.grafo import Agente, Recursos, Salida, crear_llm
 from tp_mod6.contratos import (
     PROBABILIDAD_MINIMA_BUSQUEDA,
     CampoVital,
@@ -176,6 +178,11 @@ SISTEMA = Sistema(
     ),
 )
 EVALUACION = evaluar(INDICE, RERANKER)
+AGENTE = Agente(
+    Recursos(
+        indice=INDICE, notas={n.id_nota: n for n in NOTAS}, reranker=RERANKER, llm=crear_llm()
+    )
+)
 
 app = FastAPI(
     title="Sala de Triaje · API",
@@ -274,6 +281,22 @@ def predecir(form: FormularioPaciente) -> Resultado:
             reranker=ms_reranker,
         ),
     )
+
+
+@app.post("/api/agente")
+def agente(borrador: BorradorFormulario) -> Salida:
+    """Corre el agente: valida, corre los modelos, busca antecedentes y arma el resumen.
+
+    Si falta el motivo o hay un dato imposible, devuelve `estado = "pausado"` con las preguntas;
+    se sigue con `POST /api/agente/{id_consulta}/reanudar`. Tarda decenas de segundos (el LLM).
+    """
+    return AGENTE.iniciar(borrador)
+
+
+@app.post("/api/agente/{id_consulta}/reanudar")
+def reanudar_agente(id_consulta: str, respuestas: Respuestas) -> Salida:
+    """Sigue una consulta pausada con las respuestas del paciente."""
+    return AGENTE.reanudar(id_consulta, respuestas)
 
 
 def main() -> None:

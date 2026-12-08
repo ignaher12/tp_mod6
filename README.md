@@ -14,6 +14,7 @@ El RAG calcula los embeddings en la computadora con [Ollama](https://ollama.com/
 
 ```bash
 ollama pull qwen3-embedding:4b
+ollama pull qwen3:8b             # el LLM del agente (5,2 GB)
 ```
 
 La búsqueda también usa un reranker local, `Qwen/Qwen3-Reranker-0.6B`. No hay que
@@ -52,7 +53,10 @@ Caso exitoso: llamar al paciente #1 (Héctor, P001) y confirmar → banda
 El paso "Reranker" muestra que descartó la fisura de costilla (N051).
 Caso problemático: editar su temperatura a `65` → el sistema marca el valor
 fuera de rango (`valido=false`). Caso sin antecedentes: el paciente #8 (Tomás,
-P008). Más detalle en [demo/README.md](demo/README.md).
+P008). El paso 7 muestra el resumen para el médico que arma el agente: tarda de
+15 a 30 segundos, porque el LLM corre en la computadora. Con la temperatura en 65, el
+agente se detiene y pregunta el valor correcto. Más detalle en
+[demo/README.md](demo/README.md).
 
 ## Tests y evaluación
 
@@ -61,10 +65,25 @@ uv run pytest                               # 5 casos de validación + guardas d
 uv run python -m tp_mod6.modelo.benchmark   # regenera docs/benchmark_resultados.md
 uv run python scripts/graficos_eval.py      # regenera los gráficos de docs/img/
 uv run python -m tp_mod6.rag.evaluacion     # búsqueda de antecedentes, sin y con reranker
+uv run python -m tp_mod6.agente.benchmark   # benchmark del agente: regenera docs/benchmark_agente.md
 ```
 
-Evaluación documentada en [docs/benchmark_resultados.md](docs/benchmark_resultados.md)
-e [docs/informe_modelo.md](docs/informe_modelo.md).
+El benchmark del agente corre el agente completo sobre 6 casos (unos 3 minutos) y
+necesita Ollama con `qwen3-embedding:4b` y `qwen3:8b`. Usa un modelo de OpenAI como
+juez (`gpt-6.1-terra`; se cambia con la variable `JUEZ_MODELO`). Para el juez, crear
+un archivo `.env` en la raíz con la clave (está en `.gitignore`, nunca se sube):
+
+```bash
+OPENAI_API_KEY=...
+```
+
+Sin la clave, el benchmark corre igual todos los chequeos automáticos y marca al
+juez como "no ejecutado (falta OPENAI_API_KEY)". Las notas que se mandan al juez son
+simuladas.
+
+Evaluación documentada en [docs/benchmark_resultados.md](docs/benchmark_resultados.md),
+[docs/informe_modelo.md](docs/informe_modelo.md) y, la del agente, en
+[docs/benchmark_agente.md](docs/benchmark_agente.md).
 
 ## Integración con el RAG
 
@@ -92,8 +111,9 @@ buscar_antecedentes(
   20 %, de más a menos probable, sin incluir `NINGUNA`. Es la entrada del RAG.
 - `predecir(signos)` devuelve triaje + diagnóstico juntos (lo que consume el agente).
 
-La demo muestra el triaje, el diagnóstico y los antecedentes de cada paciente.
-Falta el resumen para el médico, que va a armar el agente.
+La demo muestra el triaje, el diagnóstico, los antecedentes y el resumen para el
+médico que arma el agente (`src/tp_mod6/agente/`, ver
+[docs/diseno.md](docs/diseno.md#11-agente)).
 
 ## Organización
 
@@ -101,6 +121,7 @@ Falta el resumen para el médico, que va a armar el agente.
 |---|---|---|
 | `src/tp_mod6/modelo/` | Modelo de predicción (`predecir()`) | Modelo |
 | `src/tp_mod6/rag/` | Búsqueda de antecedentes (`buscar_antecedentes()`) | RAG |
+| `src/tp_mod6/agente/` | Agente: grafo de LangGraph que arma el resumen | Ambos |
 | `data/` | Datos simulados compartidos (pacientes, notas clínicas) | Ambos |
 | `artefactos/` | Modelo entrenado, índices. No se sube a git | Cada uno localmente |
 

@@ -280,6 +280,31 @@ table.t{width:100%;border-collapse:collapse;font-size:.82rem}
 .t tr.best td{background:color-mix(in srgb,var(--accent) 9%,transparent)}
 .scroll{overflow-x:auto}
 
+/* paso 7: resumen del agente */
+.tag.agente{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.sec{border-left:4px solid var(--border);border-radius:0 10px 10px 0;padding:8px 12px;background:var(--surface-2)}
+.sec h4{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sec.decl{border-left-color:var(--muted)}
+.sec.mod{border-left-color:var(--ml);background:var(--ml-bg)}
+.sec.ant{border-left-color:var(--rag);background:var(--rag-bg)}
+.sec.falta{border-left-color:var(--amarillo);background:var(--amarillo-bg)}
+.sec p{margin:0}
+.sec ul{margin:4px 0 0;padding-left:18px}
+.origen{font-size:.62rem;font-weight:600;text-transform:none;letter-spacing:0;color:var(--muted)}
+.citar{border:none;background:none;padding:0;font:inherit;font-weight:700;color:var(--rag);cursor:pointer;text-decoration:underline dotted}
+.nota.flash{outline:2px solid var(--rag)}
+.carga{display:flex;align-items:center;gap:10px}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--border);border-top-color:var(--accent);animation:gira 0.9s linear infinite;flex:none}
+@keyframes gira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.preg{border:1px solid var(--amarillo);background:var(--amarillo-bg);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.preg .field input,.preg .field textarea{background:var(--surface)}
+.preg .field label{text-transform:none;letter-spacing:0;font-size:.84rem;color:var(--fg)}
+.traza{display:flex;flex-direction:column;gap:6px;margin:0;padding-left:20px}
+.traza li{font-size:.8rem}
+.traza q{font-style:italic;color:var(--muted)}
+.chk{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:.8rem}
+
 footer{margin-top:20px;font-size:.78rem;color:var(--muted);line-height:1.6}
 footer b{color:var(--fg);font-weight:600}
 </style>
@@ -308,7 +333,7 @@ footer b{color:var(--fg);font-weight:600}
       <li><b>Recopilar y validar datos:</b> el formulario del mostrador marca el motivo obligatorio, los datos no cargados y los fuera de rango. Paso 1 de "Detrás de escena".</li>
       <li><b>Ejecutar el modelo:</b> pasos 2 y 3 (<span class="tag ml">Modelo ML</span>). Cada uno tiene una ficha con los datos, el objetivo y las métricas. Todo junto, en la pestaña <b>Evaluación</b>.</li>
       <li><b>Recuperar antecedentes:</b> pasos 4, 5 y 6 (<span class="tag rag">RAG</span>). Qué se buscó, que se buscó solo en las notas del paciente, cada nota con su ID, su fecha y su puntaje, y qué notas descartó el reranker. La comparación sin y con reranker está en la pestaña <b>Evaluación</b>.</li>
-      <li><b>Resumen para el médico:</b> paso 7, pendiente. Lo va a armar el agente.</li>
+      <li><b>Resumen para el médico:</b> paso 7 (<span class="tag agente">Agente</span>). Separa lo declarado, el resultado de los modelos y los antecedentes, cita cada nota (tocala para leerla) y lista lo que falta. "Qué decidió el agente" muestra cada búsqueda que eligió el LLM. Si falta el motivo o un dato es imposible (temperatura 65), el agente se detiene y lo pregunta.</li>
       <li><b>Extensión:</b> "¿Por qué?" en los pasos 2 y 3 explica cada predicción. La ficha del triaje compara el recall de mujeres y hombres.</li>
     </ol>
   </details>
@@ -511,9 +536,9 @@ function leerForm(){
 }
 
 /* ---------- detrás de escena ---------- */
-const TAGS={form:'<span class="tag form">Formulario</span>',ml:'<span class="tag ml">Modelo ML</span>',rag:'<span class="tag rag">RAG</span>',pend:'<span class="tag pend">Agente · pendiente</span>'};
+const TAGS={form:'<span class="tag form">Formulario</span>',ml:'<span class="tag ml">Modelo ML</span>',rag:'<span class="tag rag">RAG</span>',pend:'<span class="tag pend">Agente · pendiente</span>',agente:'<span class="tag agente">Agente</span>'};
 function step(n,titulo,tag,resultado,ms,detalle,clase=""){
-  const tiempo=ms==null?"":ms<0.1?"<0,1 ms":`${num(ms,ms<10?1:0)} ms`;
+  const tiempo=ms==null?"":ms<0.1?"<0,1 ms":ms>=1000?`${num(ms/1000,1)} s`:`${num(ms,ms<10?1:0)} ms`;
   const cab=`<span class="sn">${n}</span><div><div class="st">${titulo} ${TAGS[tag]}</div><div class="sr">${resultado}</div></div>
     <span class="ms tnum">${tiempo}${detalle?'<span class="car">▸</span>':""}</span>`;
   return detalle?`<details class="step ${clase}"><summary class="cab">${cab}</summary><div class="sd">${detalle}</div></details>`
@@ -567,7 +592,7 @@ function pasosVacios(){
     ${step(4,"Qué se busca y por qué","rag","El motivo, más cada enfermedad probable.",null,"","empty")}
     ${step(5,"Búsqueda en el historial","rag","Solo entre las notas de ese paciente.",null,"","empty")}
     ${step(6,"Reranker","rag","Descarta las notas que no son relevantes para la consulta.",null,"","empty")}
-    ${step(7,"Resumen para el médico","pend","Lo va a armar el agente (en diseño).",null,"","pending empty")}</div>`;
+    ${step(7,"Resumen para el médico","agente","Un LLM busca antecedentes; el código arma y verifica el resumen.",null,"","empty")}</div>`;
 }
 
 function renderScene(){
@@ -683,9 +708,96 @@ function renderScene(){
     ${step(4,"Qué se busca y por qué","rag",r4,ms.seleccion,d4)}
     ${step(5,"Búsqueda en el historial","rag",r5,ms.busqueda,d5)}
     ${step(6,"Reranker","rag",r6,ms.reranker,d6)}
-    ${step(7,"Resumen para el médico","pend","Pendiente: lo va a armar el agente (en diseño) con lo declarado, los modelos y las notas citadas.",null,"","pending")}
+    <div id="paso7">${paso7(e)}</div>
     </div>`;
 }
+
+/* ---------- paso 7: el agente ---------- */
+const ETIQ_CAMPO=k=>k==="motivo_consulta"?"Motivo de consulta":CAMPO[k].l;
+const TIPO_BUSQ={motivo:"Motivo de consulta",enfermedad:"Enfermedad",libre:"Texto propio del agente"};
+const msTxt=ms=>ms>=1000?`${num(ms/1000,1)} s`:`${num(ms,0)} ms`;
+function textoNota(e,id){ const n=e.res.busqueda.notas.find(x=>x.nota.id_nota===id); return n?n.nota.texto:""; }
+/* La síntesis del LLM con cada cita [N043, 2022-08-14] convertida en un botón que abre la nota. */
+function conCitas(txt){ return esc(txt).replace(/\[(N\d{3}),\s*(\d{4}-\d{2}-\d{2})\]/g,(m,id,f)=>`<button class="citar" data-cita="${id}">[${id}, ${f}]</button>`); }
+function paso7(e){
+  const a=e.agente;
+  if(!a) return step(7,"Resumen para el médico","agente","Todavía no se pidió.",null,"","empty");
+  if(a.estado==="cargando") return step(7,"Resumen para el médico","agente",
+    `<span class="carga"><span class="spin"></span><span>El agente está buscando antecedentes y armando el resumen… <span class="tnum" id="ag-reloj">${Math.round((Date.now()-a.desde)/1000)}</span> s <span class="muted">(suele tardar 15 a 40 s: el LLM corre en la computadora)</span></span></span>`,null,"");
+  if(a.estado==="error") return step(7,"Resumen para el médico","agente",`<span class="bad-t">${esc(a.mensaje)}</span>`,null,"","bad");
+  if(a.estado==="pausado"){
+    const campos=a.preguntas.map((q,i)=>q.campo==="motivo_consulta"
+      ? `<div class="field"><label for="ag-r${i}">${esc(q.texto)}</label><textarea id="ag-r${i}" data-campo="${q.campo}" rows="2"></textarea></div>`
+      : `<div class="field"><label for="ag-r${i}">${esc(q.texto)}</label><input id="ag-r${i}" data-campo="${q.campo}" type="number" inputmode="decimal" step="${CAMPO[q.campo].step}" min="${q.minimo}" max="${q.maximo}"></div>`).join("");
+    const det=`<div class="preg"><div><b>El agente se detuvo antes de correr los modelos.</b> Con este dato el resultado no sería confiable, así que se lo pregunta al paciente. El grafo de LangGraph queda en pausa (<code>interrupt</code>) y sigue desde acá con la respuesta.</div>
+      ${campos}<div><button class="primary" id="ag-responder">Responder y seguir →</button></div></div>`;
+    return `<details class="step bad" open><summary class="cab"><span class="sn">7</span><div><div class="st">Resumen para el médico ${TAGS.agente}</div><div class="sr"><span class="bad-t">El agente necesita un dato:</span> ${a.preguntas.map(q=>esc(ETIQ_CAMPO(q.campo))).join(", ")}</div></div><span class="ms"><span class="car">▸</span></span></summary><div class="sd">${det}</div></details>`;
+  }
+  // listo
+  const r=a.resumen, m=r.modelos, f=r.faltantes, v=a.verificacion;
+  const dt=Object.entries(m.probabilidades).sort((x,y)=>y[1]-x[1]);
+  const signos=CAMPOS.filter(c=>r.declarado.signos[c.k]!=null).map(c=>`${c.l} ${valorTxt(c.k,r.declarado.signos[c.k])}`).join(" · ");
+  const corr=r.declarado.correcciones.map(c=>`<li>Corrigió ${esc(ETIQ_CAMPO(c.campo))}: ${esc(c.antes)} → ${esc(c.despues)}</li>`).join("");
+  const citadas=r.antecedentes.citadas.map(n=>`<details class="nota" data-nota="${n.id_nota}"><summary><span><span class="cite tnum">${esc(n.id_nota)} · ${esc(n.fecha)}</span> · ${esc(n.diagnostico||"sin diagnóstico cargado")}</span></summary><p>${esc(textoNota(e,n.id_nota))}</p></details>`).join("");
+  const faltan=[...f.no_cargados.map(k=>`${esc(CAMPO[k].l)}: no cargado, el modelo lo estimó.`),
+    ...f.fuera_de_rango.map(o=>`${esc(CAMPO[o.campo].l)} ${valorTxt(o.campo,o.valor)}: fuera de rango (${num(o.minimo)} a ${num(o.maximo)}).`),
+    ...(f.sin_antecedentes?["No se encontraron antecedentes relevantes en el historial."]:[]),
+    ...f.verificacion.map(x=>`<span class="bad-t">Verificación fallida: ${esc(x)}</span>`)];
+  const secciones=`<div class="sec decl"><h4>1 · Lo declarado por el paciente <span class="origen">copiado del formulario</span></h4>
+      <p class="motivo" style="margin-top:2px">"${esc(r.declarado.motivo_consulta)}"</p><p class="small">${signos}</p>${corr?`<ul class="small">${corr}</ul>`:""}</div>
+    <div class="sec mod"><h4>2 · Resultado de los modelos <span class="origen">orientación, no diagnóstico · copiado de los modelos</span></h4>
+      <p>Triaje <span class="band ${m.banda}">${m.banda}</span> · puntaje <b>${Math.round(m.puntaje_triaje)}</b>/100 · probabilidad ${pct(m.probabilidad)} · prioridad ${m.prioridad}</p>
+      <p class="small">Diagnóstico: ${dt.map(([c,p],i)=>`${i===0?"<b>":""}${esc(SISTEMA.diagnosticos[c].corto)} ${pct(p)}${i===0?"</b>":""}`).join(" · ")}</p></div>
+    <div class="sec ant"><h4>3 · Antecedentes recuperados <span class="origen">síntesis del LLM · lista de notas leída del historial</span></h4>
+      <p>${conCitas(r.antecedentes.sintesis)}</p>${citadas?`<div class="notas" style="margin-top:8px">${citadas}</div>`:""}</div>
+    <div class="sec falta"><h4>4 · Información faltante</h4>${faltan.length?`<ul>${faltan.map(x=>`<li>${x}</li>`).join("")}</ul>`:"<p>Nada.</p>"}</div>`;
+  const busq=a.busquedas.map(b=>{
+    const que=b.tipo==="enfermedad"?`${TIPO_BUSQ.enfermedad}: <b>${esc(SISTEMA.diagnosticos[b.diagnostico].nombre)}</b>`:`${TIPO_BUSQ[b.tipo]}: <q>${esc(b.texto)}</q>`;
+    const dev=b.devueltas.length?b.devueltas.map(n=>`${esc(n.id_nota)} <span class="muted">(${esc(n.fecha)})</span>`).join(", "):"<span class=\"muted\">nada</span>";
+    const desc=b.descartadas.length?` · <span class="muted">el reranker descartó ${b.descartadas.map(n=>`${esc(n.id_nota)} (${dec(n.puntaje_reranker)})`).join(", ")}</span>`:"";
+    return `<li>${que}${a.intentos>1?` <span class="muted">· intento ${b.intento}</span>`:""}<br>→ volvió: ${dev}${desc} <span class="muted">· ${msTxt(b.ms)}</span></li>`;}).join("");
+  const traza=`<details class="sdet-card"><summary>Qué decidió el agente: ${a.busquedas.length} búsqueda${a.busquedas.length===1?"":"s"}</summary><div>
+      <div class="small muted" style="margin-bottom:6px">El LLM (Qwen3 8B, en la computadora) elige qué texto buscar; la herramienta solo busca en el historial de ${esc(r.nombre)}, porque el ID del paciente lo fija el código. Recibió el motivo, las probabilidades del modelo y las enfermedades que llegan al ${pct(SISTEMA.busqueda.probabilidad_minima)}. Por el nombre de una enfermedad, la herramienta usa su texto de búsqueda (paso 4) y no pasa por el reranker; por cualquier otro texto, pasa por el reranker (paso 6).</div>
+      <ol class="traza">${busq}</ol>${a.intentos>1?`<div class="small" style="margin-top:6px">La verificación encontró un problema y el agente volvió a buscar (${a.intentos} intentos).</div>`:""}</div></details>`;
+  const verif=`<details class="sdet-card"><summary>Verificación: ${v.ok?"pasó":"no pasó"}</summary><div><ul class="chk">${v.chequeos.map(c=>`<li>${c.ok?'<span class="ok">✓</span>':'<span class="bad-t">✗</span>'} ${esc(c.detalle)}</li>`).join("")}</ul>
+      <div class="small muted" style="margin-top:6px">Lo revisa código, no el LLM: cada nota citada existe, es del paciente y la devolvió una búsqueda; los números son los de los modelos; están los datos faltantes. Si una cita falla, el agente vuelve a buscar una vez.</div></div></details>`;
+  const tiempos=`<div class="small muted">Tiempo por nodo del grafo: ${a.tiempos.map(t=>`${esc(t.nodo)} ${msTxt(t.ms)}`).join(" · ")}</div>`;
+  const total=a.tiempos.reduce((s,t)=>s+t.ms,0);
+  const n=r.antecedentes.citadas.length;
+  const linea=`${n?`<b>Cita ${n} nota${n>1?"s":""}:</b> ${r.antecedentes.citadas.map(x=>esc(x.id_nota)).join(", ")}`:"<b>Sin antecedentes relevantes</b>"} · ${v.ok?'<span class="ok">verificado ✓</span>':'<span class="bad-t">verificación fallida</span>'}${f.no_cargados.length?` · <span style="color:var(--amarillo);font-weight:600">${f.no_cargados.length} dato${f.no_cargados.length>1?"s":""} faltante${f.no_cargados.length>1?"s":""}</span>`:""}`;
+  return step(7,"Resumen para el médico","agente",linea,total,`${secciones}${traza}${verif}${tiempos}`,v.ok?"":"bad");
+}
+function pintarPaso7(e){ if(selId!==e.id) return; const c=$("#paso7"); if(c) c.innerHTML=paso7(e); }
+setInterval(()=>{ const e=espera.find(x=>x.id===selId), r=$("#ag-reloj"); if(e&&e.agente&&e.agente.estado==="cargando"&&r) r.textContent=Math.round((Date.now()-e.agente.desde)/1000); },1000);
+async function pedirAgente(e,url,cuerpo){
+  e.agente={estado:"cargando",desde:Date.now()}; pintarPaso7(e);
+  try{
+    const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(cuerpo)});
+    if(!r.ok) throw new Error("el servidor respondió "+r.status);
+    const a=await r.json(); e.agente=a;
+    if(a.estado==="listo" && a.resumen.declarado.correcciones.length){
+      // el paciente corrigió datos: se vuelven a correr los pasos 1 a 6 con el formulario corregido
+      const datos={...e.datos,...a.formulario};
+      const rp=await fetch("/api/predecir",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(datos)});
+      if(rp.ok){ e.datos=datos; e.res=await rp.json();
+        espera.sort((x,y)=>y.res.triaje.prediccion.probabilidad-x.res.triaje.prediccion.probabilidad); paintStates();
+        if(selId===e.id){ renderScene(); return; } }
+    }
+  }catch(err){ e.agente={estado:"error",mensaje:"No se pudo correr el agente ("+err.message+"). ¿Está Ollama corriendo con qwen3:8b?"}; }
+  pintarPaso7(e);
+}
+$("#sc-body").addEventListener("click",ev=>{
+  const c=ev.target.closest("[data-cita]");
+  if(c){ ev.preventDefault(); const n=document.querySelector(`#paso7 details.nota[data-nota="${c.dataset.cita}"]`);
+    if(n){ n.open=true; n.scrollIntoView({block:"nearest",behavior:REDUCE?"auto":"smooth"}); n.classList.add("flash"); setTimeout(()=>n.classList.remove("flash"),1200); } return; }
+  if(ev.target.id==="ag-responder"){
+    const e=espera.find(x=>x.id===selId); if(!e||e.agente.estado!=="pausado") return;
+    const resp={signos:{}};
+    document.querySelectorAll("#paso7 [data-campo]").forEach(i=>{ const k=i.dataset.campo;
+      if(k==="motivo_consulta") resp.motivo_consulta=i.value.trim(); else resp.signos[k]=i.value===""?null:Number(i.value); });
+    pedirAgente(e,`/api/agente/${e.agente.id_consulta}/reanudar`,resp);
+  }
+});
 $("#btn-open").addEventListener("click",()=>{
   const steps=[...document.querySelectorAll("#sc-body details.step")]; const abrir=steps.some(s=>!s.open);
   steps.forEach(s=>s.open=abrir); $("#btn-open").textContent=abrir?"Cerrar todo":"Abrir todo";
@@ -742,10 +854,12 @@ async function confirmar(){
     const r=await fetch("/api/predecir",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(datos)});
     if(!r.ok) throw new Error("El servidor respondió "+r.status);
     const res=await r.json();
-    espera.push({id:actual.id,nombre:actual.nombre,descripcion:actual.descripcion,datos,res});
+    const entrada={id:actual.id,nombre:actual.nombre,descripcion:actual.descripcion,datos,res};
+    espera.push(entrada);
     espera.sort((a,b)=>b.res.triaje.prediccion.probabilidad-a.res.triaje.prediccion.probabilidad);
     selId=actual.id; actual=null;
     layout(); renderForm(); renderScene();
+    pedirAgente(entrada,"/api/agente",datos);
   }catch(err){ showError("No se pudo contactar al servidor de modelos. ¿Está corriendo? ("+err.message+")");
     btn.disabled=false; btn.textContent="Confirmar y sentar →"; }
 }

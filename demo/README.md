@@ -9,18 +9,19 @@ Además del resultado, la página muestra qué pasa detrás de escena: qué vali
 qué predijo cada modelo y por qué, qué buscó el RAG y qué notas descartó. Está
 pensada para que quien la corrija encuentre rápido cada punto de la consigna.
 
-La página todavía no arma el resumen para el médico. Eso lo va a hacer el agente,
-que no está escrito. El paso aparece como pendiente.
+El último paso es el resumen para el médico, que arma el agente
+(`src/tp_mod6/agente/`, ver `docs/diseno.md`, sección 11).
 
 ## Cómo levantarlo
 
 Hace falta:
 
 - Los dos modelos entrenados en `artefactos/` (ver `docs/clasificadores.md`).
-- Ollama corriendo, con el modelo de embeddings descargado:
+- Ollama corriendo, con el modelo de embeddings y el LLM del agente descargados:
 
 ```bash
 ollama pull qwen3-embedding:4b
+ollama pull qwen3:8b
 ```
 
 - El reranker `Qwen/Qwen3-Reranker-0.6B`. No hay que instalarlo: la primera vez que
@@ -71,7 +72,7 @@ que dice dónde ver cada punto de la consigna.
   - Glucemia y peso dicen "solo triaje", porque el modelo de diagnóstico no los usa.
     La frecuencia respiratoria dice "solo diagnóstico", porque el triaje no la usa.
 - **Detrás de escena.** Para el paciente seleccionado, siete pasos. Cada uno dice
-  qué parte del sistema es (Formulario, Modelo ML, RAG o Agente pendiente), su
+  qué parte del sistema es (Formulario, Modelo ML, RAG o Agente), su
   resultado en una línea y cuánto tardó en el servidor. Un clic abre el detalle.
   "Abrir todo" los abre todos.
   1. **Formulario validado.** Qué datos faltaron y con qué valor los estimó cada
@@ -97,7 +98,17 @@ que dice dónde ver cada punto de la consigna.
      candidatas que pasaron directo porque las encontró una búsqueda por enfermedad.
      El resultado del paso son los antecedentes, o "No se encontraron antecedentes
      relevantes".
-  7. **Resumen para el médico.** Pendiente: lo va a armar el agente.
+  7. **Resumen para el médico.** Lo arma el agente después de los pasos 1 a 6 y
+     tarda de 15 a 30 segundos (el LLM corre en la computadora): mientras tanto
+     muestra una ruedita y los segundos. Tiene 4 secciones con un color cada una:
+     lo declarado por el paciente (gris), el resultado de los modelos (violeta,
+     marcado como orientación), los antecedentes (azul: la síntesis del LLM, con
+     cada cita como botón que abre la nota) y la información faltante (amarillo).
+     "Qué decidió el agente" lista cada búsqueda que eligió el LLM y qué volvió;
+     "Verificación", cada chequeo del resumen. Si el motivo está vacío o un dato es
+     imposible (temperatura 65), el agente se detiene antes de correr los modelos y
+     el paso muestra la pregunta con un campo para contestar; al contestar, sigue y
+     la página vuelve a calcular los pasos 1 a 6 con el dato corregido.
 
 ### Evaluación
 
@@ -130,6 +141,8 @@ está en `/docs`.
 | `GET /api/sistema` | `Sistema`: la ficha de cada modelo, el rango válido de cada dato, el nombre de cada diagnóstico y la configuración de la búsqueda. |
 | `GET /api/evaluacion` | `list[ResultadoModo]`: la evaluación del RAG, sin y con reranker. Se calcula al arrancar. |
 | `POST /api/predecir` | `Resultado`, a partir de un `FormularioPaciente`. |
+| `POST /api/agente` | `Pausa` o `Listo`, a partir de un `BorradorFormulario` (como el formulario, pero acepta el motivo vacío). `Pausa` trae las preguntas; `Listo`, el resumen, la verificación, las búsquedas del agente y el tiempo de cada nodo. |
+| `POST /api/agente/{id_consulta}/reanudar` | `Pausa` o `Listo`, a partir de las `Respuestas` del paciente a una consulta pausada. |
 
 `POST /api/predecir` recibe un `FormularioPaciente` (`src/tp_mod6/contratos.py`).
 `id_paciente`, `nombre` y `motivo_consulta` son obligatorios. Los signos vitales
