@@ -275,7 +275,7 @@ def _probabilidades(d: PrediccionDiagnostico) -> str:
 
 
 def prompt_sistema(formulario: FormularioPaciente, diagnostico: PrediccionDiagnostico) -> str:
-    """Las instrucciones del agente. Ver docs/diseno.md, sección 12."""
+    """Las instrucciones del agente. Ver docs/diseno.md, sección 11."""
     a_buscar = diagnostico.diagnosticos_a_buscar()
     if a_buscar:
         enfermedades = ", ".join(d.nombre.split(" (")[0] for d in a_buscar)

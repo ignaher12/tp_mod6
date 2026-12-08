@@ -35,6 +35,9 @@ DOC = RAIZ / "docs" / "benchmark_agente.md"
 JSON = RAIZ / "artefactos" / "benchmark_agente.json"
 INICIO_REVISION, FIN_REVISION = "<!-- revision-manual:inicio -->", "<!-- revision-manual:fin -->"
 PENDIENTE = "_(pendiente: lo completa el revisor humano)_"
+_REVISION_VACIA = f"""- ¿Cada afirmación está respaldada por la nota que cita? {PENDIENTE}
+- ¿Coincide con el juez? ¿En qué no? {PENDIENTE}
+- Revisó: {PENDIENTE} · Fecha: {PENDIENTE}"""
 
 
 class Chequeo(BaseModel):
@@ -425,9 +428,7 @@ citadas, decide por su cuenta si cada afirmación está respaldada y compara con
 **Veredicto del revisor humano** (completar a mano; el benchmark no reescribe esta sección una \
 vez completada):
 
-- ¿Cada afirmación está respaldada por la nota que cita? {PENDIENTE}
-- ¿Coincide con el juez? ¿En qué no? {PENDIENTE}
-- Revisó: {PENDIENTE} · Fecha: {PENDIENTE}
+{_REVISION_VACIA}
 {FIN_REVISION}"""
 
 
@@ -439,7 +440,8 @@ def _revision_previa() -> str | None:
     if INICIO_REVISION not in texto or FIN_REVISION not in texto:
         return None
     seccion = texto[texto.index(INICIO_REVISION) : texto.index(FIN_REVISION) + len(FIN_REVISION)]
-    return None if PENDIENTE in seccion else seccion
+    # se conserva apenas el revisor completó algo, para no perder una revisión a medias
+    return seccion if seccion.count(PENDIENTE) < _REVISION_VACIA.count(PENDIENTE) else None
 
 
 def reporte(resultados: list[ResultadoCaso], corridas: dict[str, Corrida], ctx: Contexto) -> str:
@@ -477,7 +479,7 @@ def reporte(resultados: list[ResultadoCaso], corridas: dict[str, Corrida], ctx: 
     return f"""# Benchmark del agente
 
 Generado por `uv run python -m tp_mod6.agente.benchmark`. No editar a mano, salvo la sección \
-"Revisión manual". El diseño del agente está en [diseno.md](diseno.md#12-agente).
+"Revisión manual". El diseño del agente está en [diseno.md](diseno.md#11-agente).
 
 - Agente: `qwen3:8b` en Ollama, temperatura 0. Juez: `{JUEZ_MODELO}` (OpenAI).
 - Cada caso corre el agente completo: validar, modelos, búsquedas del LLM, redacción y verificación.
