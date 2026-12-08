@@ -6,20 +6,40 @@
       "brier": 0.2245,
       "pendiente_calibracion": 1.03,
       "sesgo_calibracion": 0.3235,
-      "umbral_youden_cv": 0.5191,
-      "recall": 0.6535,
-      "precision": 0.2332,
-      "marcados": 283,
-      "recall_por_sexo": {
-        "mujer": {
-          "n": 307,
-          "muertes": 53,
-          "recall": 0.6604
-        },
-        "hombre": {
-          "n": 412,
-          "muertes": 48,
-          "recall": 0.6458
+      "amarillo_o_rojo": {
+        "umbral": 0.529,
+        "recall": 0.6238,
+        "precision": 0.2368,
+        "marcados": 266,
+        "recall_por_sexo": {
+          "mujer": {
+            "n": 307,
+            "muertes": 53,
+            "recall": 0.6415
+          },
+          "hombre": {
+            "n": 412,
+            "muertes": 48,
+            "recall": 0.6042
+          }
+        }
+      },
+      "rojo": {
+        "umbral": 0.6125,
+        "recall": 0.495,
+        "precision": 0.3268,
+        "marcados": 153,
+        "recall_por_sexo": {
+          "mujer": {
+            "n": 307,
+            "muertes": 53,
+            "recall": 0.4906
+          },
+          "hombre": {
+            "n": 412,
+            "muertes": 48,
+            "recall": 0.5
+          }
         }
       }
     },
@@ -29,43 +49,126 @@
       "brier": 0.1092,
       "pendiente_calibracion": 1.169,
       "sesgo_calibracion": 0.0026,
-      "umbral_youden_cv": 0.1342,
-      "recall": 0.7426,
-      "precision": 0.2508,
-      "marcados": 299,
-      "recall_por_sexo": {
-        "mujer": {
-          "n": 307,
-          "muertes": 53,
-          "recall": 0.6981
-        },
-        "hombre": {
-          "n": 412,
-          "muertes": 48,
-          "recall": 0.7917
+      "amarillo_o_rojo": {
+        "umbral": 0.1172,
+        "recall": 0.802,
+        "precision": 0.2328,
+        "marcados": 348,
+        "recall_por_sexo": {
+          "mujer": {
+            "n": 307,
+            "muertes": 53,
+            "recall": 0.7736
+          },
+          "hombre": {
+            "n": 412,
+            "muertes": 48,
+            "recall": 0.8333
+          }
+        }
+      },
+      "rojo": {
+        "umbral": 0.1997,
+        "recall": 0.4752,
+        "precision": 0.32,
+        "marcados": 150,
+        "recall_por_sexo": {
+          "mujer": {
+            "n": 307,
+            "muertes": 53,
+            "recall": 0.4906
+          },
+          "hombre": {
+            "n": 412,
+            "muertes": 48,
+            "recall": 0.4583
+          }
         }
       }
     },
-    "final": {
+    "c17": {
       "roc_auc": 0.7276,
       "pr_auc": 0.3019,
       "brier": 0.1116,
       "pendiente_calibracion": 1.174,
       "sesgo_calibracion": 0.0019,
-      "umbral_youden_cv": 0.1432,
-      "recall": 0.6832,
-      "precision": 0.2738,
-      "marcados": 252,
-      "recall_por_sexo": {
-        "mujer": {
-          "n": 307,
-          "muertes": 53,
-          "recall": 0.6226
-        },
-        "hombre": {
-          "n": 412,
-          "muertes": 48,
-          "recall": 0.75
+      "amarillo_o_rojo": {
+        "umbral": 0.1333,
+        "recall": 0.703,
+        "precision": 0.2483,
+        "marcados": 286,
+        "recall_por_sexo": {
+          "mujer": {
+            "n": 307,
+            "muertes": 53,
+            "recall": 0.6604
+          },
+          "hombre": {
+            "n": 412,
+            "muertes": 48,
+            "recall": 0.75
+          }
+        }
+      },
+      "rojo": {
+        "umbral": 0.1935,
+        "recall": 0.4356,
+        "precision": 0.3188,
+        "marcados": 138,
+        "recall_por_sexo": {
+          "mujer": {
+            "n": 307,
+            "muertes": 53,
+            "recall": 0.4151
+          },
+          "hombre": {
+            "n": 412,
+            "muertes": 48,
+            "recall": 0.4583
+          }
+        }
+      }
+    },
+    "final": {
+      "roc_auc": 0.7275,
+      "pr_auc": 0.3034,
+      "brier": 0.1116,
+      "pendiente_calibracion": 1.18,
+      "sesgo_calibracion": 0.001,
+      "amarillo_o_rojo": {
+        "umbral": 0.1321,
+        "recall": 0.7129,
+        "precision": 0.2509,
+        "marcados": 287,
+        "recall_por_sexo": {
+          "mujer": {
+            "n": 307,
+            "muertes": 53,
+            "recall": 0.6792
+          },
+          "hombre": {
+            "n": 412,
+            "muertes": 48,
+            "recall": 0.75
+          }
+        }
+      },
+      "rojo": {
+        "umbral": 0.1922,
+        "recall": 0.4257,
+        "precision": 0.3209,
+        "marcados": 134,
+        "recall_por_sexo": {
+          "mujer": {
+            "n": 307,
+            "muertes": 53,
+            "recall": 0.4528
+          },
+          "hombre": {
+            "n": 412,
+            "muertes": 48,
+            "recall": 0.3958
+          }
         }
       }
     }
@@ -79,17 +182,25 @@
       0.6975,
       0.7955
     ],
-    "final": [
+    "c17": [
       0.6735,
       0.7794
     ],
+    "final": [
+      0.6727,
+      0.7799
+    ],
     "final_menos_base": [
-      -0.0241,
-      0.0734
+      -0.026,
+      0.0759
     ],
     "final_menos_c15": [
-      -0.0455,
-      0.006
+      -0.0487,
+      0.0092
+    ],
+    "final_menos_c17": [
+      -0.0075,
+      0.0079
     ]
   },
   "curvas_de_aprendizaje": {
@@ -193,7 +304,7 @@
         0.0198
       ]
     },
-    "final": {
+    "c17": {
       "n": [
         230,
         460,
@@ -241,6 +352,56 @@
         0.0252,
         0.0244,
         0.0236
+      ]
+    },
+    "final": {
+      "n": [
+        230,
+        460,
+        691,
+        921,
+        1152,
+        1382,
+        1612,
+        1843,
+        2073,
+        2304
+      ],
+      "auc_train": [
+        0.8083,
+        0.7651,
+        0.7617,
+        0.7515,
+        0.7473,
+        0.7299,
+        0.7285,
+        0.7268,
+        0.7222,
+        0.7161
+      ],
+      "auc_validacion": [
+        0.6414,
+        0.6581,
+        0.6671,
+        0.6736,
+        0.6834,
+        0.6841,
+        0.6891,
+        0.6905,
+        0.6901,
+        0.6932
+      ],
+      "desvio_validacion": [
+        0.0241,
+        0.0213,
+        0.0225,
+        0.0242,
+        0.0256,
+        0.0241,
+        0.0252,
+        0.0248,
+        0.0239,
+        0.0234
       ]
     }
   },
@@ -397,7 +558,7 @@
         0.025
       ]
     },
-    "final": {
+    "c17": {
       "Age": [
         0.33,
         0.022
@@ -442,7 +603,49 @@
         0.208,
         0.023
       ]
+    },
+    "final": {
+      "Age": [
+        0.332,
+        0.022
+      ],
+      "Gender": [
+        0.087,
+        0.026
+      ],
+      "HR_first": [
+        0.267,
+        0.022
+      ],
+      "Temp_first": [
+        0.175,
+        0.023
+      ],
+      "SaO2_first": [
+        0.161,
+        0.028
+      ],
+      "NISysABP_first": [
+        0.085,
+        0.018
+      ],
+      "NIDiasABP_first": [
+        0.107,
+        0.031
+      ],
+      "GCS_first": [
+        0.271,
+        0.023
+      ],
+      "Glucose_first": [
+        0.1,
+        0.017
+      ],
+      "Weight": [
+        0.203,
+        0.023
+      ]
     }
   },
-  "error_maximo_explicacion": 1.7763568394002505e-15
+  "error_maximo_explicacion": 6.661338147750939e-16
 }

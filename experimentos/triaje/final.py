@@ -82,7 +82,7 @@ def _estilo(ax: plt.Axes) -> None:
 
 def curvas_de_aprendizaje(datos: Particion) -> dict[str, dict[str, list[float]]]:
     tamanos = np.linspace(0.1, 1.0, 10)
-    fig, ax = plt.subplots(figsize=(8, 5))
+    fig, ax = plt.subplots(figsize=(8, 6))
     salida: dict[str, dict[str, list[float]]] = {}
     for id_, construir in MODELOS.items():
         curva = learning_curve(
@@ -113,7 +113,7 @@ def curvas_de_aprendizaje(datos: Particion) -> dict[str, dict[str, list[float]]]
         color=TINTA,
         fontsize=11,
     )
-    ax.legend(frameon=False, fontsize=9, loc="lower right")
+    ax.legend(frameon=False, fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2)
     _estilo(ax)
     fig.tight_layout()
     fig.savefig(IMG / "triaje_curva_aprendizaje.png", dpi=150)
