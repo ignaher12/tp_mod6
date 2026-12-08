@@ -18,7 +18,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from tp_mod6.clasificador import predecir_diagnostico, predecir_riesgo
+from tp_mod6.modelo import predecir_diagnostico, predecir_riesgo
 from tp_mod6.contratos import Diagnostico
 
 DEMO_DIR = Path(__file__).resolve().parent

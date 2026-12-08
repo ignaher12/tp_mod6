@@ -86,10 +86,10 @@ discriminación de condición. Entrada/esperado/observado/resultado en
 
 - `tests/test_benchmark.py` — verifica los 5 casos.
 - `tests/test_modelo.py` — umbrales de métricas, guarda anti-fuga (`time`), determinismo.
-- `src/tp_mod6/clasificador/benchmark.py` — genera el reporte.
-- `models/metrics.json`, `models/diagnostico_metrics.json` — métricas sobre test.
+- `src/tp_mod6/modelo/benchmark.py` — genera el reporte.
+- `artefactos/metrics.json`, `artefactos/diagnostico_metrics.json` — métricas sobre test.
 
-Reproducir: `uv run pytest` y `uv run python -m tp_mod6.clasificador.benchmark`.
+Reproducir: `uv run pytest` y `uv run python -m tp_mod6.modelo.benchmark`.
 
 ## Hallazgo concreto
 

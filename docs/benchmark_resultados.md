@@ -16,4 +16,4 @@ Resultado: **5/5 casos PASS**.
 | restriccion_incumplida | Restricción incumplida | 82, 125lpm, 65°C, 32rpm, 88%, 88sis, 13GCS | valido=False y 'temperatura' listada en fuera_de_rango | triaje=22% VERDE, dx=Neumonía (100%), valido=False, fuera=['temperatura=65.0 (rango 25-45)'] | **PASS** |
 | discriminacion_acv | Caso adicional · discriminación de condición | 77, 92lpm, 36.8°C, 20rpm, 95%, 198sis, 9GCS | HTA severa + conciencia reducida → orientación = ACV | triaje=25% VERDE, dx=Accidente cerebrovascular (ACV) (100%) | **PASS** |
 
-> La verificación es automática (aserciones sobre la salida de `predecir_riesgo` y `predecir_diagnostico`). Se reejecuta con `uv run pytest` o `uv run python -m tp_mod6.clasificador.benchmark`.
+> La verificación es automática (aserciones sobre la salida de `predecir_riesgo` y `predecir_diagnostico`). Se reejecuta con `uv run pytest` o `uv run python -m tp_mod6.modelo.benchmark`.

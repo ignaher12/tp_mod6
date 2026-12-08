@@ -33,7 +33,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[4]
 SYNTH_DIR = PROJECT_ROOT / "data" / "synthetic"
 DATASET_PATH = SYNTH_DIR / "diagnostico.csv"
 
-MODELS_DIR = PROJECT_ROOT / "models"
+MODELS_DIR = PROJECT_ROOT / "artefactos"
 MODEL_PATH = MODELS_DIR / "diagnostico_modelo.pkl"
 META_PATH = MODELS_DIR / "diagnostico_meta.json"
 METRICS_PATH = MODELS_DIR / "diagnostico_metrics.json"

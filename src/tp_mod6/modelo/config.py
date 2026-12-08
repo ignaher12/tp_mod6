@@ -16,7 +16,7 @@ DATA_DIR = PROJECT_ROOT / "data" / "raw"
 X_PATH = DATA_DIR / "X_train_2025.csv"
 Y_PATH = DATA_DIR / "y_train_2025.csv"
 
-MODELS_DIR = PROJECT_ROOT / "models"
+MODELS_DIR = PROJECT_ROOT / "artefactos"
 MODEL_PATH = MODELS_DIR / "modelo.pkl"
 META_PATH = MODELS_DIR / "modelo_meta.json"
 METRICS_PATH = MODELS_DIR / "metrics.json"

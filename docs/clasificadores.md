@@ -48,7 +48,7 @@ variable, porque resultó predictivo (ver hallazgo).
 | HistGradientBoosting (comparación) | 0.5 | 0.26 | 0.27 | 0.69 |
 
 Métrica priorizada: **recall de la clase "fallece"** (el error costoso es
-mandar a casa a alguien grave). Números exactos en `models/metrics.json`.
+mandar a casa a alguien grave). Números exactos en `artefactos/metrics.json`.
 
 ### Bandas de triaje
 A partir del umbral de Youden se definen tres bandas sobre la probabilidad:
@@ -115,8 +115,8 @@ clasificación es **no-trivial y honesta**, y las probabilidades sirven como
   treatment of acute and chronic heart failure*.
 
 Las medias y desvíos exactos por clase están en
-`src/tp_mod6/clasificador/diagnostico/config.py` (`DISTRIBUCIONES`) y se copian
-a `models/diagnostico_meta.json`.
+`src/tp_mod6/modelo/diagnostico/config.py` (`DISTRIBUCIONES`) y se copian
+a `artefactos/diagnostico_meta.json`.
 
 ### Generación
 - 3.000 muestras; proporciones: ninguna 40 %, neumonía 25 %, ACV 20 %,
@@ -137,7 +137,7 @@ Recall por clase (LR): ninguna 0.89, neumonía 0.76, ACV 0.70,
 **insuficiencia cardíaca 0.68** (la más difícil — comparte taquipnea e hipoxia
 con la neumonía y se distingue sobre todo por la ausencia de fiebre, lo cual es
 clínicamente esperable). Matriz de confusión en
-`models/diagnostico_metrics.json`.
+`artefactos/diagnostico_metrics.json`.
 
 ### Limitación
 Modelo **sintético**: válido como prueba de concepto y para demostrar el flujo,
@@ -149,7 +149,7 @@ no un diagnóstico. Toda inferencia incluye esa nota.
 ## Interfaces para el agente
 
 ```python
-from tp_mod6.clasificador import predecir_riesgo, predecir_diagnostico
+from tp_mod6.modelo import predecir_riesgo, predecir_diagnostico
 
 datos = {
     "edad": 72, "sexo": 1,
@@ -183,13 +183,13 @@ glasgow, glucemia, peso`. Las ausentes se imputan y se listan en
 #    Dataset: kaggle.com/datasets/fdemoribajolin/death-classification-icu
 
 # 2. Modelo A (triaje)
-uv run python -m tp_mod6.clasificador.train
+uv run python -m tp_mod6.modelo.train
 
 # 3. Modelo B (diagnóstico): generar dataset sintético y entrenar
-uv run python -m tp_mod6.clasificador.diagnostico.generate
-uv run python -m tp_mod6.clasificador.diagnostico.train
+uv run python -m tp_mod6.modelo.diagnostico.generate
+uv run python -m tp_mod6.modelo.diagnostico.train
 ```
 
-Salidas en `models/`: `modelo.pkl`, `modelo_meta.json`, `metrics.json`
+Salidas en `artefactos/`: `modelo.pkl`, `modelo_meta.json`, `metrics.json`
 (triaje) y `diagnostico_modelo.pkl`, `diagnostico_meta.json`,
 `diagnostico_metrics.json` (diagnóstico).

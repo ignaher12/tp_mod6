@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 
-from tp_mod6.clasificador import config
-from tp_mod6.clasificador.benchmark import evaluar
-from tp_mod6.clasificador.diagnostico import config as dcfg
+from tp_mod6.modelo import config
+from tp_mod6.modelo.benchmark import evaluar
+from tp_mod6.modelo.diagnostico import config as dcfg
 
 
 def test_sin_fuga_de_time() -> None:

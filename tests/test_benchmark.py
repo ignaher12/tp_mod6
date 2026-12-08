@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tp_mod6.clasificador.benchmark import CASOS, Caso, evaluar
+from tp_mod6.modelo.benchmark import CASOS, Caso, evaluar
 
 
 @pytest.mark.parametrize("caso", CASOS, ids=[c.id for c in CASOS])

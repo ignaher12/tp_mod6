@@ -1,9 +1,9 @@
 """Entrenamiento y evaluacion del clasificador de mortalidad (triaje).
 
 Uso:
-    uv run python -m tp_mod6.clasificador.train
+    uv run python -m tp_mod6.modelo.train
 
-Genera en models/:
+Genera en artefactos/:
     - modelo.pkl        (pipeline LogisticRegression serializado con joblib)
     - modelo_meta.json  (orden de features, umbral, bandas, mapa UI)
     - metrics.json      (metricas sobre test + comparacion + fairness)

@@ -9,7 +9,7 @@ wheels/
 # Virtual environments
 .venv
 
-# Datos crudos de Kaggle (no redistribuir; ver clasificador/README.md)
+# Datos crudos de Kaggle (no redistribuir; ver docs/clasificadores.md)
 /data/raw/
 *.zip
 

@@ -1,7 +1,7 @@
 """Generador del dataset sintetico multiclase de orientacion diagnostica.
 
 Uso:
-    uv run python -m tp_mod6.clasificador.diagnostico.generate
+    uv run python -m tp_mod6.modelo.diagnostico.generate
 
 Produce data/synthetic/diagnostico.csv con las features y la columna `condicion`.
 Las distribuciones por clase estan fundamentadas en guias clinicas (ver config).

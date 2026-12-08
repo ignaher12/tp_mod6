@@ -10,6 +10,66 @@ Requiere [uv](https://docs.astral.sh/uv/).
 uv sync
 ```
 
+## Puesta en marcha
+
+1. **Datos del modelo de triaje:** descargar el dataset de Kaggle
+   [`death-classification-icu`](https://www.kaggle.com/datasets/fdemoribajolin/death-classification-icu)
+   y descomprimir `X_train_2025.csv` e `y_train_2025.csv` en `data/raw/`.
+2. **Entrenar los modelos** (se guardan en `artefactos/`, fuera de git):
+
+   ```bash
+   uv run python -m tp_mod6.modelo.train                 # triaje (riesgo de mortalidad)
+   uv run python -m tp_mod6.modelo.diagnostico.generate  # dataset sintético de diagnóstico
+   uv run python -m tp_mod6.modelo.diagnostico.train     # orientación diagnóstica
+   ```
+
+## Correr la demo (sala de triaje)
+
+Levanta un servidor FastAPI que ejecuta los modelos reales y sirve el front:
+
+```bash
+uv run python demo/server.py
+```
+
+- **http://127.0.0.1:8000** — la sala de triaje (interfaz)
+- **http://127.0.0.1:8000/docs** — API con documentación interactiva (Swagger)
+
+Caso exitoso: llamar al paciente #2 (Carlos) y confirmar → banda **ROJO** y
+orientación **Neumonía**. Caso problemático: editar su temperatura a `65` → el
+sistema marca el valor fuera de rango (`valido=false`). Más detalle en
+[demo/README.md](demo/README.md).
+
+## Tests y evaluación
+
+```bash
+uv run pytest                               # 5 casos de validación + guardas del modelo
+uv run python -m tp_mod6.modelo.benchmark   # regenera docs/benchmark_resultados.md
+```
+
+Evaluación documentada en [docs/benchmark_resultados.md](docs/benchmark_resultados.md)
+e [docs/informe_modelo.md](docs/informe_modelo.md).
+
+## Integración con el RAG
+
+El modelo expone interfaces estables en `src/tp_mod6/modelo/`:
+
+```python
+from tp_mod6.modelo import predecir_riesgo, predecir_diagnostico, predecir
+
+predecir_diagnostico(datos)["probabilidades"]
+# {"Neumonía": .., "Insuficiencia cardíaca": ..,
+#  "Accidente cerebrovascular (ACV)": .., "Ninguna de las anteriores": ..}
+```
+
+- Las claves de `probabilidades` son los `.nombre` del enum compartido
+  `Diagnostico` (`src/tp_mod6/contratos.py`): se matchean con `Diagnostico.X.nombre`
+  sin hardcodear texto.
+- El RAG toma la condición más probable para orientar la búsqueda de notas del
+  paciente y aplica su propio umbral de confianza.
+- `predecir(datos)` devuelve triaje + diagnóstico juntos (lo que consume el agente).
+
+La demo muestra el flujo completo hasta donde se enchufa el RAG.
+
 ## Organización
 
 | Carpeta | Contenido | Responsable |

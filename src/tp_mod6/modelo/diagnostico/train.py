@@ -1,10 +1,10 @@
 """Entrenamiento del clasificador multiclase de orientacion diagnostica.
 
 Uso:
-    uv run python -m tp_mod6.clasificador.diagnostico.train
+    uv run python -m tp_mod6.modelo.diagnostico.train
 
 Requiere que exista data/synthetic/diagnostico.csv (correr generate primero).
-Genera en models/: diagnostico_modelo.pkl, diagnostico_meta.json,
+Genera en artefactos/: diagnostico_modelo.pkl, diagnostico_meta.json,
 diagnostico_metrics.json.
 """
 

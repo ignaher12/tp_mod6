@@ -5,7 +5,7 @@ incumplida y un caso extra) y, para cada uno, registra la entrada, el resultado
 esperado, la salida observada y el resultado de la validacion.
 
 Uso:
-    uv run python -m tp_mod6.clasificador.benchmark
+    uv run python -m tp_mod6.modelo.benchmark
 Genera docs/benchmark_resultados.md y lo imprime por consola.
 Los mismos casos se verifican de forma automatica en tests/test_benchmark.py.
 """
@@ -201,7 +201,7 @@ def _markdown(filas: list[dict[str, object]]) -> str:
     out.append(
         "> La verificación es automática (aserciones sobre la salida de "
         "`predecir_riesgo` y `predecir_diagnostico`). Se reejecuta con "
-        "`uv run pytest` o `uv run python -m tp_mod6.clasificador.benchmark`."
+        "`uv run pytest` o `uv run python -m tp_mod6.modelo.benchmark`."
     )
     out.append("")
     return "\n".join(out)

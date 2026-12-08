@@ -10,7 +10,7 @@ duplicada en el navegador.
 Desde la raíz del repo (`tp_mod6/`):
 
 ```bash
-# requiere los modelos entrenados en models/ (ver docs/clasificadores.md)
+# requiere los modelos entrenados en artefactos/ (ver docs/clasificadores.md)
 uv run python demo/server.py
 ```
 

@@ -21,8 +21,8 @@ def _cargar_modelo() -> tuple[Any, dict[str, Any]]:
     if not config.MODEL_PATH.exists() or not config.META_PATH.exists():
         raise FileNotFoundError(
             "Modelo de diagnostico no entrenado. Ejecutar primero:\n"
-            "  uv run python -m tp_mod6.clasificador.diagnostico.generate\n"
-            "  uv run python -m tp_mod6.clasificador.diagnostico.train"
+            "  uv run python -m tp_mod6.modelo.diagnostico.generate\n"
+            "  uv run python -m tp_mod6.modelo.diagnostico.train"
         )
     modelo = joblib.load(config.MODEL_PATH)
     with open(config.META_PATH, encoding="utf-8") as f:
