@@ -119,10 +119,12 @@ button.ghost{background:transparent}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .field label{font-size:.72rem;font-weight:600;color:var(--muted);letter-spacing:.02em;text-transform:uppercase}
 .field .unit{font-weight:400;text-transform:none;letter-spacing:0}
-.field input,.field select{font-family:var(--ff-body);font-size:.95rem;color:var(--fg);background:var(--surface);
+.field input,.field select,.field textarea{font-family:var(--ff-body);font-size:.95rem;color:var(--fg);background:var(--surface);
   border:1px solid var(--border);border-radius:9px;padding:8px 10px;width:100%}
-.field input:focus,.field select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
-.field.changed input{border-color:var(--amarillo);background:var(--amarillo-bg)}
+.field textarea{resize:vertical;line-height:1.45}
+.field.full{grid-column:1/-1}
+.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.field.changed input,.field.changed textarea{border-color:var(--amarillo);background:var(--amarillo-bg)}
 .form-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;flex-wrap:wrap}
 .hint-prefill{font-size:.78rem;color:var(--muted)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--amarillo);margin-right:5px;vertical-align:middle}
@@ -144,6 +146,18 @@ button.ghost{background:transparent}
 .bar > i{display:block;height:100%;border-radius:999px;background:var(--accent)}
 .dx .pct{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
 .notely{font-size:.72rem;color:var(--muted);margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+.ante-h{font-size:.78rem;color:var(--muted);margin-top:14px;border-top:1px solid var(--border);padding-top:10px}
+.ante-none{font-size:.8rem;color:var(--muted);margin-top:6px}
+.ante{margin-top:8px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
+.ante summary{cursor:pointer;list-style:none;padding:8px 10px;display:flex;flex-direction:column;gap:1px}
+.ante summary::-webkit-details-marker{display:none}
+.ante summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:10px}
+.ante .cite{font-size:.74rem;font-weight:700;color:var(--accent)}
+.ante .cite::before{content:"▸ "}
+.ante[open] .cite::before{content:"▾ "}
+.ante .adx{font-size:.8rem;font-weight:600}
+.ante .via{font-size:.7rem;color:var(--muted)}
+.ante p{margin:0;padding:0 10px 10px;font-size:.78rem;line-height:1.45}
 
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:16px;font-size:.78rem;color:var(--muted)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -203,30 +217,22 @@ footer b{color:var(--fg);font-weight:600}
       <div class="panel-b" id="fp-body"><div class="idle">El mostrador está libre.</div></div>
     </section>
     <section class="panel" id="detail-panel">
-      <div class="panel-h"><h2>Detalle</h2><div class="mini" id="dp-mini">Tocá a un paciente sentado para ver sus probabilidades.</div></div>
+      <div class="panel-h"><h2>Detalle</h2><div class="mini" id="dp-mini">Tocá a un paciente sentado para ver sus probabilidades y antecedentes.</div></div>
       <div class="panel-b" id="dp-body"><div class="idle">Sin paciente seleccionado.</div></div>
     </section>
   </div>
 
   <footer>
-    <b>Cómo funciona.</b> Cada paciente llega con sus signos vitales ya cargados. Al <b>llamar al siguiente</b>, camina al mostrador;
+    <b>Cómo funciona.</b> Cada paciente llega con su motivo de consulta y sus signos vitales ya cargados. Al <b>llamar al siguiente</b>, camina al mostrador;
     ahí podés corregir cualquier dato. Al <b>confirmar</b>, la página envía los datos al servidor Python, que ejecuta los modelos reales
-    de triaje y orientación diagnóstica; el paciente se va a sentar a la <b>sala de espera</b>, en el lugar que le corresponde según su riesgo
-    (los demás se reacomodan si alguien más urgente se sienta). Demo académica con datos simulados: no es una herramienta clínica.
+    de triaje y orientación diagnóstica y busca en el historial del paciente las notas clínicas relevantes; el paciente se va a sentar a la
+    <b>sala de espera</b>, en el lugar que le corresponde según su riesgo (los demás se reacomodan si alguien más urgente se sienta).
+    Demo académica con datos simulados: no es una herramienta clínica.
   </footer>
 </div>
 
 <script>
-const PACIENTES = [
-  {id:1, nombre:"Ana Rodríguez",  edad:29, sexo:0, frecuencia_cardiaca:72, temperatura:36.7, frecuencia_respiratoria:15, saturacion_o2:99, presion_sistolica:120, presion_diastolica:78, glasgow:15, glucemia:92,  peso:64},
-  {id:2, nombre:"Carlos Méndez",  edad:82, sexo:1, frecuencia_cardiaca:125,temperatura:39.1, frecuencia_respiratoria:32, saturacion_o2:88, presion_sistolica:88,  presion_diastolica:52, glasgow:13, glucemia:184, peso:70},
-  {id:3, nombre:"Marta Giuliani", edad:74, sexo:0, frecuencia_cardiaca:98, temperatura:36.9, frecuencia_respiratoria:26, saturacion_o2:91, presion_sistolica:148, presion_diastolica:90, glasgow:15, glucemia:150, peso:80},
-  {id:4, nombre:"Jorge Pereyra",  edad:68, sexo:1, frecuencia_cardiaca:84, temperatura:37.0, frecuencia_respiratoria:18, saturacion_o2:96, presion_sistolica:186, presion_diastolica:104,glasgow:11, glucemia:138, peso:82},
-  {id:5, nombre:"Lucía Ferrer",   edad:55, sexo:0, frecuencia_cardiaca:104,temperatura:38.4, frecuencia_respiratoria:24, saturacion_o2:93, presion_sistolica:118, presion_diastolica:74, glasgow:15, glucemia:128, peso:68},
-  {id:6, nombre:"Pedro Sosa",     edad:61, sexo:1, frecuencia_cardiaca:112,temperatura:36.6, frecuencia_respiratoria:28, saturacion_o2:90, presion_sistolica:100, presion_diastolica:60, glasgow:14, glucemia:262, peso:91},
-  {id:7, nombre:"Sofía Herrera",  edad:40, sexo:0, frecuencia_cardiaca:88, temperatura:37.2, frecuencia_respiratoria:18, saturacion_o2:97, presion_sistolica:125, presion_diastolica:80, glasgow:15, glucemia:110, peso:70},
-  {id:8, nombre:"Raúl Antúnez",   edad:77, sexo:1, frecuencia_cardiaca:92, temperatura:36.8, frecuencia_respiratoria:20, saturacion_o2:95, presion_sistolica:198, presion_diastolica:112,glasgow:9,  glucemia:160, peso:78},
-];
+let PACIENTES = [];           // se cargan de /api/pacientes (data/pacientes.json)
 const CAMPOS = [
   {k:"edad",l:"Edad",u:"años",step:1,min:0,max:120},
   {k:"sexo",l:"Sexo",sel:[["0","Mujer"],["1","Hombre"]]},
@@ -263,7 +269,7 @@ async function evaluar(datos){
 function makeNode(p){
   const el=document.createElement("div");
   el.className="person"; el.dataset.id=p.id;
-  el.innerHTML=`<div class="avatar-wrap"><div class="avatar">${PERSON_SVG}<span class="num tnum">${p.id}</span><span class="seat"></span></div></div>
+  el.innerHTML=`<div class="avatar-wrap"><div class="avatar">${PERSON_SVG}<span class="num tnum">${p.num}</span><span class="seat"></span></div></div>
                 <div class="pname">${esc(p.nombre.split(" ")[0])}</div>
                 <div class="plabel"></div>`;
   el.addEventListener("click",()=>{ if(el.classList.contains("seated")){ selId=p.id; renderDetail(); paintSelection(); }});
@@ -316,9 +322,11 @@ function renderForm(){
   if(!actual){ title.textContent="Mostrador"; mini.textContent="Llamá a un paciente para cargar sus datos.";
     body.innerHTML='<div class="idle">El mostrador está libre.</div>'; return; }
   title.textContent=actual.nombre;
-  mini.textContent=`Paciente #${actual.id} · ${actual.edad} años · ${sexoTxt(actual.sexo)}`;
+  mini.textContent=`Paciente ${actual.id} · ${actual.edad} años · ${sexoTxt(actual.sexo)}`;
   body.innerHTML=`<form id="form" novalidate><div class="form-grid">
-    ${CAMPOS.map(c=>{const v=actual[c.k];
+    <div class="field full"><label for="f_motivo">Motivo de consulta</label>
+      <textarea id="f_motivo" rows="3" required>${esc(actual.motivo_consulta)}</textarea></div>
+    ${CAMPOS.map(c=>{const v=actual[c.k]??"";
       if(c.sel) return `<div class="field" data-k="${c.k}"><label for="f_${c.k}">${c.l}</label>
         <select id="f_${c.k}" data-k="${c.k}">${c.sel.map(o=>`<option value="${o[0]}" ${String(v)===o[0]?'selected':''}>${o[1]}</option>`).join("")}</select></div>`;
       return `<div class="field" data-k="${c.k}"><label for="f_${c.k}">${c.l} <span class="unit">${c.u}</span></label>
@@ -329,17 +337,23 @@ function renderForm(){
       <button type="submit" class="primary" id="btn-confirm">Confirmar y sentar →</button>
     </div></form>`;
   body.querySelectorAll("[data-k]").forEach(inp=>inp.addEventListener("input",()=>{
-    inp.closest(".field").classList.toggle("changed",String(inp.value)!==String(actual[inp.dataset.k]));
+    inp.closest(".field").classList.toggle("changed",String(inp.value)!==String(actual[inp.dataset.k]??""));
   }));
+  const motivo=$("#f_motivo");
+  motivo.addEventListener("input",()=>motivo.closest(".field").classList.toggle("changed",motivo.value!==actual.motivo_consulta));
   $("#form").addEventListener("submit",e=>{e.preventDefault();confirmar();});
 }
-function leerForm(){const d={};document.querySelectorAll("#form [data-k]").forEach(i=>{d[i.dataset.k]=i.value===""?null:Number(i.value);});return d;}
+function leerForm(){
+  const d={id_paciente:actual.id,nombre:actual.nombre,motivo_consulta:$("#f_motivo").value.trim()};
+  document.querySelectorAll("#form [data-k]").forEach(i=>{d[i.dataset.k]=i.value===""?null:Number(i.value);});
+  return d;
+}
 
 /* ---- Detalle (probabilidades del seleccionado) ---- */
 function renderDetail(){
   const body=$("#dp-body"), mini=$("#dp-mini");
   const e=espera.find(x=>x.id===selId);
-  if(!e){ mini.textContent="Tocá a un paciente sentado para ver sus probabilidades.";
+  if(!e){ mini.textContent="Tocá a un paciente sentado para ver sus probabilidades y antecedentes.";
     body.innerHTML='<div class="idle">Sin paciente seleccionado.</div>'; return; }
   const rank=espera.findIndex(x=>x.id===e.id)+1;
   mini.textContent=`${e.nombre} · #${rank} en la fila`;
@@ -347,12 +361,21 @@ function renderDetail(){
       <span class="dname">${esc(d.corto||d.nombre)}</span>
       <span class="bar"><i style="width:${Math.max(2,pct(d.p))}%"></i></span>
       <span class="pct tnum">${pct(d.p)}%</span></div>`).join("");
+  const antes=e.antecedentes.length
+    ? e.antecedentes.map(a=>`<details class="ante"><summary>
+        <span class="cite tnum">${esc(a.id_nota)} · ${esc(a.fecha)}</span>
+        ${a.diagnostico?`<span class="adx">${esc(a.diagnostico)}</span>`:""}
+        <span class="via">Encontrada por: ${a.encontrada_por.map(esc).join(", ")}</span></summary>
+        <p>${esc(a.texto)}</p></details>`).join("")
+    : '<div class="ante-none">No se encontraron antecedentes relevantes en el historial del paciente.</div>';
   body.innerHTML=`<div style="display:flex;align-items:center;gap:8px">
       <span class="band ${e.banda}">${e.banda}</span><span class="mini" style="color:var(--muted);font-size:.8rem">prioridad ${e.prioridad}</span></div>
     <div class="risk"><span class="big tnum">${pct(e.prob)}%</span><span class="lbl">riesgo estimado (triaje)</span></div>
     <div class="mini" style="color:var(--muted);font-size:.78rem;margin-top:4px">Orientación diagnóstica</div>
     <div class="dx">${filas}</div>
-    <div class="notely">${esc(e.nota||"")}</div>`;
+    <div class="notely">${esc(e.nota||"")}</div>
+    <div class="ante-h">Antecedentes${e.antecedentes.length?` · ${e.antecedentes.length}`:""}</div>
+    ${antes}`;
 }
 
 /* ---- Acciones ---- */
@@ -361,11 +384,12 @@ function callNext(){ if(actual||!cola.length){updateNextBtn();return;}
 
 async function confirmar(){
   const datos=leerForm(); const btn=$("#btn-confirm");
+  if(!datos.motivo_consulta){ const m=$("#f_motivo"); m.value=""; m.reportValidity(); return; }
   btn.disabled=true; btn.textContent="Evaluando…"; clearError();
   try{
     const res=await evaluar(datos);
     espera.push({id:actual.id,nombre:actual.nombre,prob:res.triage.probabilidad,banda:res.triage.banda,
-      prioridad:res.triage.prioridad,dx:res.diagnostico.ranking,nota:res.diagnostico.nota});
+      prioridad:res.triage.prioridad,dx:res.diagnostico.ranking,nota:res.diagnostico.nota,antecedentes:res.antecedentes});
     espera.sort((a,b)=>b.prob-a.prob);
     selId=actual.id; actual=null;
     layout(); renderForm(); renderDetail();
@@ -374,7 +398,7 @@ async function confirmar(){
 }
 
 function reset(){
-  cola=PACIENTES.map(p=>({...p})); actual=null; espera=[]; selId=null; clearError();
+  cola=PACIENTES.map((p,i)=>({...p,id:p.id_paciente,num:i+1})); actual=null; espera=[]; selId=null; clearError();
   nodes.clear(); info.clear();
   $("#entrada").innerHTML=""; $("#chairs").innerHTML='<span class="hintfloor" id="chairs-hint">Las sillas están vacías. Atendé pacientes para llenarlas.</span>';
   $("#counterSpot").innerHTML='<span class="hintfloor" id="spot-hint">Nadie en el mostrador</span>';
@@ -385,7 +409,14 @@ function reset(){
 
 $("#btn-next").addEventListener("click",callNext);
 $("#btn-reset").addEventListener("click",reset);
-reset();
+async function iniciar(){
+  try{
+    const r=await fetch("/api/pacientes");
+    if(!r.ok) throw new Error("El servidor respondió "+r.status);
+    PACIENTES=await r.json(); reset();
+  }catch(err){ reset(); showError("No se pudieron cargar los pacientes. ¿Está corriendo el servidor? ("+err.message+")"); }
+}
+iniciar();
 </script>
 </body>
 </html>
