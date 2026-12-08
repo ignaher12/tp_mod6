@@ -198,7 +198,7 @@ button.link{border:none;background:none;padding:0;color:var(--accent);font-size:
 .gauge .mk{position:absolute;top:-6px;width:3px;height:24px;background:var(--fg);border-radius:2px;transform:translateX(-1px)}
 .gauge .mk b{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:.74rem;white-space:nowrap}
 .gauge .th{position:absolute;top:15px;font-size:.66rem;color:var(--muted);transform:translateX(-50%);white-space:nowrap}
-/* los umbrales pueden quedar cerca (7 % y 13 %): cada etiqueta va del lado de afuera de su marca */
+/* cada etiqueta va del lado de afuera de su marca */
 .gauge .th.a{transform:translateX(-100%);padding-right:3px}
 .gauge .th.r{transform:none;padding-left:3px}
 
@@ -605,7 +605,7 @@ function renderScene(){
   const d2=`<div><h4>Puntaje de triaje y banda</h4><div class="gauge"><span class="g1" style="width:${100/3}%"></span><span class="g2" style="width:${100/3}%"></span><span class="g3" style="flex:1"></span>
       <span class="mk" style="left:${puntaje(res.triaje)}%"><b>${pt}</b></span>
       <span class="th a" style="left:${100/3}%">33</span><span class="th r" style="left:${200/3}%">67</span></div>
-      <div class="small muted">El puntaje va de 0 a 100 y cada banda ocupa un tercio: verde hasta 33, amarillo hasta 67, rojo desde 67. Sale de reescalar la probabilidad de morir que da el modelo: ${pct(t.umbral_amarillo)} → 33, ${pct(t.umbral_rojo)} → 67 y 100 % → 100, en línea recta dentro de cada banda. <b>La probabilidad real de este paciente es ${pct(t.probabilidad)}.</b> El puntaje no es una probabilidad; sirve para leer de un vistazo dónde cae el paciente. El umbral rojo (${pct(t.umbral_rojo)}) es el que mejor equilibra sensibilidad y especificidad (índice de Youden) en los datos de entrenamiento.</div></div>
+      <div class="small muted">El puntaje va de 0 a 100 y cada banda ocupa un tercio: verde hasta 33, amarillo hasta 67, rojo desde 67. Sale de reescalar la probabilidad de morir que da el modelo: ${pct(t.umbral_amarillo)} → 33, ${pct(t.umbral_rojo)} → 67 y 100 % → 100, en línea recta dentro de cada banda. <b>La probabilidad real de este paciente es ${pct(t.probabilidad)}.</b> El puntaje no es una probabilidad; sirve para leer de un vistazo dónde cae el paciente. Los dos umbrales salen de los datos de entrenamiento: el amarillo (${pct(t.umbral_amarillo)}) es el índice de Youden, el punto que mejor equilibra sensibilidad y especificidad, y desde ahí el riesgo es mayor que el esperado; el rojo (${pct(t.umbral_rojo)}) deja arriba al 20 % de pacientes con más riesgo.</div></div>
     <div><h4>¿Por qué ${pct(t.probabilidad)}? Aporte de cada dato</h4>${aportes(t.explicacion,`→ probabilidad ${pct(t.probabilidad)}`)}</div>
     <details class="sdet-card"><summary>Ficha del modelo: datos, objetivo y métricas</summary><div>${ficha(SISTEMA.triaje)}</div></details>`;
   const r2=`Puntaje <b>${pt}</b>/100 (probabilidad ${pct(t.probabilidad)}) → <span class="band ${t.banda}">${t.banda}</span> · prioridad ${t.prioridad} · #${rank} en la sala${t.valido?"":' · <span class="bad-t">no confiable</span>'}`;

@@ -74,7 +74,10 @@ RANGOS: dict[str, tuple[float, float]] = {
     "Weight": (20, 400),
 }
 
-# --- Bandas de triaje (se completan en entrenamiento con el umbral real) --
+# --- Bandas de triaje (los umbrales se calculan al entrenar, ver train.py) -
+# AMARILLO desde el umbral de Youden; ROJO desde este percentil del riesgo fuera de pliegue del
+# entrenamiento (el 20 % de mayor riesgo).
+PERCENTIL_ROJO = 80
 # ROJO  -> prioridad 1 (mas urgente)
 # AMARILLO -> prioridad 2
 # VERDE -> prioridad 3

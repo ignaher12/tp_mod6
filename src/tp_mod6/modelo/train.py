@@ -5,7 +5,7 @@ Uso:
 
 Genera en artefactos/:
     - modelo.pkl        (pipeline de regresión logística serializado con joblib)
-    - modelo_meta.json  (orden de features, umbral, bandas, mapa UI)
+    - modelo_meta.json  (orden de features, umbrales de las bandas, mapa UI)
     - metrics.json      (metricas sobre test + comparacion + fairness)
 """
 
@@ -16,7 +16,7 @@ from typing import Literal
 import joblib
 import numpy as np
 import pandas as pd
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import (
     average_precision_score,
@@ -27,7 +27,7 @@ from sklearn.metrics import (
     roc_auc_score,
     roc_curve,
 )
-from sklearn.model_selection import cross_val_predict, train_test_split
+from sklearn.model_selection import StratifiedKFold, cross_val_predict, train_test_split
 from sklearn.pipeline import Pipeline
 
 from tp_mod6.contratos import Banda, CampoVital
@@ -46,11 +46,22 @@ class MetaTriaje(BaseModel):
     ui_to_model: dict[CampoVital, str]
     target: str
     umbral_amarillo: float
-    """Desde esta probabilidad la banda es AMARILLO. Es la mitad del rojo."""
+    """Desde esta probabilidad la banda es AMARILLO: el umbral de Youden, más riesgo que el
+    esperado."""
     umbral_rojo: float
-    """Desde esta probabilidad la banda es ROJO. Es el umbral de Youden."""
+    """Desde esta probabilidad la banda es ROJO: el percentil `config.PERCENTIL_ROJO` del riesgo,
+    el 20 % de mayor riesgo del entrenamiento."""
     banda_prioridad: dict[Banda, int]
     rangos: dict[str, tuple[float, float]]
+
+    @model_validator(mode="after")
+    def _amarillo_antes_que_rojo(self) -> "MetaTriaje":
+        if not self.umbral_amarillo < self.umbral_rojo:
+            raise ValueError(
+                f"umbral_amarillo ({self.umbral_amarillo}) debe ser menor que umbral_rojo "
+                f"({self.umbral_rojo})"
+            )
+        return self
 
 
 # --- Esquema de metrics.json -------------------------------------------------
@@ -77,8 +88,10 @@ class MetricasUmbral(BaseModel):
 
 class MetricasLR(BaseModel):
     umbral_05: MetricasUmbral
-    umbral_youden: MetricasUmbral
-    """Con el umbral de la banda roja."""
+    umbral_amarillo: MetricasUmbral
+    """Marcado = AMARILLO o ROJO."""
+    umbral_rojo: MetricasUmbral
+    """Marcado = ROJO."""
 
 
 class DatosTriaje(BaseModel):
@@ -109,18 +122,27 @@ class MetricasTriaje(BaseModel):
     aporte_tipico_lr: dict[str, float]
     """Desvío, en el entrenamiento, del aporte al logit de cada dato: cuánto mueve el puntaje de
     un paciente a otro. De mayor a menor."""
-    fairness_por_sexo_umbral_youden: dict[Literal["mujer", "hombre"], RecallSexo]
+    fairness_por_sexo_umbral_amarillo: dict[Literal["mujer", "hombre"], RecallSexo]
+    fairness_por_sexo_umbral_rojo: dict[Literal["mujer", "hombre"], RecallSexo]
 
 
-def _umbral_youden(y_true: pd.Series, proba: np.ndarray) -> float:
-    """Umbral que maximiza el indice J de Youden (tpr - fpr).
+def proba_fuera_de_pliegue(modelo: Pipeline, X: pd.DataFrame, y: pd.Series) -> np.ndarray:
+    """Probabilidad de cada paciente de `X` con un modelo que no lo vio: 5 pliegues mezclados."""
+    cv = StratifiedKFold(5, shuffle=True, random_state=config.RANDOM_STATE)
+    return cross_val_predict(modelo, X, y, cv=cv, method="predict_proba")[:, 1]
 
-    Apropiado para clases desbalanceadas: prioriza capturar la clase positiva
-    (fallece), que es el error clinicamente mas costoso.
+
+def umbrales(y: np.ndarray | pd.Series, proba: np.ndarray) -> tuple[float, float]:
+    """(amarillo, rojo) a partir de predicciones fuera de pliegue del entrenamiento.
+
+    Amarillo: el umbral de Youden (máximo de tpr - fpr), desde donde el paciente tiene más riesgo
+    que el esperado. Rojo: el percentil `config.PERCENTIL_ROJO` del riesgo, el 20 % de mayor
+    riesgo. Redondeados a 4 decimales, como quedan en `modelo_meta.json`.
     """
-    fpr, tpr, thr = roc_curve(y_true, proba)
-    j = tpr - fpr
-    return float(thr[int(np.argmax(j))])
+    fpr, tpr, thr = roc_curve(y, proba)
+    youden = float(thr[int(np.argmax(tpr - fpr))])
+    rojo = float(np.percentile(proba, config.PERCENTIL_ROJO))
+    return round(youden, 4), round(rojo, 4)
 
 
 def _metricas(y_true: pd.Series, proba: np.ndarray, umbral: float) -> MetricasUmbral:
@@ -184,17 +206,15 @@ def main() -> None:
     # --- Modelo primario: Regresion Logistica -----------------------------
     lr = construir_pipeline_triaje()
 
-    # Umbral elegido con validacion cruzada SOBRE TRAIN (sin tocar test)
-    proba_cv = cross_val_predict(
-        lr, X_train, y_train, cv=5, method="predict_proba"
-    )[:, 1]
-    umbral = _umbral_youden(y_train, proba_cv)
+    # Umbrales de las bandas con predicciones fuera de pliegue SOBRE TRAIN (sin tocar test)
+    umbral_amarillo, umbral_rojo = umbrales(y_train, proba_fuera_de_pliegue(lr, X_train, y_train))
 
     lr.fit(X_train, y_train)
     proba_test_lr = lr.predict_proba(X_test)[:, 1]
 
     met_lr_05 = _metricas(y_test, proba_test_lr, 0.5)
-    met_lr_thr = _metricas(y_test, proba_test_lr, umbral)
+    met_lr_amarillo = _metricas(y_test, proba_test_lr, umbral_amarillo)
+    met_lr_rojo = _metricas(y_test, proba_test_lr, umbral_rojo)
 
     # --- Modelo de comparacion: HistGradientBoosting (NaN nativo) ---------
     hgb = HistGradientBoostingClassifier(
@@ -203,10 +223,6 @@ def main() -> None:
     hgb.fit(X_train, y_train)
     proba_test_hgb = hgb.predict_proba(X_test)[:, 1]
     met_hgb_05 = _metricas(y_test, proba_test_hgb, 0.5)
-
-    # --- Bandas de triaje a partir del umbral ------------------------------
-    umbral_rojo = round(umbral, 4)
-    umbral_amarillo = round(umbral / 2, 4)
 
     # --- Persistencia ------------------------------------------------------
     joblib.dump(lr, config.MODEL_PATH)
@@ -233,11 +249,16 @@ def main() -> None:
         ),
         modelo_primario="LogisticRegression (splines, Glasgow por categorías, C=0.02, sin "
         "pesos por clase)",
-        logistic_regression=MetricasLR(umbral_05=met_lr_05, umbral_youden=met_lr_thr),
+        logistic_regression=MetricasLR(
+            umbral_05=met_lr_05, umbral_amarillo=met_lr_amarillo, umbral_rojo=met_lr_rojo
+        ),
         comparacion_hist_gradient_boosting=met_hgb_05,
         aporte_tipico_lr=_aporte_tipico(lr, X_train),
-        fairness_por_sexo_umbral_youden=_fairness_por_sexo(
-            X_test, y_test, proba_test_lr, umbral
+        fairness_por_sexo_umbral_amarillo=_fairness_por_sexo(
+            X_test, y_test, proba_test_lr, umbral_amarillo
+        ),
+        fairness_por_sexo_umbral_rojo=_fairness_por_sexo(
+            X_test, y_test, proba_test_lr, umbral_rojo
         ),
     )
     config.METRICS_PATH.write_text(metrics.model_dump_json(indent=2), encoding="utf-8")
@@ -246,14 +267,19 @@ def main() -> None:
     print("\n=== Regresion Logistica (test) ===")
     print(f"  Umbral 0.5    -> recall_fallece={met_lr_05.recall_fallece}  "
           f"precision={met_lr_05.precision_fallece}  AUC={met_lr_05.roc_auc}")
-    print(f"  Umbral Youden={umbral_rojo} -> recall_fallece={met_lr_thr.recall_fallece}  "
-          f"precision={met_lr_thr.precision_fallece}  f1={met_lr_thr.f1_fallece}")
+    for nombre, met in (("amarillo (Youden)", met_lr_amarillo), ("rojo (percentil 80)", met_lr_rojo)):
+        print(f"  Umbral {nombre}={met.umbral} -> recall_fallece={met.recall_fallece}  "
+              f"precision={met.precision_fallece}  f1={met.f1_fallece}")
     print(f"\n=== HistGradientBoosting (test, umbral 0.5) ===")
     print(f"  recall_fallece={met_hgb_05.recall_fallece}  "
           f"precision={met_hgb_05.precision_fallece}  AUC={met_hgb_05.roc_auc}")
-    print("\n=== Fairness (recall por sexo, umbral Youden) ===")
-    for k, v in metrics.fairness_por_sexo_umbral_youden.items():
-        print(f"  {k}: {v}")
+    for nombre, fairness in (
+        ("amarillo", metrics.fairness_por_sexo_umbral_amarillo),
+        ("rojo", metrics.fairness_por_sexo_umbral_rojo),
+    ):
+        print(f"\n=== Fairness (recall por sexo, umbral {nombre}) ===")
+        for k, v in fairness.items():
+            print(f"  {k}: {v}")
     print(f"\nDatos que más mueven el logit (desvío del aporte en train): "
           f"{list(metrics.aporte_tipico_lr.items())[:5]}")
     print(f"\nGuardado: {config.MODEL_PATH.name}, {config.META_PATH.name}, "

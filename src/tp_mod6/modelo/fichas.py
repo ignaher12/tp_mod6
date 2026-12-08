@@ -53,7 +53,8 @@ def _coma(x: float, decimales: int = 2) -> str:
 
 def ficha_triaje() -> FichaModelo:
     m = MetricasTriaje.model_validate_json(config_triaje.METRICS_PATH.read_bytes())
-    lr = m.logistic_regression.umbral_youden
+    rojo = m.logistic_regression.umbral_rojo
+    amarillo = m.logistic_regression.umbral_amarillo
     hgb = m.comparacion_hist_gradient_boosting
     ds = m.dataset
     return FichaModelo(
@@ -72,23 +73,26 @@ def ficha_triaje() -> FichaModelo:
         "bajo y también cuando es muy alto. El Glasgow se agrupa en 5 categorías (3, 4-8, 9-12, "
         "13-14 y 15), porque 3 suele ser el paciente sedado y no el más grave. Que un dato no "
         "se haya medido no suma ni resta: en terapia intensiva eso dependía de cómo se anotaba, y "
-        "el formulario siempre pide los datos. No se le da más peso a los que murieron, así la probabilidad está calibrada: de cada "
-        "100 pacientes con 20 %, mueren unos 20.",
-        evaluacion=f"Sobre los {ds.n_test} pacientes de evaluación, con el umbral de la "
-        f"banda roja ({_coma(lr.umbral)}).",
+        "el formulario siempre pide los datos. No se le da más peso a los que murieron, así la "
+        "probabilidad está calibrada: de cada 100 pacientes con 20 %, mueren unos 20.",
+        evaluacion=f"Sobre los {ds.n_test} pacientes de evaluación. Amarillo desde "
+        f"{_coma(amarillo.umbral * 100, 1)} % (umbral de Youden), rojo desde "
+        f"{_coma(rojo.umbral * 100, 1)} % (el 20 % de mayor riesgo del entrenamiento).",
         metricas=[
-            Metrica(nombre="ROC AUC", valor=lr.roc_auc,
+            Metrica(nombre="ROC AUC", valor=rojo.roc_auc,
                     ayuda="Qué tan bien pone a los que murieron por encima de los que no. "
                     "0,5 es azar."),
-            Metrica(nombre="Recall (murió)", valor=lr.recall_fallece,
+            Metrica(nombre="Recall en rojo", valor=rojo.recall_fallece,
                     ayuda="De los que murieron, qué parte quedó en rojo."),
-            Metrica(nombre="Precisión (murió)", valor=lr.precision_fallece,
+            Metrica(nombre="Precisión en rojo", valor=rojo.precision_fallece,
                     ayuda="De los que quedaron en rojo, qué parte murió."),
+            Metrica(nombre="Recall en amarillo o rojo", valor=amarillo.recall_fallece,
+                    ayuda="De los que murieron, qué parte no quedó en verde."),
         ],
-        titulo_grupos="Fairness: recall por sexo",
+        titulo_grupos="Fairness: recall en rojo por sexo",
         recall_por_grupo=[
             RecallGrupo(grupo=grupo.capitalize(), n=v.positivos_reales, recall=v.recall_fallece)
-            for grupo, v in m.fairness_por_sexo_umbral_youden.items()
+            for grupo, v in m.fairness_por_sexo_umbral_rojo.items()
         ],
         comparacion=f"Se comparó con HistGradientBoosting: ROC AUC {_coma(hgb.roc_auc)} y "
         f"recall {_coma(hgb.recall_fallece)}. Se eligió la regresión logística porque rinde "

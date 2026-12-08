@@ -173,11 +173,11 @@ def _metricas_resumen() -> str:
     lineas: list[str] = []
     try:
         m = MetricasTriaje.model_validate_json(config.METRICS_PATH.read_bytes())
-        lr = m.logistic_regression.umbral_youden
+        lr = m.logistic_regression
         lineas.append(
-            f"- **Triaje** (test): ROC-AUC {lr.roc_auc}, "
-            f"recall(fallece) {lr.recall_fallece}, "
-            f"mortalidad base {m.dataset.tasa_mortalidad}"
+            f"- **Triaje** (test): ROC-AUC {lr.umbral_rojo.roc_auc}, "
+            f"recall(fallece) en ROJO {lr.umbral_rojo.recall_fallece} y en AMARILLO o ROJO "
+            f"{lr.umbral_amarillo.recall_fallece}, mortalidad base {m.dataset.tasa_mortalidad}"
         )
     except (OSError, ValidationError):
         lineas.append("- Triaje: métricas no disponibles (entrenar el modelo).")

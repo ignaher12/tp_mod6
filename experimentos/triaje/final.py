@@ -4,11 +4,12 @@ Uso:
     uv run python -m experimentos.triaje.final
 
 1. Curvas de aprendizaje (AUC de entrenamiento y de validación según el tamaño del entrenamiento).
-2. Umbral de Youden con predicciones fuera de pliegue sobre train (cv=5, como train.py).
+2. Umbrales de las bandas con predicciones fuera de pliegue sobre train (`train.umbrales`, los
+   mismos 5 pliegues mezclados que train.py): amarillo = Youden, rojo = percentil 80 del riesgo.
 3. Estabilidad: cuánto aporta cada dato al logit en cada uno de los 25 pliegues.
-4. Prueba: ROC-AUC con IC 95 % bootstrap, PR-AUC, Brier, calibración, recall y precisión con el
-   umbral de train, recall por sexo. Es la segunda mirada a la prueba: la primera eligió c15; sacar
-   los indicadores (c17) se decidió con validación cruzada y por validez, no por la prueba.
+4. Prueba: ROC-AUC con IC 95 % bootstrap, PR-AUC, Brier, calibración, y con cada umbral recall,
+   precisión y recall por sexo. Es la tercera mirada a la prueba: la primera eligió c15; sacar los
+   indicadores (c17) y la FR (c18) se decidió con validación cruzada y por validez, no por la prueba.
 5. Comprobación de la explicación: intercepto + aportes agrupados por dato = logit del modelo.
 
 Escribe docs/img/triaje_curva_aprendizaje.png, docs/img/triaje_calibracion.png y
@@ -20,6 +21,7 @@ from __future__ import annotations
 import json
 import warnings
 from collections.abc import Callable
+from typing import TypedDict
 from pathlib import Path
 
 import matplotlib
@@ -34,16 +36,16 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
     roc_auc_score,
-    roc_curve,
 )
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
-from sklearn.model_selection import cross_val_predict, learning_curve
+from sklearn.model_selection import learning_curve
 from sklearn.pipeline import Pipeline
 
 from tp_mod6.modelo import config
 from tp_mod6.modelo.explicacion import explicar
 from tp_mod6.modelo.pipeline_triaje import construir_pipeline_triaje
+from tp_mod6.modelo.train import proba_fuera_de_pliegue, umbrales
 
 from .candidatos import INDICADORES_C15, T14, construir_pipeline_base, pipeline_aditivo
 from .protocolo import Particion, particion, pendiente_calibracion, validacion_cruzada
@@ -184,11 +186,6 @@ def estabilidad(datos: Particion) -> dict[str, dict[str, list[float]]]:
     return salida
 
 
-def _umbral_youden(y: np.ndarray, proba: np.ndarray) -> float:
-    fpr, tpr, thr = roc_curve(y, proba)
-    return float(thr[int(np.argmax(tpr - fpr))])
-
-
 def _ic_bootstrap(y: np.ndarray, probas: dict[str, np.ndarray]) -> dict[str, list[float]]:
     rng = np.random.default_rng(config.RANDOM_STATE)
     otros = [k for k in probas if k != "final"]
@@ -205,30 +202,66 @@ def _ic_bootstrap(y: np.ndarray, probas: dict[str, np.ndarray]) -> dict[str, lis
     return {k: [round(float(q), 4) for q in np.percentile(v, [2.5, 97.5])] for k, v in muestras.items()}
 
 
-def _metricas_test(
-    X_test: pd.DataFrame, y: np.ndarray, proba: np.ndarray, umbral: float
-) -> dict[str, object]:
+class RecallSexo(TypedDict):
+    n: int
+    muertes: int
+    recall: float
+
+
+class ConUmbral(TypedDict):
+    """Marcado = probabilidad >= `umbral`."""
+
+    umbral: float
+    recall: float
+    precision: float
+    marcados: int
+    recall_por_sexo: dict[str, RecallSexo]
+
+
+class MetricasTest(TypedDict):
+    roc_auc: float
+    pr_auc: float
+    brier: float
+    pendiente_calibracion: float
+    sesgo_calibracion: float
+    amarillo_o_rojo: ConUmbral
+    """Con el umbral amarillo (Youden)."""
+    rojo: ConUmbral
+    """Con el umbral rojo (percentil 80)."""
+
+
+def _con_umbral(X_test: pd.DataFrame, y: np.ndarray, proba: np.ndarray, umbral: float) -> ConUmbral:
     pred = (proba >= umbral).astype(int)
-    por_sexo: dict[str, object] = {}
+    por_sexo: dict[str, RecallSexo] = {}
     for valor, etiqueta in ((0.0, "mujer"), (1.0, "hombre")):
         m = (X_test["Gender"] == valor).to_numpy()
-        por_sexo[etiqueta] = {
-            "n": int(m.sum()),
-            "muertes": int(y[m].sum()),
-            "recall": round(float(recall_score(y[m], pred[m])), 4),
-        }
-    return {
-        "roc_auc": round(float(roc_auc_score(y, proba)), 4),
-        "pr_auc": round(float(average_precision_score(y, proba)), 4),
-        "brier": round(float(brier_score_loss(y, proba)), 4),
-        "pendiente_calibracion": round(pendiente_calibracion(y, proba), 3),
-        "sesgo_calibracion": round(float(proba.mean() - y.mean()), 4),
-        "umbral_youden_cv": round(umbral, 4),
-        "recall": round(float(recall_score(y, pred)), 4),
-        "precision": round(float(precision_score(y, pred)), 4),
-        "marcados": int(pred.sum()),
-        "recall_por_sexo": por_sexo,
-    }
+        por_sexo[etiqueta] = RecallSexo(
+            n=int(m.sum()),
+            muertes=int(y[m].sum()),
+            recall=round(float(recall_score(y[m], pred[m])), 4),
+        )
+    return ConUmbral(
+        umbral=umbral,
+        recall=round(float(recall_score(y, pred)), 4),
+        precision=round(float(precision_score(y, pred)), 4),
+        marcados=int(pred.sum()),
+        recall_por_sexo=por_sexo,
+    )
+
+
+def _metricas_test(
+    X_test: pd.DataFrame, y: np.ndarray, proba: np.ndarray, umbral: tuple[float, float]
+) -> MetricasTest:
+    amarillo, rojo = umbral
+    return MetricasTest(
+        roc_auc=round(float(roc_auc_score(y, proba)), 4),
+        pr_auc=round(float(average_precision_score(y, proba)), 4),
+        brier=round(float(brier_score_loss(y, proba)), 4),
+        pendiente_calibracion=round(pendiente_calibracion(y, proba), 3),
+        sesgo_calibracion=round(float(proba.mean() - y.mean()), 4),
+        amarillo_o_rojo=_con_umbral(X_test, y, proba, amarillo),
+        rojo=_con_umbral(X_test, y, proba, rojo),
+    )
 
 
 def comprobar_explicacion(modelo: Pipeline, X: pd.DataFrame) -> float:
@@ -252,17 +285,19 @@ def main() -> None:
     estable = estabilidad(datos)
 
     oof: dict[str, np.ndarray] = {}
-    umbrales: dict[str, float] = {}
+    corte: dict[str, tuple[float, float]] = {}
     for id_, construir in MODELOS.items():
-        oof[id_] = cross_val_predict(construir(), datos.X_train, y_tr, cv=5, method="predict_proba")[:, 1]
-        umbrales[id_] = _umbral_youden(y_tr, oof[id_])
+        oof[id_] = proba_fuera_de_pliegue(construir(), datos.X_train, datos.y_train)
+        corte[id_] = umbrales(y_tr, oof[id_])
 
-    # --- prueba (segunda mirada, ver el docstring) -----------------------------------------
+    # --- prueba (tercera mirada, ver el docstring) -----------------------------------------
     modelos = {id_: c().fit(datos.X_train, y_tr) for id_, c in MODELOS.items()}
     test = {id_: m.predict_proba(datos.X_test)[:, 1] for id_, m in modelos.items()}
+    metricas = {id_: _metricas_test(datos.X_test, y_te, test[id_], corte[id_]) for id_ in MODELOS}
+    ic = _ic_bootstrap(y_te, test)
     resultados = {
-        "test": {id_: _metricas_test(datos.X_test, y_te, test[id_], umbrales[id_]) for id_ in MODELOS},
-        "ic95_roc_auc_bootstrap": _ic_bootstrap(y_te, test),
+        "test": metricas,
+        "ic95_roc_auc_bootstrap": ic,
         "curvas_de_aprendizaje": curvas,
         "aporte_tipico_por_dato_media_desvio_25_pliegues": estable,
         "error_maximo_explicacion": comprobar_explicacion(modelos["final"], datos.X_test),
@@ -271,15 +306,17 @@ def main() -> None:
     SALIDA.write_text(json.dumps(resultados, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print(f"\nPrueba: {len(y_te)} pacientes, {int(y_te.sum())} muertes")
-    ic = resultados["ic95_roc_auc_bootstrap"]
     for id_ in MODELOS:
-        r = resultados["test"][id_]
+        r = metricas[id_]
         print(
             f"  {NOMBRES[id_]:<14} ROC-AUC {r['roc_auc']:.4f} [{ic[id_][0]:.3f}, {ic[id_][1]:.3f}]  "
-            f"PR-AUC {r['pr_auc']:.4f}  Brier {r['brier']:.4f}  pendiente {r['pendiente_calibracion']:.2f}  "
-            f"umbral {r['umbral_youden_cv']:.3f}  recall {r['recall']:.3f}  precisión {r['precision']:.3f}  "
-            f"marcados {r['marcados']}  recall por sexo {r['recall_por_sexo']}"
+            f"PR-AUC {r['pr_auc']:.4f}  Brier {r['brier']:.4f}  pendiente {r['pendiente_calibracion']:.2f}"
         )
+        for banda, b in (("amarillo_o_rojo", r["amarillo_o_rojo"]), ("rojo", r["rojo"])):
+            print(
+                f"      {banda:<16} umbral {b['umbral']:.4f}  recall {b['recall']:.3f}  "
+                f"precisión {b['precision']:.3f}  marcados {b['marcados']}  por sexo {b['recall_por_sexo']}"
+            )
     for k in MODELOS:
         if k != "final":
             print(f"  Diferencia de ROC-AUC (final - {k}), IC 95 %: {ic[f'final_menos_{k}']}")

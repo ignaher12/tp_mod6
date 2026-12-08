@@ -40,7 +40,7 @@ def test_triaje_no_usa_la_frecuencia_respiratoria() -> None:
 
 def test_metricas_triaje() -> None:
     m = MetricasTriaje.model_validate_json(config.METRICS_PATH.read_bytes())
-    thr = m.logistic_regression.umbral_youden
+    thr = m.logistic_regression.umbral_amarillo
     assert thr.roc_auc >= 0.65
     assert thr.recall_fallece >= 0.50
 

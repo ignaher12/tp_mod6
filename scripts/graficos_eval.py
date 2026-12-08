@@ -89,11 +89,11 @@ def main() -> None:
     fig.savefig(IMG / "triaje_roc.png", bbox_inches="tight")
     plt.close(fig)
 
-    # Matriz de confusion @Youden
+    # Matriz de confusion con el umbral rojo: "marcado" = banda ROJO
     pred = (proba >= thr).astype(int)
     cm = confusion_matrix(yte, pred, labels=[0, 1])
     heatmap(cm, ["Sobrevive", "Fallece"],
-            f"Triaje · matriz de confusión (umbral {thr:.2f})", "triaje_confusion.png")
+            f"Triaje · matriz de confusión (ROJO desde {thr:.2f})", "triaje_confusion.png")
 
     # ---------------- Diagnostico ----------------
     df = pd.read_csv(dcfg.DATASET_PATH)
