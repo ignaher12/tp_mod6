@@ -144,7 +144,7 @@ Sobre los antecedentes:
   valor de un diagnóstico (`"neumonia"`).
 - Una lista vacía significa que no se encontraron antecedentes relevantes.
 
-Caso exitoso: el ejemplo de arriba devuelve banda **AMARILLO** (0,29), **Neumonía** como
+Caso exitoso: el ejemplo de arriba devuelve banda **AMARILLO** (0,46), **Neumonía** como
 diagnóstico más probable y las notas N002, N004 y N001.
 
 Caso problemático (dato fuera de rango): enviar p.ej. `"temperatura":65` devuelve

@@ -70,6 +70,8 @@ El modelo es multiclase y predice una de cuatro clases, definidas en `Diagnostic
 
 Además del clasificador de diagnóstico, la parte del modelo incluye un segundo modelo, `predecir_riesgo()`, que estima el riesgo de mortalidad para ordenar la fila de pacientes. El RAG no lo usa. El detalle de los dos modelos está en [clasificadores.md](clasificadores.md) y en [informe_modelo.md](informe_modelo.md).
 
+- **El triaje completa los datos faltantes con la mediana, no con MICE.** El modelo original usaba `IterativeImputer` (MICE), que estima cada dato faltante con fórmulas lineales a partir de los demás, sin límites. En combinaciones poco comunes inventaba valores absurdos: a Héctor (P001), que respira rápido y satura bajo, le estimaba un peso de 122 kg, y de 189 kg si su frecuencia respiratoria fuera 19. Ese peso cambiaba su riesgo de 29 % a 37 %. Con la mediana (79 kg para el peso), el modelo predice igual sobre los pacientes de evaluación (AUC 0,703 contra 0,701; en validación cruzada 0,678 contra 0,674, con un desvío de 0,02) y la página puede explicar el valor usado en una frase. Se mantiene el indicador de "no se midió", porque predice la mortalidad.
+
 ### 4.1 Salida del modelo
 
 `predecir_diagnostico()` devuelve un `PrediccionDiagnostico`, definido en `contratos.py`:

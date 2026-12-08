@@ -35,16 +35,20 @@ NISysABP_first, NIDiasABP_first, GCS_first, Glucose_first, Weight`
 > correlaciona artificialmente con la muerte). Incluirla inflaría las métricas.
 
 ### Imputación
-`IterativeImputer` (MICE): estima cada vital faltante a partir de las demás,
-preservando las correlaciones. Relevante porque **FR (27,6 %) y SpO₂ (43,9 %)**
-tienen bajo llenado. Se conserva además un **indicador de "faltante"** por
+`SimpleImputer` con la **mediana** de cada vital en el entrenamiento (por ejemplo,
+79 kg para el peso). Relevante porque **FR (27,6 %) y SpO₂ (43,9 %)** tienen bajo
+llenado. Primero se usó `IterativeImputer` (MICE), que estima cada vital faltante
+a partir de las demás. Predice igual (AUC test 0,701 contra 0,703), pero sin límites
+extrapola valores absurdos en combinaciones poco comunes: para un paciente de prueba
+estimó un peso de 122 kg, y 189 kg con otra frecuencia respiratoria. Por eso se
+cambió a la mediana, que es estable y fácil de explicar. Se conserva además un **indicador de "faltante"** por
 variable, porque resultó predictivo (ver hallazgo).
 
 ### Resultados (test, 20 %)
 | Modelo | Umbral | Recall (fallece) | Precisión | ROC-AUC |
 |---|---|---|---|---|
-| Regresión Logística (primario) | 0.5 | 0.66 | 0.22 | **0.70** |
-| Regresión Logística | Youden (~0.52) | 0.62 | 0.23 | 0.70 |
+| Regresión Logística (primario) | 0.5 | 0.68 | 0.22 | **0.70** |
+| Regresión Logística | Youden (~0.52) | 0.65 | 0.23 | 0.70 |
 | HistGradientBoosting (comparación) | 0.5 | 0.26 | 0.27 | 0.69 |
 
 Métrica priorizada: **recall de la clase "fallece"** (el error costoso es
@@ -69,8 +73,8 @@ A partir del umbral de Youden se definen tres bandas sobre la probabilidad:
 La fila se ordena por `probabilidad` descendente para el ordenamiento fino.
 
 ### Fairness (extensión)
-Recall de la clase "fallece" por sexo (umbral Youden): **mujer ≈ 0.64**,
-**hombre ≈ 0.60**. Brecha pequeña; se reporta como análisis de subgrupos.
+Recall de la clase "fallece" por sexo (umbral Youden): **mujer ≈ 0.66**,
+**hombre ≈ 0.65**. Brecha pequeña; se reporta como análisis de subgrupos.
 
 ### Hallazgo concreto
 El predictor más fuerte (mayor |coef|) es **`faltante_RespRate_first`**: que

@@ -17,8 +17,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
-from sklearn.experimental import enable_iterative_imputer  # noqa: F401
-from sklearn.impute import IterativeImputer
+from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score,
@@ -38,24 +37,17 @@ from .data import cargar_datos, resumen_faltantes
 
 
 def construir_pipeline_lr() -> Pipeline:
-    """Pipeline interpretable: imputacion MICE + escalado + regresion logistica.
+    """Pipeline interpretable: imputacion por mediana + escalado + regresion logistica.
 
-    IterativeImputer (MICE) estima cada variable faltante a partir de las demas,
-    preservando las relaciones entre vitales (p.ej. FR y SpO2 a partir de HR,
-    Temp, edad). Se mantiene `add_indicator` porque el hecho de que una vital
-    no se haya medido resulto ser predictivo.
+    Cada vital faltante se reemplaza por su mediana en el entrenamiento. Se probo
+    IterativeImputer (MICE): predice igual (AUC test 0,701 contra 0,703 con mediana)
+    pero, sin limites, extrapola valores absurdos en combinaciones poco comunes (un
+    peso de 189 kg). Se mantiene `add_indicator` porque el hecho de que una vital no
+    se haya medido resulto ser predictivo.
     """
     return Pipeline(
         steps=[
-            (
-                "imputer",
-                IterativeImputer(
-                    max_iter=30,
-                    tol=1e-2,
-                    random_state=config.RANDOM_STATE,
-                    add_indicator=True,
-                ),
-            ),
+            ("imputer", SimpleImputer(strategy="median", add_indicator=True)),
             ("scaler", StandardScaler()),
             (
                 "clf",
@@ -98,7 +90,7 @@ def _metricas(y_true: pd.Series, proba: np.ndarray, umbral: float) -> dict[str, 
 
 def _importancias_lr(pipe: Pipeline) -> dict[str, float]:
     """Coeficientes de la LR mapeados a nombres de feature (explicabilidad)."""
-    imputer: IterativeImputer = pipe.named_steps["imputer"]
+    imputer: SimpleImputer = pipe.named_steps["imputer"]
     base = list(config.MODEL_FEATURES)
     # add_indicator agrega columnas 'faltante_<feature>' para las que tenian NaN
     if imputer.indicator_ is not None:

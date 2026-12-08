@@ -41,7 +41,10 @@ disponible todavía y correlaciona con la muerte: dejarla
 inflaba las métricas.
 
 Las vitales respiratorias (FR y SpO₂) faltan seguido en el dataset, así que las
-imputamos con MICE y además guardamos un indicador de "no se midió". Ese
+completamos con la mediana del entrenamiento y además guardamos un indicador de
+"no se midió". Primero usamos MICE, que estima cada dato a partir de los demás, pero
+en combinaciones poco comunes inventaba valores absurdos (un peso de 189 kg) sin
+predecir mejor, así que pasamos a la mediana. Ese
 indicador terminó siendo lo más predictivo del modelo (ver el hallazgo).
 
 El umbral de corte lo elegimos con el índice de Youden, que prioriza capturar la
@@ -80,13 +83,13 @@ que es lo que necesitamos para las bandas y para la orientación.
 
 | Modelo | Recall (muere) | Precisión | ROC-AUC |
 |---|---|---|---|
-| LogReg, umbral 0.5 | 0.66 | 0.22 | 0.70 |
-| LogReg, umbral Youden (0.52) | 0.62 | 0.23 | 0.70 |
+| LogReg, umbral 0.5 | 0.68 | 0.22 | 0.70 |
+| LogReg, umbral Youden (0.52) | 0.65 | 0.23 | 0.70 |
 | HistGradientBoosting (comparación) | 0.26 | 0.27 | 0.69 |
 
 La métrica que miramos es el recall de la clase "muere": el error que tenemos que evitar
 es mandar al fondo de la fila a alguien con mucho riesgo de mortalidad. 
-Con el umbral de Youden capturamos el 62 % de los que
+Con el umbral de Youden capturamos el 65 % de los que
 mueren, a costa de muchos falsos positivos (precisión 0.23), que para un triaje
 está bien: preferimos sobre-priorizar. El HistGradientBoosting tiene mejor
 precisión pero un recall malo (0.26), por eso nos quedamos con la logística. El
@@ -97,7 +100,7 @@ laboratorio.
 
 ![Matriz de confusión del triaje](img/triaje_confusion.png)
 
-También miramos fairness: el recall por sexo da 0.64 en mujeres y 0.60 en
+También miramos fairness: el recall por sexo da 0.66 en mujeres y 0.65 en
 hombres, una brecha chica.
 
 ### Diagnóstico (test: 600 muestras)
@@ -144,7 +147,7 @@ Nos pareció un buen ejemplo de por qué conviene modelar la ausencia del dato y
 
 ## Técnicas adicionales
 
-Metimos imputación MICE con indicador de faltante, que deja predecir con datos
+Metimos imputación por mediana con indicador de faltante, que deja predecir con datos
 incompletos y aprovecha la señal de la ausencia. Lo verificamos con el
 caso "dato faltante" del benchmark, que devuelve predicción y reporta los campos
 que faltan.
