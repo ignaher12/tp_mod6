@@ -1,8 +1,9 @@
 """LLM como evaluador (LLM-as-a-judge) de la síntesis de antecedentes.
 
-Un modelo de OpenAI lee la síntesis que escribió el agente y el texto completo de las notas que
-cita, y decide, afirmación por afirmación, si cada una está respaldada por las notas. Es de otro
-proveedor y otra familia que el modelo que escribe (Qwen3), para que no comparta sus sesgos.
+Un modelo de OpenAI lee la síntesis del agente (las oraciones que escribió el LLM para cada nota
+que sirve, con la cita que agrega el código) y el texto completo de las notas que cita, y decide,
+afirmación por afirmación, si cada una está respaldada por las notas. Es de otro proveedor y otra
+familia que el modelo que escribe (Qwen3), para que no comparta sus sesgos.
 
 Lee `OPENAI_API_KEY` del entorno o de un archivo `.env` en la raíz del proyecto (fuera de git).
 Si no está, `juzgar` devuelve None y el benchmark marca al juez como no ejecutado.

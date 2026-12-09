@@ -99,9 +99,24 @@ class Busqueda(BaseModel):
     """Las notas que recibió el agente."""
     descartadas: list[NotaDevuelta]
     """Las que trajo la búsqueda por embeddings y descartó el reranker."""
-    intento: int
-    """1 en la primera pasada; 2 si la verificación lo hizo volver a buscar."""
     ms: float
+
+
+type Veredicto = Literal["sirve", "no_sirve", "sin_juzgar"]
+"""Lo que decidió el LLM sobre una nota. "sin_juzgar" si no devolvió juicio para ella."""
+
+
+class NotaJuzgada(BaseModel):
+    """Una nota que devolvió una búsqueda del agente, con lo que decidió el LLM sobre ella."""
+
+    id_nota: str
+    fecha: date
+    diagnostico: str | None
+    veredicto: Veredicto
+    razon: str
+    """Por qué sirve o no, en palabras del LLM."""
+    oracion: str
+    """Lo que dice la nota, en una oración para el médico. Vacía si no sirve."""
 
 
 class Modelos(BaseModel):
@@ -162,9 +177,10 @@ class NotaCitada(BaseModel):
 
 
 class Antecedentes(BaseModel):
-    """Sección 3: la síntesis que escribió el LLM y la lista de notas que cita."""
+    """Sección 3: la síntesis y la lista de notas que cita."""
 
     sintesis: str
+    """Armada por el código: la oración del LLM de cada nota que sirve, seguida de su cita."""
     citadas: list[NotaCitada]
     """Leídas del historial, no del texto del LLM. Solo las notas que existen y son del paciente."""
 
@@ -178,7 +194,7 @@ class Faltantes(BaseModel):
     sin_antecedentes: bool
     """True si la síntesis no cita ninguna nota."""
     verificacion: list[str]
-    """Lo que no pasó la verificación después del segundo intento. Vacío si pasó."""
+    """Lo que no pasó la verificación. Vacío si pasó."""
 
 
 class Resumen(BaseModel):
@@ -190,7 +206,7 @@ class Resumen(BaseModel):
     faltantes: Faltantes
 
 
-type TipoChequeo = Literal["citas", "sintesis", "modelos", "faltantes"]
+type TipoChequeo = Literal["citas", "juicios", "modelos", "faltantes"]
 
 
 class Chequeo(BaseModel):
@@ -207,10 +223,6 @@ class Verificacion(BaseModel):
     def ok(self) -> bool:
         return all(c.ok for c in self.chequeos)
 
-    def fallas_del_agente(self) -> list[Chequeo]:
-        """Los chequeos que dependen del LLM: citas y síntesis. Si fallan, se vuelve a buscar."""
-        return [c for c in self.chequeos if not c.ok and c.tipo in ("citas", "sintesis")]
-
 
 # --- El estado del grafo -----------------------------------------------------
 
@@ -222,11 +234,9 @@ class EstadoConsulta(BaseModel):
     correcciones: list[Correccion] = []
     modelos: Modelos | None = None
     busquedas: list[Busqueda] = []
-    """Todas las búsquedas del agente, de todos los intentos, en orden."""
-    sintesis: str = ""
-    intentos: int = 0
-    devolucion: str | None = None
-    """Qué le corrige la verificación al agente para el segundo intento."""
+    """Todas las búsquedas del agente, en orden."""
+    juicios: list[NotaJuzgada] = []
+    """Una por cada nota distinta que devolvieron las búsquedas, en el orden en que volvieron."""
     resumen: Resumen | None = None
     verificacion: Verificacion | None = None
     tiempos: list[TiempoNodo] = []

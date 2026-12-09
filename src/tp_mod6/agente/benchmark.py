@@ -3,7 +3,8 @@
 Corre el agente completo (Qwen3 8B en Ollama) sobre 6 casos: típico, dato faltante, evidencia
 insuficiente, dos restricciones incumplidas y uno a elección. Para cada caso registra la entrada,
 el resultado esperado, la salida observada y si pasó. Las verificaciones son automáticas, más un
-LLM como evaluador (`juez.py`) que revisa si la síntesis se apoya en las notas que cita.
+LLM como evaluador (`juez.py`) que revisa si la síntesis se apoya en las notas que cita. Mide
+también cada juicio del LLM (sirve o no sirve) contra las notas relevantes marcadas a mano.
 
 Uso:
     uv run python -m tp_mod6.agente.benchmark
@@ -25,7 +26,7 @@ from tp_mod6.rag.busqueda import crear_indice
 from tp_mod6.rag.datos import CasoPrueba, cargar_casos, cargar_notas, cargar_pacientes
 from tp_mod6.rag.reranker import cargar_reranker
 
-from .estado import BorradorFormulario, Respuestas
+from .estado import BorradorFormulario, NotaJuzgada, Respuestas
 from .grafo import Agente, Listo, Pausa, Recursos, Salida, crear_llm
 from .juez import JUEZ_MODELO, JUEZ_NO_EJECUTADO, VeredictoJuez, juez_disponible, juzgar, prompt
 from .resumen import ETIQUETAS, SIN_ANTECEDENTES, a_markdown
@@ -182,7 +183,7 @@ def chequeo_verificacion(r: Listo) -> Chequeo:
     return Chequeo(
         nombre="pasó la verificación del agente",
         ok=r.verificacion.ok,
-        detalle=f"{r.intentos} intento(s)" + (f"; {'; '.join(fallas)}" if fallas else ""),
+        detalle="; ".join(fallas) or "sin fallas",
     )
 
 
@@ -362,7 +363,7 @@ def _traza(c: Corrida) -> str:
     r = c.final
     if r is None:
         return f"- **{c.nombre}**: pausó y no se contestó.\n"
-    lineas = [f"- **{c.nombre}** ({c.segundos:.0f} s, {r.intentos} intento(s)):"]
+    lineas = [f"- **{c.nombre}** ({c.segundos:.0f} s):"]
     for b in r.busquedas:
         texto = b.texto if len(b.texto) <= 60 else b.texto[:57] + "..."
         dev = ", ".join(n.id_nota for n in b.devueltas) or "nada"
@@ -370,7 +371,49 @@ def _traza(c: Corrida) -> str:
         lineas.append(
             f"  - {b.tipo} \"{texto}\" → {dev}" + (f"; el reranker descartó {desc}" if desc else "")
         )
+    for j in r.juicios:
+        lineas.append(f"  - juicio {j.id_nota}: **{j.veredicto.replace('_', ' ')}**. {_celda(j.razon)}")
     return "\n".join(lineas) + "\n"
+
+
+def _desacuerdos(r: Listo, ctx: Contexto) -> list[NotaJuzgada]:
+    """Los juicios que no coinciden con las notas relevantes de casos_prueba."""
+    relevantes = set(ctx.casos[r.formulario.id_paciente].notas_relevantes)
+    return [j for j in r.juicios if (j.id_nota in relevantes) != (j.veredicto == "sirve")]
+
+
+def _juicios(completas: list[Corrida], ctx: Contexto) -> str:
+    """Cada juicio del LLM contra las notas relevantes: una fila por corrida y el total."""
+    filas: list[str] = []
+    tot = [0, 0, 0, 0]
+    for c in completas:
+        r = c.final
+        assert r is not None
+        relevantes = set(ctx.casos[r.formulario.id_paciente].notas_relevantes)
+        rel = [j for j in r.juicios if j.id_nota in relevantes]
+        irr = [j for j in r.juicios if j.id_nota not in relevantes]
+        n = [
+            sum(j.veredicto == "sirve" for j in rel), len(rel),
+            sum(j.veredicto == "no_sirve" for j in irr), len(irr),
+        ]
+        tot = [a + b for a, b in zip(tot, n, strict=True)]
+        desacuerdos = ", ".join(f"{j.id_nota} ({j.veredicto.replace('_', ' ')})" for j in _desacuerdos(r, ctx))
+        filas.append(f"| {c.nombre} | {n[0]} de {n[1]} | {n[2]} de {n[3]} | {desacuerdos or '—'} |")
+    filas.append(f"| **Total** | **{tot[0]} de {tot[1]}** | **{tot[2]} de {tot[3]}** | |")
+    detalle = "\n".join(
+        f"- {c.nombre}, {j.id_nota} ({j.diagnostico or 'sin diagnóstico'}): el LLM dijo "
+        f"**{j.veredicto.replace('_', ' ')}** y casos_prueba dice lo contrario. Razón del LLM: "
+        f"\"{_celda(j.razon)}\""
+        for c in completas
+        if c.final is not None
+        for j in _desacuerdos(c.final, ctx)
+    )
+    tabla = "\n".join(filas)
+    return f"""| Corrida | Relevantes recibidas marcadas "sirve" | Irrelevantes recibidas marcadas "no sirve" | Desacuerdos |
+|---|---|---|---|
+{tabla}
+
+{detalle or "Ningún desacuerdo: cada juicio coincide con casos_prueba."}"""
 
 
 def _metricas(c: Corrida, ctx: Contexto) -> str:
@@ -404,6 +447,7 @@ def _latencias(corridas: dict[str, Corrida]) -> str:
         filas.append(
             f"| {c.nombre} | {ms.get('modelos', 0):.0f} | {ms.get('antecedentes', 0) / 1000:.1f} | "
             f"{busquedas / 1000:.1f} | {len(c.final.busquedas)} | "
+            f"{ms.get('juzgar', 0) / 1000:.1f} | {len(c.final.juicios)} | "
             f"{ms.get('redactar', 0) + ms.get('verificar', 0):.1f} | {c.segundos:.1f} |"
         )
     return "\n".join(filas)
@@ -424,7 +468,7 @@ La consigna pide revisar a mano al menos una evaluación del LLM evaluador. Esta
 **{caso.categoria}** ({r.formulario.id_paciente}). El revisor lee la síntesis y las notas \
 citadas, decide por su cuenta si cada afirmación está respaldada y compara con el juez.
 
-**Síntesis del agente:**
+**Síntesis del agente** (las oraciones del LLM con las citas que agrega el código):
 
 > {r.resumen.antecedentes.sintesis}
 
@@ -495,9 +539,16 @@ Generado por `uv run python -m tp_mod6.agente.benchmark`. No editar a mano, salv
 "Revisión manual". El diseño del agente está en [diseno.md](diseno.md#11-agente).
 
 - Agente: `qwen3:8b` en Ollama, temperatura 0. Juez: `{JUEZ_MODELO}` (OpenAI).
-- Cada caso corre el agente completo: validar, modelos, búsquedas del LLM, redacción y verificación.
+- Cada caso corre el agente completo: validar, modelos, búsquedas del LLM, juicio del LLM sobre \
+cada nota devuelta, redacción y verificación.
 - Resultado: **{pasan} de {len(resultados)} casos pasan**. Un caso pasa si pasan todos sus \
 chequeos automáticos y el juez no da FALLA.
+
+**Antes de este diseño.** El LLM juzgaba las notas y escribía la síntesis libre en un solo paso. \
+En P001 las búsquedas le devolvían 3 notas relevantes (N001 EPOC, N002 una neumonía anterior que \
+no se nombra, N004 EPOC reagudizado): citaba N001 y N004 y omitía N002. Con una instrucción que \
+insistía en citar todas, citó solo N002, en 8 oraciones. Ahora el LLM juzga cada nota por \
+separado y el código cita cada una que sirve (ver [diseno.md](diseno.md#11-agente)).
 
 ## Casos
 
@@ -521,20 +572,32 @@ restricción incumplida, además, se detuvo a preguntar.
 mano en `data/casos_prueba.json`.
 - **citó todas las relevantes que recibió**: cada nota relevante que devolvió alguna de sus \
 búsquedas aparece citada en la síntesis.
-- **pasó la verificación del agente**: el nodo `verificar` no encontró problemas.
+- **pasó la verificación del agente**: el nodo `verificar` no encontró problemas (el LLM juzgó \
+cada nota devuelta, toda nota que sirve está citada, las citas existen, son del paciente y las \
+devolvió una búsqueda, los números son los de los modelos y están los datos faltantes).
 
 {detalle}
 
 ## Evidencia recuperada contra las notas relevantes
 
 Notas relevantes según `data/casos_prueba.json`. "Devueltas" son todas las que la herramienta le \
-devolvió al agente; "citadas", las que el agente puso en la síntesis.
+devolvió al agente; "citadas", las que el LLM marcó que sirven (el código las cita todas).
 
 | Corrida | Relevantes | Devueltas | recall | precisión | Citadas | recall | precisión | Relevantes devueltas y no citadas | Citadas no relevantes |
 |---|---|---|---|---|---|---|---|---|---|
 {chr(10).join(_metricas(c, ctx) for c in completas)}
 
-## Qué decidió buscar el agente
+## Juicio de cada nota contra las notas relevantes
+
+Para cada nota que le devolvieron las búsquedas, el LLM decide si sirve para la consulta. Se \
+compara con las notas relevantes de `data/casos_prueba.json`: de las relevantes que recibió, \
+cuántas marcó que sirven, y de las irrelevantes que recibió, cuántas marcó que no sirven.
+
+{_juicios(completas, ctx)}
+
+## Qué decidió el agente
+
+Las búsquedas que eligió y, debajo, el juicio de cada nota devuelta con la razón que dio el LLM.
 
 {"".join(_traza(c) for c in corridas.values())}
 ## LLM como evaluador
@@ -552,10 +615,11 @@ como respaldada o no. Prompt (con la rúbrica):
 
 Milisegundos o segundos, medidos con `time.perf_counter()` dentro del grafo. "Búsquedas" es el \
 tiempo de la herramienta (embeddings y reranker) dentro del nodo antecedentes; el resto de ese \
-nodo es el LLM.
+nodo es el LLM eligiendo qué buscar. "Juzgar" es el LLM juzgando las notas devueltas, una \
+llamada por nota.
 
-| Corrida | Modelos (ms) | Antecedentes (s) | Búsquedas (s) | N.º búsquedas | Redactar + verificar (ms) | Total (s) |
-|---|---|---|---|---|---|---|
+| Corrida | Modelos (ms) | Antecedentes (s) | Búsquedas (s) | N.º búsquedas | Juzgar (s) | N.º notas juzgadas | Redactar + verificar (ms) | Total (s) |
+|---|---|---|---|---|---|---|---|---|
 {_latencias(corridas)}
 
 ## Resúmenes generados

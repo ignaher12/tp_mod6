@@ -1,11 +1,11 @@
-"""El agente: un grafo de LangGraph con cinco nodos.
+"""El agente: un grafo de LangGraph con seis nodos.
 
-    validar → modelos → antecedentes → redactar → verificar → (fin | antecedentes)
+    validar → modelos → antecedentes → juzgar → redactar → verificar
 
-Solo `antecedentes` usa un LLM. Lo demás es código, porque es lo que la consigna exige que
-salga siempre igual: pedir los datos que faltan, correr los modelos, separar las secciones del
-resumen y verificarlo. El LLM decide una sola cosa: qué buscar en el historial, y escribe la
-síntesis de lo que encontró.
+Solo `antecedentes` y `juzgar` usan un LLM. Lo demás es código, porque es lo que la consigna
+exige que salga siempre igual: pedir los datos que faltan, correr los modelos, separar las
+secciones del resumen, citar las notas y verificarlo. El LLM decide dos cosas: qué buscar en el
+historial y cuáles de las notas que volvieron sirven para la consulta.
 """
 
 import time
@@ -16,8 +16,9 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 from langchain.agents import create_agent
+from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import HumanMessage
 from langchain_core.tools import BaseTool, tool
 from langchain_core.vectorstores import InMemoryVectorStore
 from langchain_ollama import ChatOllama
@@ -26,7 +27,7 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, RunnableConfig, interrupt
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from tp_mod6.contratos import CampoVital, Diagnostico, FormularioPaciente, PrediccionDiagnostico
 from tp_mod6.modelo import (
@@ -55,6 +56,7 @@ from .estado import (
     EstadoConsulta,
     Modelos,
     NotaDevuelta,
+    NotaJuzgada,
     Pregunta,
     Respuestas,
     Resumen,
@@ -62,11 +64,9 @@ from .estado import (
     TipoBusqueda,
     Verificacion,
 )
-from .resumen import ETIQUETAS, SIN_ANTECEDENTES, devolucion, redactar, verificar
+from .resumen import ETIQUETAS, redactar, verificar
 
 MODELO_AGENTE = "qwen3:8b"
-INTENTOS_MAXIMOS = 2
-"""El agente vuelve a buscar una sola vez si la verificación encuentra citas mal."""
 
 RANGOS: dict[CampoVital, tuple[float, float]] = {
     **{config_diagnostico.MODEL_TO_UI[c]: r for c, r in config_diagnostico.RANGOS.items()},
@@ -213,7 +213,7 @@ def _devuelta(n: NotaRecuperada) -> NotaDevuelta:
 
 
 def crear_herramienta(
-    recursos: Recursos, formulario: FormularioPaciente, intento: int, registro: list[Busqueda]
+    recursos: Recursos, formulario: FormularioPaciente, registro: list[Busqueda]
 ) -> BaseTool:
     """La herramienta de búsqueda de una consulta, con el paciente fijado por el código.
 
@@ -249,7 +249,6 @@ def crear_herramienta(
                 diagnostico=diagnostico,
                 devueltas=[_devuelta(n) for n in devueltas],
                 descartadas=[_devuelta(n) for n in descartadas],
-                intento=intento,
                 ms=round((time.perf_counter() - inicio) * 1000, 1),
             )
         )
@@ -277,11 +276,14 @@ def _probabilidades(d: PrediccionDiagnostico) -> str:
     return ", ".join(f"{c.nombre} {p:.0%}" for c, p in orden)
 
 
+def _enfermedades(diagnostico: PrediccionDiagnostico) -> str:
+    return ", ".join(d.nombre.split(" (")[0] for d in diagnostico.diagnosticos_a_buscar())
+
+
 def prompt_sistema(formulario: FormularioPaciente, diagnostico: PrediccionDiagnostico) -> str:
-    """Las instrucciones del agente. Ver docs/diseno.md, sección 11."""
-    a_buscar = diagnostico.diagnosticos_a_buscar()
-    if a_buscar:
-        enfermedades = ", ".join(d.nombre.split(" (")[0] for d in a_buscar)
+    """Las instrucciones del agente que busca. Ver docs/diseno.md, sección 11."""
+    enfermedades = _enfermedades(diagnostico)
+    if enfermedades:
         paso_2 = (
             f"2. Hacé una búsqueda por cada una de estas enfermedades: {enfermedades}. Pasá solo "
             "el nombre de la enfermedad."
@@ -289,8 +291,8 @@ def prompt_sistema(formulario: FormularioPaciente, diagnostico: PrediccionDiagno
     else:
         paso_2 = "2. Ninguna enfermedad llega al 20 %: no hace falta buscar enfermedades."
     return f"""Preparás la consulta médica de {formulario.nombre}. Tu tarea es buscar antecedentes \
-en su historial clínico con la herramienta buscar_antecedentes y escribir una síntesis breve \
-para el médico.
+en su historial clínico con la herramienta buscar_antecedentes. Otro paso del sistema lee las \
+notas que encuentres y decide cuáles sirven.
 
 Motivo de consulta, en palabras del paciente: "{formulario.motivo_consulta}"
 
@@ -302,45 +304,112 @@ Cómo buscar:
 3. Si lo que encontraste sugiere otro antecedente que conviene revisar, podés hacer más \
 búsquedas con tus palabras. No es obligatorio.
 
-Cómo escribir la síntesis:
-- En español, de 1 a 5 oraciones, sin títulos ni listas.
-- Mencioná solo los antecedentes que sirven para la consulta de hoy. Si una nota devuelta no \
-tiene relación con la consulta, no la menciones.
-- Después de cada antecedente, citá la nota con su ID y su fecha entre corchetes, exactamente \
-así: [N043, 2023-05-01]. Citá solo notas que devolvió la herramienta.
-- Decí solo lo que dicen las notas. No agregues interpretaciones, diagnósticos ni recomendaciones.
-- Si ninguna nota devuelta sirve, escribí solo: "{SIN_ANTECEDENTES}"
-- No repitas los resultados ni las probabilidades de los modelos: el sistema los escribe aparte."""
-
-
-def _texto(mensaje: AIMessage) -> str:
-    texto = mensaje.text
-    if "</think>" in texto:  # por si el modelo razona aunque se lo desactive
-        texto = texto.split("</think>", 1)[1]
-    return texto.strip()
+Cuando termines de buscar, respondé solo "Listo"."""
 
 
 def _antecedentes(recursos: Recursos) -> Callable[[EstadoConsulta], dict[str, object]]:
     def nodo(estado: EstadoConsulta) -> dict[str, object]:
         form, modelos = estado.formulario, estado.modelos
         assert form is not None and modelos is not None
-        intento = estado.intentos + 1
         registro: list[Busqueda] = []
         agente = create_agent(
             recursos.llm,
-            [crear_herramienta(recursos, form, intento, registro)],
+            [crear_herramienta(recursos, form, registro)],
             system_prompt=prompt_sistema(form, modelos.diagnostico),
         )
-        pedido = "Buscá los antecedentes y escribí la síntesis."
-        if estado.devolucion is not None:
-            pedido = f"{estado.devolucion}\n\n{pedido}"
-        salida = agente.invoke({"messages": [HumanMessage(pedido)]}, {"recursion_limit": 24})
-        ultimo = salida["messages"][-1]
-        assert isinstance(ultimo, AIMessage)
+        agente.invoke({"messages": [HumanMessage("Buscá los antecedentes.")]}, {"recursion_limit": 24})
+        return {"busquedas": registro}
+
+    return nodo
+
+
+# --- juzgar (el LLM, una nota por vez) -----------------------------------------------------
+
+
+class JuicioLLM(BaseModel):
+    """Lo que devuelve el LLM sobre una nota (salida estructurada)."""
+
+    razon: str = Field(description="Por qué sirve o no, en pocas palabras.")
+    sirve: bool
+    oracion: str = Field(
+        description="Si sirve, lo que registró la nota, en una oración en pasado. Si no, vacía."
+    )
+
+
+CRITERIO = """Una nota sirve si cuenta algo que conviene que el médico sepa para la consulta de \
+hoy:
+- un episodio anterior de la misma enfermedad o del mismo problema, aunque la nota no lo nombre. \
+Por ejemplo, para insuficiencia cardíaca sirve una nota que cuenta falta de aire al acostarse, \
+piernas hinchadas y furosemida, aunque no diga "insuficiencia cardíaca";
+- un factor de riesgo de esa enfermedad (para neumonía, por ejemplo: EPOC o tabaquismo);
+- un tratamiento reciente relacionado (para neumonía, por ejemplo: un antibiótico).
+No sirve una nota sobre otro problema de salud, aunque comparta un síntoma con la consulta."""
+
+
+def prompt_juicio(formulario: FormularioPaciente, diagnostico: PrediccionDiagnostico, nota: Nota) -> str:
+    """Lo que se le pide al LLM para cada nota. Ver docs/diseno.md, sección 11.3."""
+    return f"""Preparás la consulta médica de {formulario.nombre}. Decidís si una nota de su \
+historial clínico sirve para la consulta de hoy.
+
+Motivo de consulta, en palabras del paciente: "{formulario.motivo_consulta}"
+Enfermedades que sugiere el modelo de diagnóstico (orientación, no diagnóstico): \
+{_enfermedades(diagnostico) or "ninguna"}.
+
+{CRITERIO}
+
+Devolvé:
+- razon: por qué sirve o no, en pocas palabras.
+- sirve: true o false.
+- oracion: si sirve, una oración en español para el médico con lo que registró la nota, en \
+pasado, porque la nota es de otra consulta (por ejemplo: "Tuvo fiebre y tos; se le indicó \
+amoxicilina."). Solo los hechos que están en la nota: no expliques por qué sirve (eso va en \
+razon) ni agregues interpretaciones. Sin el ID ni la fecha: el sistema agrega la cita. Si no \
+sirve, vacía.
+
+Nota:
+
+[{nota.id_nota}, {nota.fecha}] Diagnóstico registrado: {nota.diagnostico or "ninguno"}.
+{nota.texto}"""
+
+
+def juzgar_nota(
+    llm: BaseChatModel, formulario: FormularioPaciente, diagnostico: PrediccionDiagnostico,
+    nota: Nota,
+) -> NotaJuzgada:
+    """El juicio del LLM sobre una nota. El ID, la fecha y el diagnóstico los pone el código.
+
+    Si la salida no es un `JuicioLLM` válido, pregunta una vez más; si vuelve a fallar, la nota
+    queda "sin_juzgar": se muestra en la página y la verificación lo marca, pero no se cita.
+    """
+    datos = {"id_nota": nota.id_nota, "fecha": nota.fecha, "diagnostico": nota.diagnostico}
+    estructurado = llm.with_structured_output(JuicioLLM)
+    for _ in range(2):
+        try:
+            juicio = JuicioLLM.model_validate(
+                estructurado.invoke(prompt_juicio(formulario, diagnostico, nota))
+            )
+        except (OutputParserException, ValidationError):
+            continue
+        return NotaJuzgada(
+            **datos,
+            veredicto="sirve" if juicio.sirve else "no_sirve",
+            razon=juicio.razon.strip(),
+            oracion=(juicio.oracion.strip() or juicio.razon.strip()) if juicio.sirve else "",
+        )
+    return NotaJuzgada(
+        **datos, veredicto="sin_juzgar", razon="El LLM no devolvió un juicio válido.", oracion=""
+    )
+
+
+def _juzgar(recursos: Recursos) -> Callable[[EstadoConsulta], dict[str, object]]:
+    def nodo(estado: EstadoConsulta) -> dict[str, object]:
+        form, modelos = estado.formulario, estado.modelos
+        assert form is not None and modelos is not None
+        ids = dict.fromkeys(n.id_nota for b in estado.busquedas for n in b.devueltas)
         return {
-            "sintesis": _texto(ultimo),
-            "busquedas": [*estado.busquedas, *registro],
-            "intentos": intento,
+            "juicios": [
+                juzgar_nota(recursos.llm, form, modelos.diagnostico, recursos.notas[i]) for i in ids
+            ]
         }
 
     return nodo
@@ -361,24 +430,16 @@ def _verificar(recursos: Recursos) -> Callable[[EstadoConsulta], dict[str, objec
         verificacion = verificar(estado, recursos.notas)
         resumen = estado.resumen
         assert resumen is not None
-        fallas = verificacion.fallas_del_agente()
-        if fallas and estado.intentos < INTENTOS_MAXIMOS:
-            return {"verificacion": verificacion, "devolucion": devolucion(verificacion)}
-        # último intento: se queda el resumen y se marca lo que falló
+        # lo que falló queda en "Información faltante", así el médico lo ve
         faltantes = resumen.faltantes.model_copy(
             update={"verificacion": [c.detalle for c in verificacion.chequeos if not c.ok]}
         )
         return {
             "verificacion": verificacion,
-            "devolucion": None,
             "resumen": resumen.model_copy(update={"faltantes": faltantes}),
         }
 
     return nodo
-
-
-def _despues_de_verificar(estado: EstadoConsulta) -> str:
-    return "antecedentes" if estado.devolucion is not None else END
 
 
 # --- el grafo ------------------------------------------------------------------------------
@@ -411,19 +472,21 @@ def crear_grafo(
     grafo.add_node("validar", _medido("validar", _validar))
     grafo.add_node("modelos", _medido("modelos", _modelos))
     grafo.add_node("antecedentes", _medido("antecedentes", _antecedentes(recursos)))
+    grafo.add_node("juzgar", _medido("juzgar", _juzgar(recursos)))
     grafo.add_node("redactar", _medido("redactar", _redactar(recursos)))
     grafo.add_node("verificar", _medido("verificar", _verificar(recursos)))
     grafo.add_edge(START, "validar")
     grafo.add_edge("validar", "modelos")
     grafo.add_edge("modelos", "antecedentes")
-    grafo.add_edge("antecedentes", "redactar")
+    grafo.add_edge("antecedentes", "juzgar")
+    grafo.add_edge("juzgar", "redactar")
     grafo.add_edge("redactar", "verificar")
-    grafo.add_conditional_edges("verificar", _despues_de_verificar)
+    grafo.add_edge("verificar", END)
     # el checkpointer guarda el estado de cada consulta en memoria, para retomarla después de
     # una pausa
     # los tipos del estado que el checkpointer puede volver a leer
     tipos = [BorradorFormulario, FormularioPaciente, Diagnostico, Correccion, Modelos, Busqueda,
-             Resumen, Verificacion, TiempoNodo]
+             NotaJuzgada, Resumen, Verificacion, TiempoNodo]
     serializador = JsonPlusSerializer(
         allowed_msgpack_modules=[(t.__module__, t.__name__) for t in tipos]
     )
@@ -449,7 +512,8 @@ class Listo(BaseModel):
     verificacion: Verificacion
     busquedas: list[Busqueda]
     """Lo que eligió buscar el agente y qué volvió, en orden."""
-    intentos: int
+    juicios: list[NotaJuzgada]
+    """Lo que decidió el LLM sobre cada nota devuelta."""
     tiempos: list[TiempoNodo]
 
 
@@ -487,6 +551,6 @@ class Agente:
             resumen=estado.resumen,
             verificacion=estado.verificacion,
             busquedas=estado.busquedas,
-            intentos=estado.intentos,
+            juicios=estado.juicios,
             tiempos=estado.tiempos,
         )

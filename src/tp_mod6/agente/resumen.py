@@ -1,8 +1,9 @@
 """Redacción y verificación del resumen. Código, sin LLM.
 
-El LLM solo escribe la síntesis de los antecedentes. Todo lo demás del resumen (lo declarado,
-los números de los modelos, la lista de notas citadas, la información faltante) lo copia el
-código de los datos, así no puede quedar mal copiado.
+El LLM solo decide qué notas sirven y escribe una oración por cada una. La síntesis la arma el
+código con esas oraciones y les agrega la cita, así toda nota que sirve queda citada. Lo demás
+del resumen (lo declarado, los números de los modelos, la lista de notas citadas, la
+información faltante) lo copia el código de los datos, así no puede quedar mal copiado.
 """
 
 import re
@@ -17,6 +18,7 @@ from .estado import (
     EstadoConsulta,
     Faltantes,
     NotaCitada,
+    NotaJuzgada,
     Resumen,
     ResultadoModelos,
     Verificacion,
@@ -25,7 +27,6 @@ from .estado import (
 CITA = re.compile(r"\[(N\d{3}),\s*(\d{4}-\d{2}-\d{2})\]")
 """Una cita bien escrita: [N043, 2023-05-01]."""
 ID_NOTA = re.compile(r"\bN\d{3}\b")
-PORCENTAJE = re.compile(r"\d\s*%")
 
 SIN_ANTECEDENTES = "No se encontraron antecedentes relevantes en el historial."
 
@@ -49,15 +50,24 @@ def ids_citados(sintesis: str) -> list[str]:
     return list(dict.fromkeys(ID_NOTA.findall(sintesis)))
 
 
+def armar_sintesis(juicios: list[NotaJuzgada]) -> str:
+    """La oración de cada nota que sirve, de la más vieja a la más nueva, cada una con su cita."""
+    sirven = sorted((j for j in juicios if j.veredicto == "sirve"), key=lambda j: j.fecha)
+    if not sirven:
+        return SIN_ANTECEDENTES
+    return " ".join(f"{j.oracion.strip().rstrip('.')} [{j.id_nota}, {j.fecha}]." for j in sirven)
+
+
 def redactar(estado: EstadoConsulta, notas: dict[str, Nota]) -> Resumen:
-    """Arma las 4 secciones del resumen con el formulario, los modelos y la síntesis del agente."""
+    """Arma las 4 secciones del resumen con el formulario, los modelos y los juicios del LLM."""
     form, modelos = estado.formulario, estado.modelos
     assert form is not None and modelos is not None  # el grafo corre validar y modelos antes
     t, d = modelos.triaje, modelos.diagnostico
 
+    sintesis = armar_sintesis(estado.juicios)
     citadas = [
         NotaCitada(id_nota=n.id_nota, fecha=n.fecha, diagnostico=n.diagnostico)
-        for i in ids_citados(estado.sintesis)
+        for i in ids_citados(sintesis)
         if (n := notas.get(i)) is not None and n.id_paciente == form.id_paciente
     ]
     no_cargados = list(dict.fromkeys([*t.features_faltantes, *d.features_faltantes]))
@@ -79,7 +89,7 @@ def redactar(estado: EstadoConsulta, notas: dict[str, Nota]) -> Resumen:
             probabilidades=d.probabilidades,
             prediccion=d.prediccion,
         ),
-        antecedentes=Antecedentes(sintesis=estado.sintesis, citadas=citadas),
+        antecedentes=Antecedentes(sintesis=sintesis, citadas=citadas),
         faltantes=Faltantes(
             no_cargados=no_cargados,
             fuera_de_rango=fuera,
@@ -90,24 +100,47 @@ def redactar(estado: EstadoConsulta, notas: dict[str, Nota]) -> Resumen:
 
 
 def verificar(estado: EstadoConsulta, notas: dict[str, Nota]) -> Verificacion:
-    """Revisa el resumen contra las fuentes: notas citadas, números de los modelos y faltantes."""
+    """Revisa el resumen contra las fuentes: juicios, notas citadas, modelos y faltantes."""
     form, modelos, resumen = estado.formulario, estado.modelos, estado.resumen
     assert form is not None and modelos is not None and resumen is not None
     return Verificacion(
         chequeos=[
-            _chequear_citas(estado, notas, form.id_paciente),
-            _chequear_sintesis(estado.sintesis),
+            _chequear_juicios(estado),
+            _chequear_citas(estado, resumen.antecedentes.sintesis, notas, form.id_paciente),
             _chequear_modelos(resumen, estado),
             _chequear_faltantes(resumen, estado),
         ]
     )
 
 
-def _chequear_citas(estado: EstadoConsulta, notas: dict[str, Nota], id_paciente: str) -> Chequeo:
+def _chequear_juicios(estado: EstadoConsulta) -> Chequeo:
+    """El LLM juzgó cada nota que devolvieron las búsquedas, una sola vez."""
+    devueltas = list(dict.fromkeys(n.id_nota for b in estado.busquedas for n in b.devueltas))
+    juzgadas = [j.id_nota for j in estado.juicios if j.veredicto != "sin_juzgar"]
+    sin_juzgar = [i for i in devueltas if i not in juzgadas]
+    if sin_juzgar or sorted(juzgadas) != sorted(set(juzgadas)):
+        return Chequeo(
+            tipo="juicios",
+            ok=False,
+            detalle=f"El LLM no juzgó {', '.join(sin_juzgar)}: se muestran sin juzgar y no se "
+            "citan.",
+        )
+    sirven = sum(j.veredicto == "sirve" for j in estado.juicios)
+    return Chequeo(
+        tipo="juicios",
+        ok=True,
+        detalle=f"El LLM juzgó las {len(devueltas)} notas devueltas: {sirven} sirven.",
+    )
+
+
+def _chequear_citas(
+    estado: EstadoConsulta, sintesis: str, notas: dict[str, Nota], id_paciente: str
+) -> Chequeo:
     devueltas = {n.id_nota for b in estado.busquedas for n in b.devueltas}
-    bien_escritas = {i: f for i, f in CITA.findall(estado.sintesis)}
+    bien_escritas = {i: f for i, f in CITA.findall(sintesis)}
+    citadas = ids_citados(sintesis)
     problemas: list[str] = []
-    for i in ids_citados(estado.sintesis):
+    for i in citadas:
         nota = notas.get(i)
         if nota is None:
             problemas.append(f"{i} no existe")
@@ -119,36 +152,21 @@ def _chequear_citas(estado: EstadoConsulta, notas: dict[str, Nota], id_paciente:
             problemas.append(f"{i} no está citada como [{i}, {nota.fecha}]")
         elif bien_escritas[i] != nota.fecha.isoformat():
             problemas.append(f"{i} tiene fecha {nota.fecha}, no {bien_escritas[i]}")
-    citadas = ids_citados(estado.sintesis)
+    problemas += [
+        f"{j.id_nota} sirve y no está citada"
+        for j in estado.juicios
+        if j.veredicto == "sirve" and j.id_nota not in bien_escritas
+    ]
     if problemas:
         return Chequeo(tipo="citas", ok=False, detalle="; ".join(problemas))
     if not citadas:
-        return Chequeo(tipo="citas", ok=True, detalle="No cita notas.")
+        return Chequeo(tipo="citas", ok=True, detalle="No cita notas: ninguna sirve.")
     return Chequeo(
         tipo="citas",
         ok=True,
-        detalle=f"Las {len(citadas)} notas citadas existen, son del paciente y las devolvió una "
-        "búsqueda del agente.",
+        detalle=f"Cita las {len(citadas)} notas que sirven; existen, son del paciente y las "
+        "devolvió una búsqueda del agente.",
     )
-
-
-def _chequear_sintesis(sintesis: str) -> Chequeo:
-    if not sintesis.strip():
-        return Chequeo(tipo="sintesis", ok=False, detalle="La síntesis está vacía.")
-    if PORCENTAJE.search(sintesis):
-        return Chequeo(
-            tipo="sintesis",
-            ok=False,
-            detalle="La síntesis repite porcentajes: los resultados de los modelos los escribe el "
-            "código.",
-        )
-    if not ids_citados(sintesis) and SIN_ANTECEDENTES not in sintesis:
-        return Chequeo(
-            tipo="sintesis",
-            ok=False,
-            detalle=f'No cita notas y no dice "{SIN_ANTECEDENTES}".',
-        )
-    return Chequeo(tipo="sintesis", ok=True, detalle="No repite resultados de los modelos.")
 
 
 def _chequear_modelos(resumen: Resumen, estado: EstadoConsulta) -> Chequeo:
@@ -192,16 +210,6 @@ def _chequear_faltantes(resumen: Resumen, estado: EstadoConsulta) -> Chequeo:
         ok=True,
         detalle=f"Lista {len(f.no_cargados)} dato(s) sin cargar, {len(f.fuera_de_rango)} fuera de "
         f"rango{' y la falta de antecedentes' if f.sin_antecedentes else ''}.",
-    )
-
-
-def devolucion(verificacion: Verificacion) -> str:
-    """Lo que se le dice al agente para el segundo intento."""
-    fallas = "; ".join(c.detalle for c in verificacion.fallas_del_agente())
-    return (
-        f"La síntesis anterior no pasó la verificación: {fallas}. Escribila de nuevo. Citá solo "
-        "notas que devolvió la herramienta en esta conversación, con el formato [N000, AAAA-MM-DD], "
-        "y no repitas porcentajes."
     )
 
 
