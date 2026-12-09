@@ -717,13 +717,13 @@ const ETIQ_CAMPO=k=>k==="motivo_consulta"?"Motivo de consulta":CAMPO[k].l;
 const TIPO_BUSQ={motivo:"Motivo de consulta",enfermedad:"Enfermedad",libre:"Texto propio del agente"};
 const msTxt=ms=>ms>=1000?`${num(ms/1000,1)} s`:`${num(ms,0)} ms`;
 function textoNota(e,id){ const n=e.res.busqueda.notas.find(x=>x.nota.id_nota===id); return n?n.nota.texto:""; }
-/* La síntesis del LLM con cada cita [N043, 2022-08-14] convertida en un botón que abre la nota. */
+/* La síntesis con cada cita [N043, 2022-08-14] convertida en un botón que abre la nota. */
 function conCitas(txt){ return esc(txt).replace(/\[(N\d{3}),\s*(\d{4}-\d{2}-\d{2})\]/g,(m,id,f)=>`<button class="citar" data-cita="${id}">[${id}, ${f}]</button>`); }
 function paso7(e){
   const a=e.agente;
   if(!a) return step(7,"Resumen para el médico","agente","Todavía no se pidió.",null,"","empty");
   if(a.estado==="cargando") return step(7,"Resumen para el médico","agente",
-    `<span class="carga"><span class="spin"></span><span>El agente está buscando antecedentes y armando el resumen… <span class="tnum" id="ag-reloj">${Math.round((Date.now()-a.desde)/1000)}</span> s <span class="muted">(suele tardar 15 a 40 s: el LLM corre en la computadora)</span></span></span>`,null,"");
+    `<span class="carga"><span class="spin"></span><span>El agente está buscando antecedentes, juzgando cada nota y armando el resumen… <span class="tnum" id="ag-reloj">${Math.round((Date.now()-a.desde)/1000)}</span> s <span class="muted">(suele tardar 10 a 45 s: el LLM corre en la computadora)</span></span></span>`,null,"");
   if(a.estado==="error") return step(7,"Resumen para el médico","agente",`<span class="bad-t">${esc(a.mensaje)}</span>`,null,"","bad");
   if(a.estado==="pausado"){
     const campos=a.preguntas.map((q,i)=>q.campo==="motivo_consulta"
@@ -748,24 +748,29 @@ function paso7(e){
     <div class="sec mod"><h4>2 · Resultado de los modelos <span class="origen">orientación, no diagnóstico · copiado de los modelos</span></h4>
       <p>Triaje <span class="band ${m.banda}">${m.banda}</span> · puntaje <b>${Math.round(m.puntaje_triaje)}</b>/100 · probabilidad ${pct(m.probabilidad)} · prioridad ${m.prioridad}</p>
       <p class="small">Diagnóstico: ${dt.map(([c,p],i)=>`${i===0?"<b>":""}${esc(SISTEMA.diagnosticos[c].corto)} ${pct(p)}${i===0?"</b>":""}`).join(" · ")}</p></div>
-    <div class="sec ant"><h4>3 · Antecedentes recuperados <span class="origen">síntesis del LLM · lista de notas leída del historial</span></h4>
+    <div class="sec ant"><h4>3 · Antecedentes recuperados <span class="origen">una oración del LLM por nota que sirve · citas y lista de notas puestas por el código</span></h4>
       <p>${conCitas(r.antecedentes.sintesis)}</p>${citadas?`<div class="notas" style="margin-top:8px">${citadas}</div>`:""}</div>
     <div class="sec falta"><h4>4 · Información faltante</h4>${faltan.length?`<ul>${faltan.map(x=>`<li>${x}</li>`).join("")}</ul>`:"<p>Nada.</p>"}</div>`;
   const busq=a.busquedas.map(b=>{
     const que=b.tipo==="enfermedad"?`${TIPO_BUSQ.enfermedad}: <b>${esc(SISTEMA.diagnosticos[b.diagnostico].nombre)}</b>`:`${TIPO_BUSQ[b.tipo]}: <q>${esc(b.texto)}</q>`;
     const dev=b.devueltas.length?b.devueltas.map(n=>`${esc(n.id_nota)} <span class="muted">(${esc(n.fecha)})</span>`).join(", "):"<span class=\"muted\">nada</span>";
     const desc=b.descartadas.length?` · <span class="muted">el reranker descartó ${b.descartadas.map(n=>`${esc(n.id_nota)} (${dec(n.puntaje_reranker)})`).join(", ")}</span>`:"";
-    return `<li>${que}${a.intentos>1?` <span class="muted">· intento ${b.intento}</span>`:""}<br>→ volvió: ${dev}${desc} <span class="muted">· ${msTxt(b.ms)}</span></li>`;}).join("");
+    return `<li>${que}<br>→ volvió: ${dev}${desc} <span class="muted">· ${msTxt(b.ms)}</span></li>`;}).join("");
   const traza=`<details class="sdet-card"><summary>Qué decidió el agente: ${a.busquedas.length} búsqueda${a.busquedas.length===1?"":"s"}</summary><div>
       <div class="small muted" style="margin-bottom:6px">El LLM (Qwen3 8B, en la computadora) elige qué texto buscar; la herramienta solo busca en el historial de ${esc(r.nombre)}, porque el ID del paciente lo fija el código. Recibió el motivo, las probabilidades del modelo y las enfermedades que llegan al ${pct(SISTEMA.busqueda.probabilidad_minima)}. Por el nombre de una enfermedad, la herramienta usa su texto de búsqueda (paso 4) y no pasa por el reranker; por cualquier otro texto, pasa por el reranker (paso 6).</div>
-      <ol class="traza">${busq}</ol>${a.intentos>1?`<div class="small" style="margin-top:6px">La verificación encontró un problema y el agente volvió a buscar (${a.intentos} intentos).</div>`:""}</div></details>`;
+      <ol class="traza">${busq}</ol></div></details>`;
+  const fuera=a.juicios.filter(j=>j.veredicto!=="sirve"), sirven=a.juicios.length-fuera.length;
+  const notaFuera=j=>`<details class="nota"><summary><span><span class="cite tnum">${esc(j.id_nota)} · ${esc(j.fecha)}</span> · ${esc(j.diagnostico||"sin diagnóstico cargado")}</span><span class="via">${j.veredicto==="sin_juzgar"?'<span class="bad-t">sin juzgar</span>':"no sirve"}</span></summary><p><b>Por qué:</b> ${esc(j.razon)}</p><p class="muted">${esc(textoNota(e,j.id_nota))}</p></details>`;
+  const descarte=`<details class="sdet-card"><summary>Notas que el agente descartó: ${fuera.length?fuera.length:"ninguna"} <span class="muted">(de ${a.juicios.length} devuelta${a.juicios.length===1?"":"s"}, ${sirven} sirve${sirven===1?"":"n"})</span></summary><div>
+      <div class="small muted" style="margin-bottom:6px">El LLM lee cada nota que devolvieron las búsquedas y decide si sirve para esta consulta. Cada una que sirve aparece citada arriba; estas no, y acá está la razón que dio.</div>
+      ${fuera.length?`<div class="notas">${fuera.map(notaFuera).join("")}</div>`:'<div class="small">Todas las notas devueltas sirven.</div>'}</div></details>`;
   const verif=`<details class="sdet-card"><summary>Verificación: ${v.ok?"pasó":"no pasó"}</summary><div><ul class="chk">${v.chequeos.map(c=>`<li>${c.ok?'<span class="ok">✓</span>':'<span class="bad-t">✗</span>'} ${esc(c.detalle)}</li>`).join("")}</ul>
-      <div class="small muted" style="margin-top:6px">Lo revisa código, no el LLM: cada nota citada existe, es del paciente y la devolvió una búsqueda; los números son los de los modelos; están los datos faltantes. Si una cita falla, el agente vuelve a buscar una vez.</div></div></details>`;
+      <div class="small muted" style="margin-top:6px">Lo revisa código, no el LLM: el LLM juzgó cada nota devuelta; cada nota que sirve está citada; cada nota citada existe, es del paciente y la devolvió una búsqueda; los números son los de los modelos; están los datos faltantes. Lo que falla se agrega a Información faltante.</div></div></details>`;
   const tiempos=`<div class="small muted">Tiempo por nodo del grafo: ${a.tiempos.map(t=>`${esc(t.nodo)} ${msTxt(t.ms)}`).join(" · ")}</div>`;
   const total=a.tiempos.reduce((s,t)=>s+t.ms,0);
   const n=r.antecedentes.citadas.length;
   const linea=`${n?`<b>Cita ${n} nota${n>1?"s":""}:</b> ${r.antecedentes.citadas.map(x=>esc(x.id_nota)).join(", ")}`:"<b>Sin antecedentes relevantes</b>"} · ${v.ok?'<span class="ok">verificado ✓</span>':'<span class="bad-t">verificación fallida</span>'}${f.no_cargados.length?` · <span style="color:var(--amarillo);font-weight:600">${f.no_cargados.length} dato${f.no_cargados.length>1?"s":""} faltante${f.no_cargados.length>1?"s":""}</span>`:""}`;
-  return step(7,"Resumen para el médico","agente",linea,total,`${secciones}${traza}${verif}${tiempos}`,v.ok?"":"bad");
+  return step(7,"Resumen para el médico","agente",linea,total,`${secciones}${traza}${descarte}${verif}${tiempos}`,v.ok?"":"bad");
 }
 function pintarPaso7(e){ if(selId!==e.id) return; const c=$("#paso7"); if(c) c.innerHTML=paso7(e); }
 setInterval(()=>{ const e=espera.find(x=>x.id===selId), r=$("#ag-reloj"); if(e&&e.agente&&e.agente.estado==="cargando"&&r) r.textContent=Math.round((Date.now()-e.agente.desde)/1000); },1000);

@@ -99,13 +99,15 @@ que dice dónde ver cada punto de la consigna.
      El resultado del paso son los antecedentes, o "No se encontraron antecedentes
      relevantes".
   7. **Resumen para el médico.** Lo arma el agente después de los pasos 1 a 6 y
-     tarda de 15 a 30 segundos (el LLM corre en la computadora): mientras tanto
+     tarda de 7 a 45 segundos (el LLM corre en la computadora): mientras tanto
      muestra una ruedita y los segundos. Tiene 4 secciones con un color cada una:
      lo declarado por el paciente (gris), el resultado de los modelos (violeta,
-     marcado como orientación), los antecedentes (azul: la síntesis del LLM, con
-     cada cita como botón que abre la nota) y la información faltante (amarillo).
-     "Qué decidió el agente" lista cada búsqueda que eligió el LLM y qué volvió;
-     "Verificación", cada chequeo del resumen. Si el motivo está vacío o un dato es
+     marcado como orientación), los antecedentes (azul: una oración del LLM por
+     cada nota que sirve, con la cita como botón que abre la nota) y la
+     información faltante (amarillo). "Qué decidió el agente" lista cada búsqueda
+     que eligió el LLM y qué volvió; "Notas que el agente descartó", cada nota
+     devuelta que el LLM marcó "no sirve", con su razón; "Verificación", cada
+     chequeo del resumen. Si el motivo está vacío o un dato es
      imposible (temperatura 65), el agente se detiene antes de correr los modelos y
      el paso muestra la pregunta con un campo para contestar; al contestar, sigue y
      la página vuelve a calcular los pasos 1 a 6 con el dato corregido.
