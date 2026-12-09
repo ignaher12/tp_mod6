@@ -377,7 +377,7 @@ Cada endpoint declara su pedido y su respuesta con modelos de Pydantic, y FastAP
 
 ## 11. Agente
 
-El agente recibe el formulario del paciente, lo valida, corre los dos modelos, busca antecedentes y arma el resumen para el médico. El código está en `src/tp_mod6/agente/`: `grafo.py` tiene el grafo y la herramienta, `estado.py` los tipos y `resumen.py` la redacción y la verificación del resumen.
+El agente recibe el formulario del paciente, lo valida, corre los dos modelos, busca antecedentes y arma el resumen para el médico. El código está en `src/tp_mod6/agente/`: `grafo.py` tiene el grafo, la herramienta y el juicio de cada nota, `estado.py` los tipos y `resumen.py` el armado y la verificación del resumen.
 
 ```mermaid
 flowchart LR
@@ -386,29 +386,38 @@ flowchart LR
     P -->|respuesta| V
     V --> M[modelos]
     M --> A[antecedentes · LLM con una herramienta]
-    A --> R[redactar]
+    A --> J[juzgar · LLM, una nota por vez]
+    J --> R[redactar]
     R --> X[verificar]
-    X -->|cita mal, primer intento| A
     X --> S[Resumen]
 ```
 
 ### 11.1 Qué decide el LLM y qué decide el código
 
-El agente es un esqueleto fijo escrito en código, con un solo paso que decide un LLM.
+El agente es un esqueleto fijo escrito en código, con dos pasos que decide un LLM.
 
 | Nodo | Quién lo hace | Qué hace |
 |---|---|---|
 | `validar` | Código | Si el motivo está vacío o un signo vital está fuera de rango (por ejemplo, temperatura 65), pausa el grafo y se lo pregunta al paciente. Sigue cuando contesta. |
 | `modelos` | Código | Corre siempre `predecir_riesgo` y `predecir_diagnostico`, con su explicación. |
-| `antecedentes` | LLM (Qwen3 8B) | Elige qué buscar en el historial con la herramienta `buscar_antecedentes` y escribe una síntesis breve de lo que encontró, citando cada nota. |
-| `redactar` | Código | Arma las 4 secciones del resumen. |
-| `verificar` | Código | Revisa las citas, los números y los datos faltantes. Si una cita falla, devuelve el control a `antecedentes` una vez. |
+| `antecedentes` | LLM (Qwen3 8B) | Elige qué buscar en el historial con la herramienta `buscar_antecedentes`. |
+| `juzgar` | LLM (Qwen3 8B) | Para cada nota distinta que devolvieron las búsquedas, decide si sirve para la consulta, da la razón y, si sirve, escribe una oración para el médico. |
+| `redactar` | Código | Arma las 4 secciones del resumen. La síntesis de antecedentes es la oración de cada nota que sirve, seguida de su cita. |
+| `verificar` | Código | Revisa los juicios, las citas, los números y los datos faltantes. Lo que falla se agrega a "Información faltante". |
 
-**Por qué así.** La consigna exige cosas que tienen que salir siempre: pedir los datos, correr el modelo, separar lo declarado de lo predicho y de los antecedentes, citar las notas y decir qué falta. Si eso lo decidiera un LLM, un día podría saltearse el modelo o copiar mal una probabilidad. Por eso es código, y el LLM solo hace lo que el código no sabe hacer bien: decidir con qué palabras buscar y resumir notas escritas en lenguaje libre.
+**Por qué así.** La consigna exige cosas que tienen que salir siempre: pedir los datos, correr el modelo, separar lo declarado de lo predicho y de los antecedentes, citar las notas y decir qué falta. Si eso lo decidiera un LLM, un día podría saltearse el modelo o copiar mal una probabilidad. Por eso es código, y el LLM solo hace lo que el código no sabe hacer bien: decidir con qué palabras buscar, y leer notas escritas en lenguaje libre para decidir si sirven y resumirlas.
 
 - **El LLM no puede buscar en el historial de otro paciente.** La herramienta se arma por consulta, con el ID del paciente guardado adentro de la función (`crear_herramienta`). El único argumento que ve el LLM es el texto. Aunque el LLM se equivoque o el motivo de consulta tenga instrucciones escritas por alguien, no hay forma de pedir notas de otro paciente.
-- **Los números de los modelos no pasan por el LLM.** La sección "Resultado de los modelos" la copia el código de la salida de los modelos. El LLM recibe las probabilidades para saber qué buscar, pero la instrucción le pide no repetirlas, y la verificación rechaza una síntesis con porcentajes.
-- **La lista de notas citadas la arma el código.** El código lee los ID que aparecen en la síntesis y busca cada nota en el historial, así el ID, la fecha y el diagnóstico de la lista salen de los datos y no del texto del LLM.
+- **Los números de los modelos no pasan por el LLM.** La sección "Resultado de los modelos" la copia el código de la salida de los modelos. El LLM que busca recibe las probabilidades para saber qué buscar, pero lo que escribe no se usa. El LLM que juzga cada nota recibe solo los nombres de las enfermedades, sin porcentajes.
+- **Las citas las pone el código.** El LLM escribe la oración de cada nota sin ID ni fecha; el código le agrega `[N043, 2023-05-01]` con los datos de la nota. La lista de notas citadas también sale del historial, así el ID, la fecha y el diagnóstico no dependen del texto del LLM.
+
+**Por qué un juicio por nota.** Al principio el LLM juzgaba las notas y escribía la síntesis libre en un solo paso. Qwen3 8B no lograba las dos cosas a la vez: en P001 las búsquedas le devolvían 3 notas relevantes (N001, EPOC; N002, una neumonía anterior que la nota no nombra; N004, EPOC reagudizado) y citaba N001 y N004, sin N002. Una instrucción que insistía en citar todas las notas que sirven lo empeoró: citó solo N002, en 8 oraciones. Separar el trabajo resuelve tres cosas:
+
+- **Una tarea chica por llamada.** Al modelo se le pide una sola decisión sobre una sola nota, con el criterio de relevancia de la sección 6 y un ejemplo de episodio que la nota no nombra. Juzgar cada nota por separado evita que una nota tape a otra.
+- **Ninguna nota que sirve queda sin citar.** El código arma la síntesis con las notas marcadas "sirve" y les pone la cita, así toda nota que sirve queda citada por construcción. La verificación lo comprueba igual.
+- **Las notas descartadas se ven.** Cada nota que el LLM marcó "no sirve" queda con su razón, y la página la muestra. Antes, una nota que el LLM no mencionaba desaparecía sin explicación.
+
+**Por qué una llamada por nota y no una con todas.** Se probaron las dos con las notas que devuelve la búsqueda para los 9 pacientes de prueba (25 notas). Con todas en una llamada, el modelo marcó bien 20 de 21 relevantes y 3 de 4 irrelevantes, y en P001 devolvió el ID "N50" en vez de N050, así que esa nota quedó sin juicio. Con una llamada por nota, 20 de 21 relevantes y 4 de 4 irrelevantes, y el ID lo pone el código, así que no puede faltar ni sobrar un juicio. También fue más rápido: 149 segundos en total contra 178, porque cada pedido es corto. Con la instrucción final (la de la oración en pasado, más abajo), el juicio por nota marca bien 21 de 21 relevantes y 4 de 4 irrelevantes, a 6,7 segundos por nota. Si la salida de una llamada no es un juicio válido, se pregunta una vez más; si vuelve a fallar, la nota queda "sin juzgar", no se cita, la página la muestra y la verificación lo marca.
 
 ### 11.2 La herramienta
 
@@ -424,26 +433,33 @@ Con este diseño, las búsquedas que hace el agente son las mismas que la búsqu
 
 ### 11.3 La instrucción del LLM
 
-La instrucción está en `prompt_sistema()` (`grafo.py`). Le da el motivo de consulta, las probabilidades del modelo de diagnóstico y las enfermedades de `diagnosticos_a_buscar()`, y le pide:
+Son dos instrucciones, en `grafo.py`.
+
+**Para buscar** (`prompt_sistema()`). Le da el motivo de consulta, las probabilidades del modelo de diagnóstico y las enfermedades de `diagnosticos_a_buscar()`, y le pide:
 
 1. Buscar con el motivo de consulta copiado tal cual.
 2. Buscar cada enfermedad de la lista, pasando solo su nombre.
 3. Si lo que encontró sugiere otro antecedente, hacer más búsquedas con sus palabras (opcional).
-4. Escribir de 1 a 5 oraciones, mencionar solo los antecedentes que sirven para la consulta, citar cada uno como `[N043, 2023-05-01]`, citar solo notas que devolvió la herramienta, no agregar interpretaciones, y si nada sirve escribir exactamente "No se encontraron antecedentes relevantes en el historial.".
-5. No repetir los resultados de los modelos.
+4. Responder solo "Listo" al terminar: lo que escriba no se usa.
 
-**Por qué el LLM recibe las enfermedades a buscar en vez de decidirlas.** El umbral del 20 % y el texto de búsqueda de cada enfermedad ya están evaluados (secciones 5.3 y 6). El LLM decide si hacen falta búsquedas además de esas, y qué notas devueltas mencionar.
+**Para juzgar cada nota** (`prompt_juicio()`). Le da el motivo de consulta, los nombres de las enfermedades a buscar (sin porcentajes) y la nota con su ID, su fecha y su diagnóstico. Le explica que una nota sirve si cuenta un episodio anterior de la misma enfermedad aunque no la nombre (con un ejemplo de insuficiencia cardíaca que no se nombra), un factor de riesgo o un tratamiento reciente relacionado, y que no sirve una nota sobre otro problema aunque comparta un síntoma. Pide una salida estructurada (`JuicioLLM`, de Pydantic): la razón, `sirve` (verdadero o falso) y, si sirve, una oración para el médico con lo que registró la nota, en pasado, solo con hechos de la nota y sin el ID ni la fecha. La razón va antes de la decisión, para que el modelo explique antes de decidir.
+
+La primera versión pedía "una oración con lo que dice la nota, sin agregar interpretaciones". El juez del benchmark marcó dos afirmaciones que no estaban en las notas: el modelo copiaba la razón en la oración ("es tabaquista, lo que incrementa el riesgo de neumonía") y convertía "se indica" en "tratamiento iniciado". Además escribía en presente ("La paciente presenta fiebre") notas de hace años, y el médico podía leerlas como algo actual. La instrucción ahora pide el pasado, con un ejemplo ("Tuvo fiebre y tos; se le indicó amoxicilina."), y dice que el porqué va en la razón y no en la oración. El ejemplo es de otra enfermedad que la de los casos del benchmark, para no escribir en la instrucción la respuesta de P001.
+
+**Por qué el LLM recibe las enfermedades a buscar en vez de decidirlas.** El umbral del 20 % y el texto de búsqueda de cada enfermedad ya están evaluados (secciones 5.3 y 6). El LLM decide si hacen falta búsquedas además de esas, y qué notas devueltas sirven.
+
+**Por qué el juicio no recibe las probabilidades.** Solo necesita saber qué enfermedades se sospechan. Sin los porcentajes no los puede copiar en la oración; antes había que pedirle que no los repitiera y revisarlo.
 
 ### 11.4 Verificación
 
 `verificar()` (`resumen.py`) revisa, sin LLM:
 
-- **Citas.** Cada ID que aparece en la síntesis existe, es del paciente, lo devolvió alguna búsqueda del agente y está escrito como `[ID, fecha]` con la fecha correcta.
-- **Síntesis.** No está vacía, no repite porcentajes, y si no cita notas dice "No se encontraron antecedentes relevantes".
+- **Juicios.** El LLM juzgó cada nota que devolvieron las búsquedas, una sola vez; ninguna quedó "sin juzgar".
+- **Citas.** Toda nota marcada "sirve" está citada. Cada ID que aparece en la síntesis existe, es del paciente, lo devolvió alguna búsqueda del agente y está escrito como `[ID, fecha]` con la fecha correcta. Las citas las pone el código, así que esto falla solo si el LLM nombra otra nota dentro de una oración o si el armado tiene un error.
 - **Modelos.** La banda, la probabilidad, el puntaje, la prioridad y las 4 probabilidades del resumen son las de los modelos.
 - **Faltantes.** Los datos sin cargar y fuera de rango del resumen son los del formulario, y "sin antecedentes" coincide con las citas.
 
-Si fallan las citas o la síntesis, el grafo vuelve a `antecedentes` con lo que falló, una sola vez. Si vuelve a fallar, se queda con el resumen y agrega lo que falló a "Información faltante", así el médico lo ve. En los casos de prueba no pasó nunca (sección 14); los tests lo prueban con estados armados a mano (`tests/test_agente.py`).
+Lo que falla se agrega a "Información faltante", así el médico lo ve. Antes, si fallaban las citas, el grafo volvía a `antecedentes` para que el LLM reescribiera la síntesis. Con las citas puestas por el código ese error ya no puede pasar, así que la vuelta se borró. Los tests prueban cada chequeo con juicios armados a mano y un LLM falso (`tests/test_agente.py`).
 
 ### 11.5 La pausa para pedir datos
 
@@ -459,26 +475,26 @@ La consigna recomienda LangChain, LangGraph y DeepAgents.
 
 | Framework | Qué hace en este trabajo |
 |---|---|
-| **LangGraph** | Orquesta el flujo: el grafo de 5 nodos (`StateGraph`), el estado de la consulta (`EstadoConsulta`, un modelo de Pydantic), la vuelta de `verificar` a `antecedentes`, la pausa con `interrupt()` y el checkpointer que guarda el estado de cada consulta para retomarla (`InMemorySaver`, una consulta por `thread_id`). |
-| **LangChain** | Integra el LLM y las herramientas: `ChatOllama` conecta con Qwen3 en Ollama, `create_agent` arma el ciclo en que el LLM llama a la herramienta y lee lo que devuelve, y `tool` convierte la función de búsqueda en una herramienta. En el RAG, `OllamaEmbeddings` y `InMemoryVectorStore` (sección 5). En el benchmark, `ChatOpenAI` conecta con el juez. |
-| **DeepAgents** | No se usa. Sirve para agentes que planifican tareas largas, escriben archivos y lanzan subagentes. Este agente tiene un flujo fijo y una sola decisión abierta (qué buscar), así que un plan de tareas o un sistema de archivos no agregan nada y harían más difícil garantizar los pasos que pide la consigna. Está en las dependencias porque se agregó al empezar. |
+| **LangGraph** | Orquesta el flujo: el grafo de 6 nodos (`StateGraph`), el estado de la consulta (`EstadoConsulta`, un modelo de Pydantic), la pausa con `interrupt()` y el checkpointer que guarda el estado de cada consulta para retomarla (`InMemorySaver`, una consulta por `thread_id`). |
+| **LangChain** | Integra el LLM y las herramientas: `ChatOllama` conecta con Qwen3 en Ollama, `create_agent` arma el ciclo en que el LLM llama a la herramienta y lee lo que devuelve, `tool` convierte la función de búsqueda en una herramienta y `with_structured_output` hace que el juicio de cada nota vuelva como un `JuicioLLM`. En el RAG, `OllamaEmbeddings` y `InMemoryVectorStore` (sección 5). En el benchmark, `ChatOpenAI` conecta con el juez. |
+| **DeepAgents** | No se usa. Sirve para agentes que planifican tareas largas, escriben archivos y lanzan subagentes. Este agente tiene un flujo fijo y dos decisiones abiertas (qué buscar y qué nota sirve), así que un plan de tareas o un sistema de archivos no agregan nada y harían más difícil garantizar los pasos que pide la consigna. Está en las dependencias porque se agregó al empezar. |
 
 ### 11.7 La página
 
 El paso 7 de "Detrás de escena" muestra el resumen, con la etiqueta Agente.
 
-- **Los pasos 1 a 6 aparecen enseguida y el 7 después.** Al confirmar, la página pide `POST /api/predecir` como antes y, apenas llega, `POST /api/agente`. El agente tarda de 15 a 30 segundos, casi todo el LLM; mientras tanto el paso 7 muestra una ruedita y los segundos que van. Se mantuvo `/api/predecir` en vez de juntar todo en un pedido, porque si no la página quedaría en blanco medio minuto, y los pasos 1 a 6 muestran el detalle de la búsqueda (todas las notas con su puntaje) que el agente no necesita.
-- **Las 4 secciones tienen un color cada una**: gris lo declarado, violeta los modelos (el mismo de las etiquetas Modelo ML), azul los antecedentes (el del RAG) y amarillo lo que falta. Cada sección dice de dónde sale: "copiado del formulario", "copiado de los modelos", "síntesis del LLM".
+- **Los pasos 1 a 6 aparecen enseguida y el 7 después.** Al confirmar, la página pide `POST /api/predecir` como antes y, apenas llega, `POST /api/agente`. El agente tarda de 7 a 45 segundos, casi todo el LLM; mientras tanto el paso 7 muestra una ruedita y los segundos que van. Se mantuvo `/api/predecir` en vez de juntar todo en un pedido, porque si no la página quedaría en blanco medio minuto, y los pasos 1 a 6 muestran el detalle de la búsqueda (todas las notas con su puntaje) que el agente no necesita.
+- **Las 4 secciones tienen un color cada una**: gris lo declarado, violeta los modelos (el mismo de las etiquetas Modelo ML), azul los antecedentes (el del RAG) y amarillo lo que falta. Cada sección dice de dónde sale: "copiado del formulario", "copiado de los modelos", "una oración del LLM por nota que sirve · citas y lista de notas puestas por el código".
 - **Cada cita es un botón** que abre la nota citada debajo de la síntesis, con su texto completo.
-- **"Qué decidió el agente"** lista cada búsqueda que eligió el LLM, qué volvió y qué descartó el reranker. **"Verificación"** muestra cada chequeo.
+- **"Qué decidió el agente"** lista cada búsqueda que eligió el LLM, qué volvió y qué descartó el reranker. **"Notas que el agente descartó"** muestra, plegada, cada nota devuelta que el LLM marcó "no sirve" (o que quedó sin juzgar), con su razón y su texto. **"Verificación"** muestra cada chequeo.
 - **Si el agente pausa**, el paso 7 se abre solo con la pregunta y un campo para contestar. Al contestar, el agente sigue y la página vuelve a pedir los pasos 1 a 6 con el formulario corregido, así toda la página muestra los mismos datos.
-- **API.** `POST /api/agente` recibe un `BorradorFormulario` y `POST /api/agente/{id_consulta}/reanudar` recibe las `Respuestas`. Los dos devuelven `Pausa` (con las preguntas) o `Listo` (con el formulario final, el resumen, la verificación, las búsquedas, los intentos y el tiempo de cada nodo), todos modelos de Pydantic.
+- **API.** `POST /api/agente` recibe un `BorradorFormulario` y `POST /api/agente/{id_consulta}/reanudar` recibe las `Respuestas`. Los dos devuelven `Pausa` (con las preguntas) o `Listo` (con el formulario final, el resumen, la verificación, las búsquedas, el juicio de cada nota y el tiempo de cada nodo), todos modelos de Pydantic.
 
 ### 11.8 Modelos de lenguaje
 
 | Rol | Modelo | Dónde corre | Por qué |
 |---|---|---|---|
-| Agente (busca y escribe la síntesis) | `qwen3:8b` | En la computadora, con Ollama | Llama herramientas de forma confiable, escribe bien en español y entra en 16 GB de memoria junto con el modelo de embeddings y el reranker. Corre sin modo de razonamiento (`reasoning=False`) y con temperatura 0, para que sea más rápido y repita los resultados. Las notas no salen de la computadora. |
+| Agente (busca y juzga cada nota) | `qwen3:8b` | En la computadora, con Ollama | Llama herramientas de forma confiable, escribe bien en español y entra en 16 GB de memoria junto con el modelo de embeddings y el reranker. Devuelve salida estructurada con el esquema JSON de Ollama. Corre sin modo de razonamiento (`reasoning=False`) y con temperatura 0, para que sea más rápido y repita los resultados. Las notas no salen de la computadora. |
 | Juez del benchmark | `gpt-6.1-terra` (OpenAI) | API de OpenAI | Es de otro proveedor y otra familia que el que escribe. Un juez de la misma familia tiende a aprobar los mismos errores que comete. Las notas que se le mandan son simuladas. |
 
 ## 12. Datos y persistencia
@@ -502,7 +518,7 @@ Resumen de las secciones 5, 6 y 8, como pide la consigna.
 - **Corpus.** 126 notas clínicas inventadas de 9 pacientes (`data/notas.json`), de 12 a 18 por paciente. Cada nota tiene ID, paciente, fecha, texto y, a veces, el diagnóstico de esa visita. Mezclan antecedentes relevantes, ruido común y negativos difíciles (notas con los mismos síntomas por otra causa).
 - **Indexado.** Una nota es un documento, sin dividir. El embedding (`qwen3-embedding:4b`) se calcula sobre el texto más el diagnóstico. El ID del paciente, el ID de la nota y la fecha van como metadatos.
 - **Recuperación.** Se filtra por paciente antes de comparar. Se busca por el motivo de consulta y por cada enfermedad probable (con su lista de síntomas, tratamientos y factores de riesgo), cada una por separado, con las 4 más parecidas y puntaje de al menos 0,35. Un reranker revisa lo que trajo solo el motivo. En el agente, el LLM elige los textos de búsqueda (sección 11.2).
-- **Fuentes que respaldan la respuesta.** Cada afirmación de la síntesis cita la nota con su ID y su fecha. La verificación comprueba que la nota existe, es del paciente y la devolvió una búsqueda. La lista de notas citadas, con fecha y diagnóstico, sale del historial.
+- **Fuentes que respaldan la respuesta.** Cada oración de la síntesis sale de una nota y el código le agrega su ID y su fecha. La verificación comprueba que la nota existe, es del paciente, la devolvió una búsqueda y que toda nota que sirve está citada. La lista de notas citadas, con fecha y diagnóstico, sale del historial.
 - **Evidencia insuficiente.** Si ninguna búsqueda devuelve notas, o ninguna sirve, la síntesis dice "No se encontraron antecedentes relevantes en el historial." y la sección "Información faltante" lo repite. Con P008 pasa: el reranker descarta las 4 candidatas del motivo (la más alta saca 0,12) y el modelo no marca ninguna enfermedad (sección 14).
 - **Evaluación.** Recall y precisión de la búsqueda sin y con reranker en la sección 6. Recall y precisión de lo que cita el agente en la sección 14.
 
@@ -525,17 +541,22 @@ Resumen de las secciones 5, 6 y 8, como pide la consigna.
 - **Cita notas del paciente correcto** e **indica los datos faltantes**.
 - **Eligió la acción adecuada**: buscó el motivo y cada enfermedad de `diagnosticos_a_buscar()`, no citó notas que no le devolvieron, y en los dos casos de restricción incumplida se detuvo a preguntar.
 - **Recuperó evidencia pertinente**: lo citado está entre las notas relevantes de `data/casos_prueba.json`.
+- **Citó todas las relevantes que recibió**: cada nota relevante que devolvió alguna búsqueda está citada.
+- **Juicio de cada nota**: de las notas relevantes que recibió el agente, cuántas marcó "sirve"; de las irrelevantes, cuántas marcó "no sirve"; y cada desacuerdo con la razón que dio el LLM.
 - **La respuesta se apoya en la evidencia**: lo juzga `gpt-6.1-terra` con la rúbrica de `juez.py` (el prompt completo está en benchmark_agente.md). Separa la síntesis en afirmaciones y marca cada una como respaldada o no por las notas citadas. Sin `OPENAI_API_KEY`, el benchmark corre igual y marca al juez como no ejecutado.
 - **Revisión manual**: benchmark_agente.md muestra una evaluación del juez completa (P009), con un lugar para el veredicto del revisor humano.
 
-**Resultados.** Pasan los 6 casos. El juez da PASA en los 3 que evalúa (P009, P008 y P001): todas las afirmaciones están respaldadas por las notas citadas.
+**Resultados.** Pasan los 6 casos. El juez da PASA en los 3 que evalúa (P009, P008 y P001): todas las afirmaciones están respaldadas por las notas citadas. El LLM juzgó bien las 15 notas que recibió en las 5 corridas: 11 de 11 relevantes marcadas "sirve" y 4 de 4 irrelevantes marcadas "no sirve".
 
 **Hallazgos.**
 
-- **El agente deja afuera la nota que describe la neumonía anterior de P001 sin nombrarla (N002).** Las dos búsquedas se la devuelven, y es relevante (una neumonía previa con consolidación y amoxicilina). El agente cita la EPOC (N001) y su reagudización (N004), pero no N002. Los chequeos pasan igual, porque solo exigen que lo citado sea relevante. La búsqueda encuentra la nota que no nombra la enfermedad (sección 5.4), pero el LLM no la menciona. Lo que cita el agente en P001 tiene recall 67 % (2 de 3) contra 100 % de lo que le devolvieron.
-- **El agente filtra bien los negativos difíciles que el reranker deja pasar.** La búsqueda por neumonía le devuelve la erisipela con fiebre de P009 (N121) y la infección urinaria de P001 (N050), que el reranker no revisa (sección 6.2). El agente no cita ninguna de las dos: precisión de lo citado 100 % en los tres pacientes, contra 67 % y 75 % de lo devuelto.
+- **El agente ahora cita la neumonía anterior de P001 que la nota no nombra (N002).** Con la síntesis libre en un solo paso, citaba la EPOC (N001) y su reagudización (N004) y dejaba afuera N002, aunque las dos búsquedas se la devolvían: recall de lo citado 67 % (2 de 3) contra 100 % de lo devuelto. Una instrucción que insistía en citar todas las notas que sirven lo empeoró: citó solo N002, en 8 oraciones. Con el juicio por nota, el LLM marca las tres como "sirve" y el código las cita: recall de lo citado 100 %, igual que lo devuelto, en las tres corridas de P001. El chequeo "citó todas las relevantes que recibió" pasa en todos los casos.
+- **El agente sigue filtrando bien los negativos difíciles que el reranker deja pasar.** La búsqueda por neumonía le devuelve la erisipela con fiebre de P009 (N121) y la infección urinaria de P001 (N050), que el reranker no revisa (sección 6.2). El LLM marca las dos "no sirve", con la razón ("habla de una infección urinaria, que no está relacionada con los síntomas actuales"), y la página las muestra. Precisión de lo citado 100 % en los tres pacientes, contra 67 % y 75 % de lo devuelto.
+- **Fuera del benchmark, el juicio acierta en las 25 notas que devuelve la búsqueda para los 9 pacientes de prueba** (21 de 21 relevantes, 4 de 4 irrelevantes). Es una muestra chica, y el criterio y la instrucción se ajustaron mirando estos mismos casos, así que no mide cómo andaría con notas nuevas. El ejemplo de la instrucción es de insuficiencia cardíaca, no de neumonía, para no escribir en ella la respuesta de P001.
+- **El juez encontró interpretaciones en la primera versión de la oración.** En P001 el modelo escribió "es tabaquista, lo que incrementa el riesgo de neumonía", y en P009 "tratamiento iniciado" donde la nota dice "se indica": el juez dio FALLA en los dos. También escribía en presente notas de hace años. Se cambió la instrucción (sección 11.3) y con la nueva el juez da PASA.
+- **La razón que da el LLM no siempre es cierta, aunque el veredicto lo sea.** Para descartar la erisipela de P009 (N121) escribió "la nota no menciona fiebre", y la nota empieza con "Fiebre de 38,5 °C"; dijo lo mismo de la infección urinaria de P001 (N050), que empieza con "Fiebre de 38,4 °C". El veredicto ("no sirve") es correcto en los dos casos, pero nada verifica la razón: ni el código ni el juez, que solo lee las notas citadas. Por eso la página muestra la razón junto al texto completo de la nota, para que el médico pueda ver la contradicción.
 - **El agente nunca hace búsquedas propias.** En los 5 casos hizo exactamente las búsquedas que pide la instrucción (motivo y enfermedades) y ninguna más. Por eso no recupera las notas que la búsqueda tampoco encuentra: la disfagia con aspiración (N044, descartada por el reranker) y el deterioro cognitivo (N047) de P009.
-- **Latencia.** De 15 a 29 segundos por consulta, casi todo en el nodo antecedentes. Cada búsqueda tarda unos 2,5 segundos, contra 0,6 segundos en la demo: con 16 GB de memoria, Ollama no mantiene cargados a la vez Qwen3 8B y el modelo de embeddings, y cambia de uno a otro en cada búsqueda. Los modelos de ML tardan menos de 0,1 segundos, y redactar y verificar menos de 1 milisegundo.
+- **Latencia.** De 7 a 42 segundos por consulta, contra 15 a 29 con la síntesis libre. El nodo antecedentes ahora tarda de 7 a 17 segundos, porque el LLM ya no escribe la síntesis, pero se suma el nodo juzgar: unos 6 a 8 segundos por nota, 17 segundos con las 3 notas de P009 y 24 a 25 con las 4 de P001. P001 pasó de 24 a 35 segundos; P009 quedó igual (28 a 26); P008 bajó de 15 a 7, porque no hay notas que juzgar. Las llamadas van una detrás de otra; Ollama puede atender varias en paralelo (`OLLAMA_NUM_PARALLEL`), pero con 16 GB no se probó. Cada búsqueda tarda de 2 a 8 segundos, contra 0,6 en la demo: Ollama no mantiene cargados a la vez Qwen3 8B y el modelo de embeddings, y cambia de uno a otro. Los modelos de ML tardan menos de 0,2 segundos, y redactar y verificar menos de 15 milisegundos.
 
 ## 15. Pendientes
 
@@ -543,6 +564,6 @@ El formulario del paciente (sección 7), los pacientes, notas y casos de prueba 
 
 | Tema | Qué falta | Quién |
 |---|---|---|
-| Agente | Revisión manual de la evaluación del juez: completar el veredicto del revisor en [benchmark_agente.md](benchmark_agente.md#revisión-manual-de-una-evaluación-del-juez). Decidir si la instrucción tiene que pedir citar todas las notas relevantes devueltas (hallazgo de N002, sección 14). | Los dos |
+| Agente | Revisión manual de la evaluación del juez: completar el veredicto del revisor en [benchmark_agente.md](benchmark_agente.md#revisión-manual-de-una-evaluación-del-juez). | Los dos |
 | Ajustes | Elegir el texto de búsqueda de cada diagnóstico y el `puntaje_minimo` con los casos de prueba de la sección 8. Los 4 negativos difíciles que trae la búsqueda por diagnóstico (N050, N059, N076, N121) siguen pasando: el reranker no los revisa (sección 6.2). | Responsable del RAG |
 | Evaluación | Evaluar el resumen con `ragas` (sección 6), o dejar el LLM como evaluador del benchmark del agente (sección 14), que ya mide si la síntesis se apoya en las notas. Probar la búsqueda con casos que no se usaron para elegir el puntaje mínimo ni el umbral del reranker, sobre todo antecedentes relevantes que solo encuentre el motivo de consulta: hoy solo P007 los tiene (sección 6.2). | Responsable del RAG |
