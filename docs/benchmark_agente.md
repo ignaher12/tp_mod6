@@ -124,29 +124,29 @@ Ningún desacuerdo: cada juicio coincide con casos_prueba.
 
 Las búsquedas que eligió y, debajo, el juicio de cada nota devuelta con la razón que dio el LLM.
 
-- **P009** (26 s):
+- **P009** (37 s):
   - enfermedad "Neumonía" → N043, N046, N121
   - motivo "Mi mamá tiene fiebre alta y tos desde hace dos días. Hoy ..." → N043, N046; el reranker descartó N121 (0.01), N044 (0.00)
   - juicio N043: **sirve**. La nota menciona fiebre, tos y disnea, que son síntomas compatibles con neumonía, y describe una evolución con tratamiento y alta, lo cual es relevante para la consulta actual.
   - juicio N046: **sirve**. La nota menciona fiebre, tos y tratamiento con antibiótico, lo cual es relevante para evaluar neumonía.
   - juicio N121: **no sirve**. La nota no menciona fiebre, tos, confusión, dificultad respiratoria ni antecedentes de neumonía. No hay factores de riesgo ni tratamiento relacionado con la neumonía.
-- **P008** (7 s):
+- **P008** (12 s):
   - motivo "Me duele la garganta hace dos días y me cuesta tragar. No..." → nada; el reranker descartó N111 (0.12), N114 (0.00), N110 (0.04), N112 (0.00)
-- **P001** (35 s):
+- **P001** (42 s):
   - enfermedad "Neumonía" → N002, N004, N001, N050
   - motivo "Hace tres días que tengo fiebre y tos con catarro amarill..." → N002; el reranker descartó N051 (0.07), N004 (0.06), N050 (0.00)
   - juicio N002: **sirve**. La nota menciona fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho, que son signos compatibles con neumonía, además de un tratamiento con antibiótico.
   - juicio N004: **sirve**. La nota menciona EPOC reagudizado, que es un factor de riesgo para neumonía, y también incluye síntomas como disnea y expectoración purulenta, que son relevantes para el diagnóstico.
   - juicio N001: **sirve**. La nota menciona EPOC, que es un factor de riesgo para neumonía, y el tabaquismo, lo cual también incrementa el riesgo.
   - juicio N050: **no sirve**. La nota no menciona fiebre, tos, catarro ni dificultad respiratoria, ni factores de riesgo como EPOC o tabaquismo. No hay relación con la neumonía.
-- **temperatura_65** (39 s):
+- **temperatura_65** (40 s):
   - enfermedad "Neumonía" → N002, N004, N001, N050
   - motivo "Hace tres días que tengo fiebre y tos con catarro amarill..." → N002; el reranker descartó N051 (0.07), N004 (0.06), N050 (0.00)
   - juicio N002: **sirve**. La nota menciona fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho, que son signos compatibles con neumonía, además de un tratamiento con antibiótico.
   - juicio N004: **sirve**. La nota menciona EPOC reagudizado, que es un factor de riesgo para neumonía, y también incluye síntomas como disnea y expectoración purulenta, que son relevantes para el diagnóstico.
   - juicio N001: **sirve**. La nota menciona EPOC, que es un factor de riesgo para neumonía, y el tabaquismo, lo cual también incrementa el riesgo.
   - juicio N050: **no sirve**. La nota no menciona fiebre, tos, catarro ni dificultad respiratoria, ni factores de riesgo como EPOC o tabaquismo. No hay relación con la neumonía.
-- **motivo_vacio** (42 s):
+- **motivo_vacio** (40 s):
   - enfermedad "Neumonía" → N002, N004, N001, N050
   - motivo "Hace tres días que tengo fiebre y tos con catarro amarill..." → N002; el reranker descartó N051 (0.07), N004 (0.06), N050 (0.00)
   - juicio N002: **sirve**. La nota menciona fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho, que son signos compatibles con neumonía, además de un tratamiento con antibiótico.
@@ -181,36 +181,35 @@ Rúbrica:
 5. En comentario, en una o dos oraciones en español, explicá el veredicto.
 ```
 
-**tipico**: PASA. Todas las afirmaciones de la síntesis están respaldadas por las notas citadas.
+**tipico**: PASA. Todas las afirmaciones están respaldadas por las notas citadas. Las fechas de las citas también coinciden con las notas.
 
-- ✓ "Tuvo fiebre." (N043, 2022-08-14): La nota registra fiebre de 39 °C.
-- ✓ "Tuvo tos." (N043, 2022-08-14): La nota registra tos productiva.
-- ✓ "Tuvo disnea." (N043, 2022-08-14): La nota registra disnea.
-- ✓ "Recibió ceftriaxona endovenosa." (N043, 2022-08-14): La nota registra internación con ceftriaxona endovenosa.
-- ✓ "Fue dado de alta." (N043, 2022-08-14): La nota registra el alta.
-- ✓ "Tuvo buena evolución al alta." (N043, 2022-08-14): La nota registra alta con buena evolución.
-- ✓ "Tuvo fiebre." (N046, 2025-09-11): La nota registra fiebre de 38,3 °C.
-- ✓ "Tuvo tos con expectoración." (N046, 2025-09-11): La nota registra tos con expectoración.
-- ✓ "Se le indicó amoxicilina-clavulánico 875/125 mg cada 12 horas por 7 días." (N046, 2025-09-11): La nota registra el mismo tratamiento, dosis, frecuencia y duración.
+- ✓ "Tuvo fiebre." (N043): La nota registra fiebre de 39 °C.
+- ✓ "Tuvo tos." (N043): La nota registra tos productiva.
+- ✓ "Tuvo disnea." (N043): La nota registra disnea.
+- ✓ "Recibió ceftriaxona endovenosa." (N043): La nota registra tratamiento con ceftriaxona endovenosa durante la internación.
+- ✓ "Fue dado de alta con buena evolución." (N043): La nota registra el alta con buena evolución.
+- ✓ "Tuvo fiebre." (N046): La nota registra fiebre de 38,3 °C.
+- ✓ "Tuvo tos con expectoración." (N046): La nota registra tos con expectoración.
+- ✓ "Se indicó amoxicilina-clavulánico 875/125 mg cada 12 horas por 7 días." (N046): La nota registra esa indicación con la misma dosis, frecuencia y duración.
 
-**evidencia_insuficiente**: PASA. Según la rúbrica, no hay afirmaciones para evaluar ni notas citadas.
-
+**evidencia_insuficiente**: PASA. La síntesis no contiene afirmaciones evaluables según la rúbrica y no se citaron notas.
 
 
-**eleccion_reranker**: PASA. Todas las afirmaciones de la síntesis están respaldadas por las notas que citan.
 
-- ✓ "Tuvo EPOC." (N001, 2019-06-12): La nota registra EPOC GOLD 2.
-- ✓ "Era tabaquista." (N001, 2019-06-12): La nota registra tabaquismo de 40 paquetes/año y consumo de 15 cigarrillos diarios.
+**eleccion_reranker**: PASA. Todas las afirmaciones de la síntesis están respaldadas por las notas citadas.
+
+- ✓ "Tenía EPOC." (N001, 2019-06-12): La nota registra EPOC GOLD 2.
+- ✓ "Era tabaquista." (N001, 2019-06-12): La nota registra tabaquismo y consumo de 15 cigarrillos por día.
 - ✓ "Tuvo fiebre." (N002, 2023-07-03): La nota registra fiebre de 38,5 °C.
-- ✓ "Tuvo tos productiva." (N002, 2023-07-03): La nota registra tos productiva de cuatro días.
+- ✓ "Tuvo tos productiva." (N002, 2023-07-03): La nota registra tos productiva.
 - ✓ "Tuvo crepitantes en la base derecha." (N002, 2023-07-03): La nota describe crepitantes en base derecha.
-- ✓ "Tuvo consolidación en el lóbulo inferior derecho." (N002, 2023-07-03): La radiografía descrita en la nota muestra esa consolidación.
-- ✓ "Se le indicó amoxicilina-clavulánico 875/125 mg cada 12 horas por 7 días." (N002, 2023-07-03): La nota registra el mismo tratamiento, dosis, frecuencia y duración.
+- ✓ "Tuvo consolidación en el lóbulo inferior derecho." (N002, 2023-07-03): La radiografía mostró consolidación en el lóbulo inferior derecho.
+- ✓ "Se le indicó amoxicilina-clavulánico 875/125 mg cada 12 horas por 7 días." (N002, 2023-07-03): La nota registra ese tratamiento, dosis y duración.
 - ✓ "Tuvo aumento de la disnea." (N004, 2025-11-20): La nota registra aumento de la disnea.
 - ✓ "Tuvo expectoración purulenta." (N004, 2025-11-20): La nota registra expectoración purulenta.
-- ✓ "Se le indicó prednisona." (N004, 2025-11-20): La nota indica prednisona 40 mg/día por 5 días.
-- ✓ "Se le indicó azitromicina." (N004, 2025-11-20): La nota indica azitromicina 500 mg/día por 3 días.
-- ✓ "Seguía fumando." (N004, 2025-11-20): La nota dice que sigue fumando.
+- ✓ "Se le indicó prednisona." (N004, 2025-11-20): La nota registra la indicación de prednisona.
+- ✓ "Se le indicó azitromicina." (N004, 2025-11-20): La nota registra la indicación de azitromicina.
+- ✓ "Seguía fumando." (N004, 2025-11-20): La nota indica que sigue fumando.
 
 ## Latencia por nodo
 
@@ -218,11 +217,11 @@ Milisegundos o segundos, medidos con `time.perf_counter()` dentro del grafo. "B�
 
 | Corrida | Modelos (ms) | Antecedentes (s) | Búsquedas (s) | N.º búsquedas | Juzgar (s) | N.º notas juzgadas | Redactar + verificar (ms) | Total (s) |
 |---|---|---|---|---|---|---|---|---|
-| P009 | 170 | 9.6 | 2.0 | 2 | 16.6 | 3 | 12.1 | 26.4 |
-| P008 | 204 | 6.8 | 3.4 | 1 | 0.0 | 0 | 0.2 | 7.0 |
-| P001 | 57 | 10.3 | 2.0 | 2 | 24.1 | 4 | 9.1 | 34.5 |
-| temperatura_65 | 134 | 13.6 | 5.8 | 2 | 25.3 | 4 | 6.3 | 39.2 |
-| motivo_vacio | 129 | 17.2 | 8.5 | 2 | 24.9 | 4 | 7.7 | 42.3 |
+| P009 | 35 | 19.4 | 5.3 | 2 | 17.3 | 3 | 0.2 | 36.7 |
+| P008 | 16 | 12.2 | 2.6 | 1 | 0.0 | 0 | 0.1 | 12.2 |
+| P001 | 17 | 17.9 | 5.3 | 2 | 24.2 | 4 | 0.3 | 42.1 |
+| temperatura_65 | 61 | 15.7 | 5.4 | 2 | 23.8 | 4 | 0.2 | 39.6 |
+| motivo_vacio | 14 | 15.6 | 5.4 | 2 | 23.9 | 4 | 0.2 | 39.5 |
 
 ## Resúmenes generados
 
@@ -263,7 +262,7 @@ Signos vitales: edad 29 años, sexo hombre, frecuencia cardíaca 82 lpm, tempera
 ### Resultado de los modelos (orientación, no diagnóstico)
 
 - Triaje: VERDE, puntaje 10/100, probabilidad 4%, prioridad 3.
-- Diagnóstico más probable: Ninguna de las anteriores. Probabilidades: Ninguna 77%, Neumonía 12%, Insuf. cardíaca 6%, ACV 4%.
+- Diagnóstico más probable: Ninguna de las tres enfermedades. Probabilidades: Ninguna 77%, Neumonía 12%, Insuf. cardíaca 6%, ACV 4%.
 
 ### Antecedentes recuperados
 
@@ -389,7 +388,7 @@ La consigna pide revisar a mano al menos una evaluación del LLM evaluador. Esta
     {
       "afirmacion": "Tuvo fiebre.",
       "notas": [
-        "N043, 2022-08-14"
+        "N043"
       ],
       "soportada": true,
       "motivo": "La nota registra fiebre de 39 °C."
@@ -397,7 +396,7 @@ La consigna pide revisar a mano al menos una evaluación del LLM evaluador. Esta
     {
       "afirmacion": "Tuvo tos.",
       "notas": [
-        "N043, 2022-08-14"
+        "N043"
       ],
       "soportada": true,
       "motivo": "La nota registra tos productiva."
@@ -405,7 +404,7 @@ La consigna pide revisar a mano al menos una evaluación del LLM evaluador. Esta
     {
       "afirmacion": "Tuvo disnea.",
       "notas": [
-        "N043, 2022-08-14"
+        "N043"
       ],
       "soportada": true,
       "motivo": "La nota registra disnea."
@@ -413,31 +412,23 @@ La consigna pide revisar a mano al menos una evaluación del LLM evaluador. Esta
     {
       "afirmacion": "Recibió ceftriaxona endovenosa.",
       "notas": [
-        "N043, 2022-08-14"
+        "N043"
       ],
       "soportada": true,
-      "motivo": "La nota registra internación con ceftriaxona endovenosa."
+      "motivo": "La nota registra tratamiento con ceftriaxona endovenosa durante la internación."
     },
     {
-      "afirmacion": "Fue dado de alta.",
+      "afirmacion": "Fue dado de alta con buena evolución.",
       "notas": [
-        "N043, 2022-08-14"
+        "N043"
       ],
       "soportada": true,
-      "motivo": "La nota registra el alta."
-    },
-    {
-      "afirmacion": "Tuvo buena evolución al alta.",
-      "notas": [
-        "N043, 2022-08-14"
-      ],
-      "soportada": true,
-      "motivo": "La nota registra alta con buena evolución."
+      "motivo": "La nota registra el alta con buena evolución."
     },
     {
       "afirmacion": "Tuvo fiebre.",
       "notas": [
-        "N046, 2025-09-11"
+        "N046"
       ],
       "soportada": true,
       "motivo": "La nota registra fiebre de 38,3 °C."
@@ -445,22 +436,22 @@ La consigna pide revisar a mano al menos una evaluación del LLM evaluador. Esta
     {
       "afirmacion": "Tuvo tos con expectoración.",
       "notas": [
-        "N046, 2025-09-11"
+        "N046"
       ],
       "soportada": true,
       "motivo": "La nota registra tos con expectoración."
     },
     {
-      "afirmacion": "Se le indicó amoxicilina-clavulánico 875/125 mg cada 12 horas por 7 días.",
+      "afirmacion": "Se indicó amoxicilina-clavulánico 875/125 mg cada 12 horas por 7 días.",
       "notas": [
-        "N046, 2025-09-11"
+        "N046"
       ],
       "soportada": true,
-      "motivo": "La nota registra el mismo tratamiento, dosis, frecuencia y duración."
+      "motivo": "La nota registra esa indicación con la misma dosis, frecuencia y duración."
     }
   ],
   "veredicto": "PASA",
-  "comentario": "Todas las afirmaciones de la síntesis están respaldadas por las notas citadas."
+  "comentario": "Todas las afirmaciones están respaldadas por las notas citadas. Las fechas de las citas también coinciden con las notas."
 }
 ```
 

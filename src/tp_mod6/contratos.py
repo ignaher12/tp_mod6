@@ -31,7 +31,7 @@ class Diagnostico(StrEnum):
             case Diagnostico.ACV:
                 return "Accidente cerebrovascular (ACV)"
             case Diagnostico.NINGUNA:
-                return "Ninguna de las anteriores"
+                return "Ninguna de las tres enfermedades"
 
     @property
     def corto(self) -> str:

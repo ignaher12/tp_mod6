@@ -79,7 +79,6 @@ button.link{border:none;background:none;padding:0;color:var(--accent);font-size:
 .tag.ml{background:var(--ml-bg);color:var(--ml)}
 .tag.rag{background:var(--rag-bg);color:var(--rag)}
 .tag.form{background:var(--surface-2);color:var(--muted);border:1px solid var(--border)}
-.tag.pend{background:transparent;color:var(--muted);border:1px dashed var(--muted)}
 
 /* ===== LA SALA ===== */
 .stage{background:var(--floor);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);
@@ -176,7 +175,6 @@ button.link{border:none;background:none;padding:0;color:var(--accent);font-size:
 .step .car{display:inline-block;transition:transform .15s;color:var(--accent);font-size:1.05rem;line-height:1}
 .step[open] .car{transform:rotate(90deg)}
 .step.static .cab{cursor:default}
-.step.pending{border-style:dashed;background:transparent}
 .step.empty{opacity:.65}
 .step.bad{border-color:var(--rojo)}
 .sd{padding:2px 14px 14px 48px;font-size:.84rem;display:flex;flex-direction:column;gap:12px}
@@ -314,7 +312,7 @@ footer b{color:var(--fg);font-weight:600}
   <header class="top">
     <div>
       <h1>Sala de Triaje</h1>
-      <div class="sub">Dos modelos de ML y una búsqueda de antecedentes (RAG) preparan la consulta. Demo académica con datos inventados.</div>
+      <div class="sub">Antes de la consulta, dos modelos de ML ordenan la sala y orientan el diagnóstico, una búsqueda (RAG) trae notas del historial del paciente y un agente con un LLM arma un resumen para el médico. Demo académica: los pacientes y sus notas son inventados.</div>
     </div>
     <div class="actions" id="demo-actions">
       <button id="btn-next" class="primary">Llamar al siguiente →</button>
@@ -330,11 +328,13 @@ footer b{color:var(--fg);font-weight:600}
   <details class="guia">
     <summary>Guía rápida: dónde ver cada punto de la consigna</summary>
     <ol>
-      <li><b>Recopilar y validar datos:</b> el formulario del mostrador marca el motivo obligatorio, los datos no cargados y los fuera de rango. Paso 1 de "Detrás de escena".</li>
-      <li><b>Ejecutar el modelo:</b> pasos 2 y 3 (<span class="tag ml">Modelo ML</span>). Cada uno tiene una ficha con los datos, el objetivo y las métricas. Todo junto, en la pestaña <b>Evaluación</b>.</li>
-      <li><b>Recuperar antecedentes:</b> pasos 4, 5 y 6 (<span class="tag rag">RAG</span>). Qué se buscó, que se buscó solo en las notas del paciente, cada nota con su ID, su fecha y su puntaje, y qué notas descartó el reranker. La comparación sin y con reranker está en la pestaña <b>Evaluación</b>.</li>
-      <li><b>Resumen para el médico:</b> paso 7 (<span class="tag agente">Agente</span>). Separa lo declarado, el resultado de los modelos y los antecedentes, cita cada nota (tocala para leerla) y lista lo que falta. "Qué decidió el agente" muestra cada búsqueda que eligió el LLM. Si falta el motivo o un dato es imposible (temperatura 65), el agente se detiene y lo pregunta.</li>
-      <li><b>Extensión:</b> "¿Por qué?" en los pasos 2 y 3 explica cada predicción. La ficha del triaje compara el recall de mujeres y hombres.</li>
+      <li><b>Cómo se usa:</b> tocá "Llamar al siguiente" (o elegí un paciente), revisá el formulario y tocá "Confirmar y sentar". El panel "Detrás de escena" muestra los 7 pasos de ese paciente; tocá cada paso para ver el detalle.</li>
+      <li><b>Recopilar y validar datos:</b> paso 1 (<span class="tag form">Formulario</span>). El formulario no deja confirmar sin motivo de consulta y marca los datos no cargados y los que están fuera del rango posible.</li>
+      <li><b>Ejecutar el modelo:</b> pasos 2 y 3 (<span class="tag ml">Modelo ML</span>). Cada uno tiene una ficha con los datos de entrenamiento, qué predice y sus métricas. Las dos fichas juntas están en la pestaña <b>Evaluación</b>.</li>
+      <li><b>Recuperar antecedentes:</b> pasos 4, 5 y 6 (<span class="tag rag">RAG</span>). Con qué textos se buscó, que se buscó solo en las notas de ese paciente, cada nota con su ID, su fecha y su similitud, y qué notas descartó el reranker. La comparación sin y con reranker está en la pestaña <b>Evaluación</b>.</li>
+      <li><b>Resumen para el médico:</b> paso 7 (<span class="tag agente">Agente</span>). El agente hace sus propias búsquedas (no reusa las de los pasos 4 a 6), un LLM decide qué notas sirven, y el resumen separa lo declarado, el resultado de los modelos, los antecedentes (cada nota citada; tocá la cita para leerla) y lo que falta. Abajo del resumen: cada búsqueda que eligió el LLM, cada nota que juzgó que no sirve con su razón, y la verificación hecha por código.</li>
+      <li><b>Dato imposible:</b> cargá, por ejemplo, temperatura 65 en cualquier paciente. Los pasos 1 a 6 corren igual y marcan el resultado como no confiable; el agente (paso 7) se detiene, pide el valor correcto y, con la respuesta, se vuelven a correr todos los pasos.</li>
+      <li><b>Extensión:</b> "¿Por qué?" en los pasos 2 y 3 muestra cuánto aportó cada dato a la predicción. La ficha del modelo de triaje compara el recall de mujeres y hombres.</li>
     </ol>
   </details>
 
@@ -344,7 +344,7 @@ footer b{color:var(--fg);font-weight:600}
   <div id="view-demo">
     <div class="stage">
       <div class="zone entrada">
-        <div class="zlabel">Entrada · <span id="c-arr" class="tnum">0</span></div>
+        <div class="zlabel">Sin atender · <span id="c-arr" class="tnum">0</span></div>
         <div class="zbody" id="entrada"></div>
       </div>
       <div class="zone counter">
@@ -360,7 +360,7 @@ footer b{color:var(--fg);font-weight:600}
       <span><i style="background:var(--rojo)"></i> Rojo · prioridad alta</span>
       <span><i style="background:var(--amarillo)"></i> Amarillo · media</span>
       <span><i style="background:var(--verde)"></i> Verde · baja</span>
-      <span>Tocá a alguien sentado para ver su caso.</span>
+      <span>Debajo de cada paciente sentado: su lugar en la fila (#) y su puntaje de triaje (0 a 100). Tocalo para ver su caso.</span>
     </div>
 
     <div class="lower">
@@ -391,9 +391,11 @@ footer b{color:var(--fg);font-weight:600}
   </div>
 
   <footer>
-    <b>Cómo funciona.</b> Al confirmar el formulario, la página lo envía al servidor Python. El servidor corre los dos modelos de
-    scikit-learn ya entrenados y busca en el historial del paciente las notas relevantes, con embeddings calculados por Ollama.
-    No hay lógica de modelo en el navegador. Demo académica con datos simulados: no es una herramienta clínica.
+    <b>Cómo funciona.</b> Al confirmar el formulario, la página lo envía al servidor Python (<code>demo/server.py</code>). El servidor corre los dos modelos de
+    scikit-learn ya entrenados, busca en el historial del paciente las notas relevantes (embeddings de Ollama y un reranker local) y corre el agente
+    de LangGraph con un LLM local en Ollama. No hay lógica de modelo en el navegador.
+    <b>De dónde salen los datos.</b> Los 9 pacientes y sus notas clínicas son inventados (<code>data/</code>). El modelo de triaje se entrenó con datos reales
+    de terapia intensiva (PhysioNet 2012) y el de diagnóstico con datos sintéticos; el detalle está en la ficha de cada modelo. No es una herramienta clínica.
   </footer>
 </div>
 
@@ -402,12 +404,12 @@ let PACIENTES = [], SISTEMA = null, EVALUACION = [];
 const CAMPOS = [
   {k:"edad",l:"Edad",u:"años",step:1},
   {k:"sexo",l:"Sexo",sel:[["0","Mujer"],["1","Hombre"]]},
-  {k:"frecuencia_cardiaca",l:"Frec. cardíaca",u:"lpm",step:1},
+  {k:"frecuencia_cardiaca",l:"Frecuencia cardíaca",u:"lpm",step:1},
   {k:"temperatura",l:"Temperatura",u:"°C",step:0.1},
-  {k:"frecuencia_respiratoria",l:"Frec. respiratoria",u:"rpm",step:1},
-  {k:"saturacion_o2",l:"Saturación O₂",u:"%",step:1},
-  {k:"presion_sistolica",l:"TA sistólica",u:"mmHg",step:1},
-  {k:"presion_diastolica",l:"TA diastólica",u:"mmHg",step:1},
+  {k:"frecuencia_respiratoria",l:"Frecuencia respiratoria",u:"rpm",step:1},
+  {k:"saturacion_o2",l:"Saturación de O₂",u:"%",step:1},
+  {k:"presion_sistolica",l:"Presión sistólica",u:"mmHg",step:1},
+  {k:"presion_diastolica",l:"Presión diastólica",u:"mmHg",step:1},
   {k:"glasgow",l:"Glasgow",u:"/15",step:1},
   {k:"glucemia",l:"Glucemia",u:"mg/dL",step:1},
   {k:"peso",l:"Peso",u:"kg",step:0.5},
@@ -498,8 +500,8 @@ function renderForm(){
   body.innerHTML=`<form id="form" novalidate><div id="f-warn"></div><div class="form-grid">
     <div class="field full"><label for="f_motivo">Motivo de consulta <span class="req">· obligatorio</span></label>
       <textarea id="f_motivo" rows="3">${esc(actual.motivo_consulta)}</textarea>
-      <span class="fh">Lo escribe el paciente. Lo usa la búsqueda de antecedentes.</span></div>
-    ${CAMPOS.map(c=>{const v=actual[c.k]??""; const solo=!enDx.has(c.k)?' <span class="unit">· solo triaje</span>':!enTr.has(c.k)?' <span class="unit">· solo diagnóstico</span>':"";
+      <span class="fh">Lo escribe el paciente. Lo usan la búsqueda de antecedentes y el agente; los modelos de ML no.</span></div>
+    ${CAMPOS.map(c=>{const v=actual[c.k]??""; const solo=!enDx.has(c.k)?' <span class="unit">· lo usa solo el triaje</span>':!enTr.has(c.k)?' <span class="unit">· lo usa solo el diagnóstico</span>':"";
       if(c.sel) return `<div class="field"><label for="f_${c.k}">${c.l}</label>
         <select id="f_${c.k}" data-k="${c.k}">${c.sel.map(o=>`<option value="${o[0]}" ${String(v)===o[0]?'selected':''}>${o[1]}</option>`).join("")}</select></div>`;
       const [lo,hi]=rng[c.k];
@@ -507,7 +509,7 @@ function renderForm(){
         <input id="f_${c.k}" data-k="${c.k}" type="number" inputmode="decimal" step="${c.step}" value="${v}" data-lo="${lo}" data-hi="${hi}"><span class="fh"></span></div>`;
     }).join("")}
     </div><div class="form-foot">
-      <span class="small muted">Prellenado con lo que cargó el paciente. Podés corregirlo.</span>
+      <span class="small muted">Prellenado con lo que cargó el paciente (datos de prueba de <code>data/pacientes.json</code>). Podés cambiarlo.</span>
       <button type="submit" class="primary" id="btn-confirm">Confirmar y sentar →</button>
     </div></form>`;
   body.querySelectorAll("[data-k],#f_motivo").forEach(i=>i.addEventListener("input",validarForm));
@@ -520,14 +522,14 @@ function validarForm(){
   document.querySelectorAll("#form input[data-k]").forEach(i=>{
     const f=i.closest(".field"), h=f.querySelector(".fh"), lo=+i.dataset.lo, hi=+i.dataset.hi, c=CAMPO[i.dataset.k];
     f.classList.remove("missing","bad"); h.textContent="";
-    if(i.value===""){ f.classList.add("missing"); h.textContent="no cargado · el modelo usará un valor estimado"; }
-    else if(+i.value<lo||+i.value>hi){ f.classList.add("bad"); h.textContent=`fuera de rango (${num(lo)} a ${num(hi)})`; fuera.push(`${c.l} ${num(+i.value)} ${c.u}`); }
+    if(i.value===""){ f.classList.add("missing"); h.textContent="no cargado · el modelo usa la mediana de sus datos de entrenamiento"; }
+    else if(+i.value<lo||+i.value>hi){ f.classList.add("bad"); h.textContent=`fuera del rango posible (${num(lo)} a ${num(hi)})`; fuera.push(`${c.l} ${num(+i.value)} ${c.u}`); }
   });
   const m=$("#f_motivo"), mf=m.closest(".field"), vacio=m.dataset.touched==="1"&&!m.value.trim();
   mf.classList.toggle("bad",vacio);
-  mf.querySelector(".fh").textContent=vacio?"Falta el motivo de consulta: sin él no se pueden buscar antecedentes.":"Lo escribe el paciente. Lo usa la búsqueda de antecedentes.";
-  $("#f-warn").innerHTML=fuera.length?`<div class="warn"><b>Fuera de rango fisiológico:</b> ${fuera.map(esc).join(", ")}.
-    Se puede confirmar igual, pero el resultado de los modelos no va a ser confiable.</div>`:"";
+  mf.querySelector(".fh").textContent=vacio?"Falta el motivo de consulta: sin él no se pueden buscar antecedentes.":"Lo escribe el paciente. Lo usan la búsqueda de antecedentes y el agente; los modelos de ML no.";
+  $("#f-warn").innerHTML=fuera.length?`<div class="warn"><b>Fuera del rango posible:</b> ${fuera.map(esc).join(", ")}.
+    Se puede confirmar igual: los modelos corren y su resultado se marca como no confiable, y el agente (paso 7) le pide el valor correcto al paciente.</div>`:"";
 }
 function leerForm(){
   const d={id_paciente:actual.id,nombre:actual.nombre,motivo_consulta:$("#f_motivo").value.trim()};
@@ -536,7 +538,7 @@ function leerForm(){
 }
 
 /* ---------- detrás de escena ---------- */
-const TAGS={form:'<span class="tag form">Formulario</span>',ml:'<span class="tag ml">Modelo ML</span>',rag:'<span class="tag rag">RAG</span>',pend:'<span class="tag pend">Agente · pendiente</span>',agente:'<span class="tag agente">Agente</span>'};
+const TAGS={form:'<span class="tag form">Formulario</span>',ml:'<span class="tag ml">Modelo ML</span>',rag:'<span class="tag rag">RAG</span>',agente:'<span class="tag agente">Agente</span>'};
 function step(n,titulo,tag,resultado,ms,detalle,clase=""){
   const tiempo=ms==null?"":ms<0.1?"<0,1 ms":ms>=1000?`${num(ms/1000,1)} s`:`${num(ms,ms<10?1:0)} ms`;
   const cab=`<span class="sn">${n}</span><div><div class="st">${titulo} ${TAGS[tag]}</div><div class="sr">${resultado}</div></div>
@@ -549,7 +551,7 @@ function step(n,titulo,tag,resultado,ms,detalle,clase=""){
 function aportes(expl, cierre){
   const top=expl.aportes.slice(0,6), max=Math.max(...top.map(a=>Math.abs(a.aporte)),1e-9);
   const etiqueta=a=>{const c=CAMPO[a.campo];
-    if(a.valor==null) return `${c.l}: sin dato (estimado ${valorTxt(a.campo,a.valor_usado)})`;
+    if(a.valor==null) return `${c.l}: no cargado (se usó la mediana, ${valorTxt(a.campo,a.valor_usado)})`;
     return `${c.l} ${valorTxt(a.campo,a.valor)}`;};
   const filas=top.map(a=>{const up=a.aporte>=0, w=Math.abs(a.aporte)/max*50;
     return `<div class="ap"><span class="al" title="${esc(etiqueta(a))}">${esc(etiqueta(a))}</span>
@@ -557,10 +559,10 @@ function aportes(expl, cierre){
       <span class="av ${up?"up":"dn"}">${up?"+":"−"}${dec(Math.abs(a.aporte))} ${up?"↑":"↓"}</span></div>`;}).join("");
   const suma=expl.aportes.reduce((s,a)=>s+a.aporte,0);
   return `<div class="why">
-    <div class="axis"><span>Dato del paciente</span><span class="ends"><span>↓ baja</span><span>sube ↑</span></span><span></span></div>
+    <div class="axis"><span>Dato del paciente</span><span class="ends"><span>↓ baja la probabilidad</span><span>la sube ↑</span></span><span></span></div>
     ${filas}
-    <div class="eq tnum">Base ${dec(expl.intercepto)} ${suma>=0?"+":"−"} aportes ${dec(Math.abs(suma))} = puntaje ${dec(expl.logit)} ${cierre}.
-      Cada aporte sale de multiplicar los coeficientes del modelo por el dato ya transformado y escalado; los ${expl.aportes.length} aportes suman exacto el puntaje del modelo. Se muestran los ${top.length} más grandes.</div>
+    <div class="eq tnum">Intercepto ${dec(expl.intercepto)} ${suma>=0?"+":"−"} aportes ${dec(Math.abs(suma))} = logit ${dec(expl.logit)} ${cierre}.
+      Cada aporte sale de multiplicar los coeficientes de la regresión logística por el dato ya transformado y escalado; los ${expl.aportes.length} aportes más el intercepto suman exacto el logit. Se muestran los ${top.length} más grandes.</div>
   </div>`;
 }
 
@@ -586,13 +588,13 @@ function ficha(f){
 
 function pasosVacios(){
   return `<div class="idle">Atendé a un paciente para ver qué hace el sistema en cada paso.</div><div class="steps">
-    ${step(1,"Formulario validado","form","El paciente carga su motivo y sus signos vitales.",null,"","empty")}
-    ${step(2,"Modelo de triaje","ml","Estima el riesgo y ordena la sala.",null,"","empty")}
-    ${step(3,"Modelo de diagnóstico","ml","Estima la probabilidad de 4 diagnósticos.",null,"","empty")}
-    ${step(4,"Qué se busca y por qué","rag","El motivo, más cada enfermedad probable.",null,"","empty")}
-    ${step(5,"Búsqueda en el historial","rag","Solo entre las notas de ese paciente.",null,"","empty")}
-    ${step(6,"Reranker","rag","Descarta las notas que no son relevantes para la consulta.",null,"","empty")}
-    ${step(7,"Resumen para el médico","agente","Un LLM busca antecedentes; el código arma y verifica el resumen.",null,"","empty")}</div>`;
+    ${step(1,"Validación del formulario","form","Revisa el motivo de consulta y los signos vitales.",null,"","empty")}
+    ${step(2,"Modelo de triaje","ml","Estima la probabilidad de morir durante la internación y con ella ordena la sala.",null,"","empty")}
+    ${step(3,"Modelo de diagnóstico","ml","Estima la probabilidad de 4 diagnósticos: neumonía, insuficiencia cardíaca, ACV o ninguna.",null,"","empty")}
+    ${step(4,"Qué se busca y por qué","rag","El motivo de consulta, más cada enfermedad que el modelo de diagnóstico ve probable.",null,"","empty")}
+    ${step(5,"Búsqueda en el historial","rag","Compara embeddings, solo entre las notas de ese paciente.",null,"","empty")}
+    ${step(6,"Reranker","rag","Descarta las notas que no son relevantes para el motivo de consulta.",null,"","empty")}
+    ${step(7,"Resumen para el médico","agente","Un LLM hace sus propias búsquedas y decide qué notas sirven; el código arma y verifica el resumen.",null,"","empty")}</div>`;
 }
 
 function renderScene(){
@@ -615,34 +617,34 @@ function renderScene(){
   const usado=(expl,k)=>expl.aportes.find(a=>a.campo===k);
   const filasFalta=faltan.map(k=>{const ut=usado(t.explicacion,k), ud=usado(d.explicacion,k);
     const est=[ut&&`triaje ${valorTxt(k,ut.valor_usado)}`, ud&&`diagnóstico ${valorTxt(k,ud.valor_usado)}`].filter(Boolean).join(", ");
-    return `<dt>${esc(CAMPO[k].l)}</dt><dd>no cargado · el modelo usó un valor estimado (${est})</dd>`;}).join("");
-  const filasFuera=fuera.map(o=>`<dt class="bad-t">${esc(CAMPO[o.campo].l)}</dt><dd class="bad-t">${valorTxt(o.campo,o.valor)}: fuera de rango (${num(o.minimo)} a ${num(o.maximo)} ${CAMPO[o.campo].u}). El resultado no es confiable.</dd>`).join("");
+    return `<dt>${esc(CAMPO[k].l)}</dt><dd>no cargado · se usó la mediana de los datos de entrenamiento (${est})</dd>`;}).join("");
+  const filasFuera=fuera.map(o=>`<dt class="bad-t">${esc(CAMPO[o.campo].l)}</dt><dd class="bad-t">${valorTxt(o.campo,o.valor)}: fuera del rango posible (${num(o.minimo)} a ${num(o.maximo)} ${CAMPO[o.campo].u}). El resultado no es confiable.</dd>`).join("");
   const cargados=CAMPOS.length-faltan.length;
   const r1=fuera.length
-    ? `<span class="bad-t">Dato fuera de rango: ${fuera.map(o=>`${esc(CAMPO[o.campo].l)} ${valorTxt(o.campo,o.valor)}`).join(", ")}. El resultado no es confiable.</span>`
-    : `<span class="ok">Motivo ✓</span> · ${cargados} de ${CAMPOS.length} datos cargados${faltan.length?` · <span style="color:var(--amarillo);font-weight:600">${faltan.length} estimado${faltan.length>1?"s":""}</span>`:""}`;
+    ? `<span class="bad-t">Dato fuera del rango posible: ${fuera.map(o=>`${esc(CAMPO[o.campo].l)} ${valorTxt(o.campo,o.valor)}`).join(", ")}. El resultado no es confiable.</span>`
+    : `<span class="ok">Motivo ✓</span> · ${cargados} de ${CAMPOS.length} datos cargados${faltan.length?` · <span style="color:var(--amarillo);font-weight:600">${faltan.length} no cargado${faltan.length>1?"s":""}</span>`:""}`;
   const d1=`<dl class="dl"><dt>Motivo</dt><dd>obligatorio · cargado</dd>${filasFuera}${filasFalta}</dl>
     ${!faltan.length&&!fuera.length?'<div class="ok">Todos los datos están cargados y dentro de rango.</div>':""}
-    <div class="small muted">Si falta un dato, el modelo lo estima (lo hace el imputador del pipeline) y se avisa. Si un dato está fuera de rango, no se corrige: los modelos corren igual y se marca el resultado como no confiable.</div>`;
+    <div class="small muted">Si falta un dato, cada modelo usa la mediana de sus datos de entrenamiento (el imputador del pipeline de scikit-learn) y se avisa. Si un dato está fuera del rango posible, los pasos 2 a 6 corren igual y marcan el resultado como no confiable; el agente (paso 7) le pide al paciente el valor correcto. Los rangos posibles están definidos en la configuración de cada modelo.</div>`;
 
   // 2 · triaje
   const pt=Math.round(puntaje(res.triaje));
   const d2=`<div><h4>Puntaje de triaje y banda</h4><div class="gauge"><span class="g1" style="width:${100/3}%"></span><span class="g2" style="width:${100/3}%"></span><span class="g3" style="flex:1"></span>
       <span class="mk" style="left:${puntaje(res.triaje)}%"><b>${pt}</b></span>
       <span class="th a" style="left:${100/3}%">33</span><span class="th r" style="left:${200/3}%">67</span></div>
-      <div class="small muted">El puntaje va de 0 a 100 y cada banda ocupa un tercio: verde hasta 33, amarillo hasta 67, rojo desde 67. Sale de reescalar la probabilidad de morir que da el modelo: ${pct(t.umbral_amarillo)} → 33, ${pct(t.umbral_rojo)} → 67 y 100 % → 100, en línea recta dentro de cada banda. <b>La probabilidad real de este paciente es ${pct(t.probabilidad)}.</b> El puntaje no es una probabilidad; sirve para leer de un vistazo dónde cae el paciente. Los dos umbrales salen de los datos de entrenamiento: el amarillo (${pct(t.umbral_amarillo)}) es el índice de Youden, el punto que mejor equilibra sensibilidad y especificidad, y desde ahí el riesgo es mayor que el esperado; el rojo (${pct(t.umbral_rojo)}) deja arriba al 20 % de pacientes con más riesgo.</div></div>
-    <div><h4>¿Por qué ${pct(t.probabilidad)}? Aporte de cada dato</h4>${aportes(t.explicacion,`→ probabilidad ${pct(t.probabilidad)}`)}</div>
+      <div class="small muted">El puntaje va de 0 a 100 y cada banda ocupa un tercio: verde hasta 33, amarillo hasta 67, rojo desde 67. Sale de reescalar la probabilidad de morir que da el modelo: ${pct(t.umbral_amarillo)} → 33, ${pct(t.umbral_rojo)} → 67 y 100 % → 100, en línea recta dentro de cada banda. <b>La probabilidad real de este paciente es ${pct(t.probabilidad)}.</b> El puntaje no es una probabilidad; sirve para leer de un vistazo dónde cae el paciente. Los dos umbrales salen de los datos de entrenamiento: el amarillo (${pct(t.umbral_amarillo)}) es el índice de Youden, el punto que mejor equilibra sensibilidad y especificidad, y desde ahí el riesgo es mayor que el esperado; el rojo (${pct(t.umbral_rojo)}) deja arriba al 20 % de los pacientes de entrenamiento con más riesgo.</div></div>
+    <div><h4>¿Por qué ${pct(t.probabilidad)}? Aporte de cada dato</h4>${aportes(t.explicacion,`→ probabilidad de morir ${pct(t.probabilidad)}`)}</div>
     <details class="sdet-card"><summary>Ficha del modelo: datos, objetivo y métricas</summary><div>${ficha(SISTEMA.triaje)}</div></details>`;
-  const r2=`Puntaje <b>${pt}</b>/100 (probabilidad ${pct(t.probabilidad)}) → <span class="band ${t.banda}">${t.banda}</span> · prioridad ${t.prioridad} · #${rank} en la sala${t.valido?"":' · <span class="bad-t">no confiable</span>'}`;
+  const r2=`Puntaje de triaje <b>${pt}</b>/100 (probabilidad de morir ${pct(t.probabilidad)}) → <span class="band ${t.banda}">${t.banda}</span> · #${rank} en la fila de espera${t.valido?"":' · <span class="bad-t">no confiable</span>'}`;
 
   // 3 · diagnóstico
   const lim=rag.probabilidad_minima*100;
   const filasDx=d.ranking.map((r,j)=>`<div class="row ${j===0?"top":""}"><span class="dname">${esc(r.corto)}</span>
       <span class="bar"><i style="width:${Math.max(1,r.p*100)}%"></i><span class="line" style="left:${lim}%"></span></span>
       <span class="pct">${pct(r.p)}</span>${r.buscada?'<span class="chip">se busca</span>':"<span></span>"}</div>`).join("");
-  const d3=`<div><h4>Probabilidad de cada clase</h4><div class="dx">${filasDx}</div>
+  const d3=`<div><h4>Probabilidad de cada diagnóstico</h4><div class="dx">${filasDx}</div>
       <div class="small muted" style="margin-top:6px">La línea punteada marca el ${pct(rag.probabilidad_minima)}: desde ahí se buscan antecedentes de esa enfermedad (paso 4). "Ninguna" no se busca.</div></div>
-    <div><h4>¿Por qué ${esc(d.ranking[0].corto)}? Aporte de cada dato</h4>${aportes(d.explicacion,`para ${esc(d.ranking[0].corto)}; la probabilidad sale de comparar los puntajes de las 4 clases (softmax)`)}</div>
+    <div><h4>¿Por qué ${esc(d.ranking[0].corto)}? Aporte de cada dato</h4>${aportes(d.explicacion,`de ${esc(d.ranking[0].corto)}; la probabilidad sale de comparar los logits de los 4 diagnósticos (softmax)`)}</div>
     <div class="small muted">${esc(d.nota)}</div>
     <details class="sdet-card"><summary>Ficha del modelo: datos, objetivo y métricas</summary><div>${ficha(SISTEMA.diagnostico)}</div></details>`;
   const r3=`<b>${esc(SISTEMA.diagnosticos[d.prediccion].nombre)}</b> ${pct(d.confianza)}${d.ranking[1]?` <span class="muted">· le sigue ${esc(d.ranking[1].corto)} ${pct(d.ranking[1].p)}</span>`:""}${d.valido?"":' · <span class="bad-t">no confiable</span>'}`;
@@ -661,7 +663,7 @@ function renderScene(){
   const r5=cand.length
     ? `<b>${cand.length} candidata${cand.length>1?"s":""}:</b> ${ids(cand)} <span class="muted">· de las ${b.notas_paciente} notas del paciente</span>`
     : `<b>Ninguna candidata</b> <span class="muted">· de las ${b.notas_paciente} notas del paciente</span>`;
-  const corte=`<div class="cut">puntaje mínimo ${dec(rag.puntaje_minimo)} · debajo se descarta</div>`;
+  const corte=`<div class="cut">similitud mínima ${dec(rag.puntaje_minimo)} · debajo se descarta</div>`;
   let cortado=false;
   const notas=b.notas.map(n=>{
     let linea="";
@@ -672,7 +674,7 @@ function renderScene(){
     return `${linea}<details class="nota ${n.encontrada_por.length?"":"off"}"><summary><span><span class="cite tnum">${esc(n.nota.id_nota)} · ${esc(n.nota.fecha)}</span>${n.nota.diagnostico?` · ${esc(n.nota.diagnostico)}`:""}</span>
       <span class="sc">${dec(n.puntaje)}</span><span class="via">${via}</span></summary><p>${esc(n.nota.texto)}</p></details>`;}).join("");
   const d5=`<div><b>Se buscó solo en las ${b.notas_paciente} notas de ${esc(e.nombre)}</b> <span class="muted">(de ${rag.notas_total} notas en total). Las notas de otros pacientes se filtran antes de comparar.</span></div>
-    <div class="small muted">Cada búsqueda trae las ${rag.k} notas más parecidas (similitud coseno entre embeddings), y las de puntaje ≥ ${dec(rag.puntaje_minimo)} quedan como candidatas. Abajo están todas las notas del paciente, de mayor a menor puntaje. Tocá una para leerla.</div>
+    <div class="small muted">Cada búsqueda trae las ${rag.k} notas más parecidas según la similitud coseno entre embeddings (calculados con <code>${esc(rag.modelo_embeddings)}</code> en Ollama), y las de similitud ≥ ${dec(rag.puntaje_minimo)} quedan como candidatas. Los dos valores se eligieron probando varios con los pacientes de prueba (<code>docs/diseno.md</code>, sección 6). Abajo están todas las notas del paciente, de mayor a menor similitud (el número a la derecha). Tocá una para leerla.</div>
     <div class="notas">${notas}${cortado?"":corte}</div>`;
 
   // 6 · reranker
@@ -683,17 +685,17 @@ function renderScene(){
       ? `<b>${fin.length} antecedente${fin.length>1?"s":""}:</b> ${fin.map(n=>esc(n.nota.id_nota)).join(", ")}`
       : `<b>No se encontraron antecedentes relevantes</b>`)
     + (descartadasR.length?` <span class="muted">· descartó ${ids(descartadasR)}</span>`:rev.length?' <span class="muted">· no descartó ninguna</span>':' <span class="muted">· nada que revisar</span>');
-  const corteR=`<div class="cut">umbral ${dec(umbral)} · debajo se descarta</div>`;
+  const corteR=`<div class="cut">umbral del reranker ${dec(umbral)} · debajo se descarta</div>`;
   let cortadoR=false;
   const revisadas=rev.map(n=>{
     let linea="";
     if(!cortadoR && n.puntaje_reranker<umbral){ cortadoR=true; linea=corteR; }
-    const via=n.usada?`<span class="ok">Queda</span> · embeddings ${dec(n.puntaje)} → reranker ${dec(n.puntaje_reranker)}`
-                     :`<span class="bad-t">Descartada</span>: no es relevante para el motivo · embeddings ${dec(n.puntaje)} → reranker ${dec(n.puntaje_reranker)}`;
+    const via=n.usada?`<span class="ok">Queda</span> · similitud ${dec(n.puntaje)} → reranker ${dec(n.puntaje_reranker)}`
+                     :`<span class="bad-t">Descartada</span>: el reranker la puntúa debajo del umbral · similitud ${dec(n.puntaje)} → reranker ${dec(n.puntaje_reranker)}`;
     return `${linea}<details class="nota rr ${n.usada?"":"off"}"><summary><span><span class="cite tnum">${esc(n.nota.id_nota)} · ${esc(n.nota.fecha)}</span>${n.nota.diagnostico?` · ${esc(n.nota.diagnostico)}`:""}</span>
       <span class="bar"><i style="width:${Math.max(1,n.puntaje_reranker*100)}%"></i><span class="line" style="left:${umbral*100}%"></span></span>
       <span class="sc">${dec(n.puntaje_reranker)}</span><span class="via">${via}</span></summary><p>${esc(n.nota.texto)}</p></details>`;}).join("");
-  const d6=`<div>El reranker (<code>${esc(rag.modelo_reranker)}</code>, corre en la computadora) lee el motivo de consulta y la nota juntos y estima, de 0 a 1, si la nota es relevante. Los embeddings comparan los dos textos por separado y solo miden si hablan de los mismos síntomas.</div>
+  const d6=`<div>El reranker (<code>${esc(rag.modelo_reranker)}</code>, corre localmente) lee el motivo de consulta y la nota juntos y estima, de 0 a 1, si la nota es relevante. Los embeddings del paso 5 comparan los dos textos por separado y solo miden si hablan de los mismos síntomas. Quedan las notas con ${dec(umbral)} o más; el umbral se eligió con los pacientes de prueba (<code>docs/diseno.md</code>, sección 6.2; el resultado, en la pestaña <b>Evaluación</b>).</div>
     <div class="small muted">Revisa solo las candidatas que trajo únicamente la búsqueda por motivo, porque esa búsqueda trae notas con los mismos síntomas por otra causa. Las que encontró una búsqueda por enfermedad pasan directo: el reranker puntúa casi en 0 los factores de riesgo (tabaquismo, hipertensión), que es lo que esa búsqueda busca.</div>
     ${rev.length?`<div><h4>Notas revisadas, de mayor a menor puntaje del reranker</h4><div class="notas">${revisadas}${cortadoR?"":corteR}</div></div>`
                 :'<div class="small">No hubo notas para revisar: todas las candidatas las encontró una búsqueda por enfermedad.</div>'}
@@ -702,7 +704,7 @@ function renderScene(){
   body.innerHTML=`<div class="who"><span class="band ${t.banda}">${t.banda}</span><b>${esc(e.nombre)}</b><span class="small muted">${datos.edad??"?"} años · ${sexoTxt(datos.sexo)}</span></div>
     <div class="motivo">"${esc(datos.motivo_consulta)}"</div>
     <div class="steps">
-    ${step(1,"Formulario validado","form",r1,null,d1,fuera.length?"bad":"")}
+    ${step(1,"Validación del formulario","form",r1,null,d1,fuera.length?"bad":"")}
     ${step(2,"Modelo de triaje","ml",r2,ms.triaje,d2)}
     ${step(3,"Modelo de diagnóstico","ml",r3,ms.diagnostico,d3)}
     ${step(4,"Qué se busca y por qué","rag",r4,ms.seleccion,d4)}
@@ -723,13 +725,13 @@ function paso7(e){
   const a=e.agente;
   if(!a) return step(7,"Resumen para el médico","agente","Todavía no se pidió.",null,"","empty");
   if(a.estado==="cargando") return step(7,"Resumen para el médico","agente",
-    `<span class="carga"><span class="spin"></span><span>El agente está buscando antecedentes, juzgando cada nota y armando el resumen… <span class="tnum" id="ag-reloj">${Math.round((Date.now()-a.desde)/1000)}</span> s <span class="muted">(suele tardar 10 a 45 s: el LLM corre en la computadora)</span></span></span>`,null,"");
+    `<span class="carga"><span class="spin"></span><span>El agente está buscando antecedentes, juzgando cada nota y armando el resumen… <span class="tnum" id="ag-reloj">${Math.round((Date.now()-a.desde)/1000)}</span> s <span class="muted">(suele tardar 10 a 45 s: el LLM corre localmente en Ollama)</span></span></span>`,null,"");
   if(a.estado==="error") return step(7,"Resumen para el médico","agente",`<span class="bad-t">${esc(a.mensaje)}</span>`,null,"","bad");
   if(a.estado==="pausado"){
     const campos=a.preguntas.map((q,i)=>q.campo==="motivo_consulta"
       ? `<div class="field"><label for="ag-r${i}">${esc(q.texto)}</label><textarea id="ag-r${i}" data-campo="${q.campo}" rows="2"></textarea></div>`
       : `<div class="field"><label for="ag-r${i}">${esc(q.texto)}</label><input id="ag-r${i}" data-campo="${q.campo}" type="number" inputmode="decimal" step="${CAMPO[q.campo].step}" min="${q.minimo}" max="${q.maximo}"></div>`).join("");
-    const det=`<div class="preg"><div><b>El agente se detuvo antes de correr los modelos.</b> Con este dato el resultado no sería confiable, así que se lo pregunta al paciente. El grafo de LangGraph queda en pausa (<code>interrupt</code>) y sigue desde acá con la respuesta.</div>
+    const det=`<div class="preg"><div><b>El agente se detuvo antes de correr los modelos.</b> Con este dato el resultado no sería confiable, así que se lo pregunta al paciente. Al responder, se vuelven a correr los pasos 1 a 6 con el dato corregido. El grafo de LangGraph queda en pausa (<code>interrupt</code>) y sigue desde acá con la respuesta.</div>
       ${campos}<div><button class="primary" id="ag-responder">Responder y seguir →</button></div></div>`;
     return `<details class="step bad" open><summary class="cab"><span class="sn">7</span><div><div class="st">Resumen para el médico ${TAGS.agente}</div><div class="sr"><span class="bad-t">El agente necesita un dato:</span> ${a.preguntas.map(q=>esc(ETIQ_CAMPO(q.campo))).join(", ")}</div></div><span class="ms"><span class="car">▸</span></span></summary><div class="sd">${det}</div></details>`;
   }
@@ -739,34 +741,34 @@ function paso7(e){
   const signos=CAMPOS.filter(c=>r.declarado.signos[c.k]!=null).map(c=>`${c.l} ${valorTxt(c.k,r.declarado.signos[c.k])}`).join(" · ");
   const corr=r.declarado.correcciones.map(c=>`<li>Corrigió ${esc(ETIQ_CAMPO(c.campo))}: ${esc(c.antes)} → ${esc(c.despues)}</li>`).join("");
   const citadas=r.antecedentes.citadas.map(n=>`<details class="nota" data-nota="${n.id_nota}"><summary><span><span class="cite tnum">${esc(n.id_nota)} · ${esc(n.fecha)}</span> · ${esc(n.diagnostico||"sin diagnóstico cargado")}</span></summary><p>${esc(textoNota(e,n.id_nota))}</p></details>`).join("");
-  const faltan=[...f.no_cargados.map(k=>`${esc(CAMPO[k].l)}: no cargado, el modelo lo estimó.`),
-    ...f.fuera_de_rango.map(o=>`${esc(CAMPO[o.campo].l)} ${valorTxt(o.campo,o.valor)}: fuera de rango (${num(o.minimo)} a ${num(o.maximo)}).`),
+  const faltan=[...f.no_cargados.map(k=>`${esc(CAMPO[k].l)}: no cargado, el modelo usó la mediana.`),
+    ...f.fuera_de_rango.map(o=>`${esc(CAMPO[o.campo].l)} ${valorTxt(o.campo,o.valor)}: fuera del rango posible (${num(o.minimo)} a ${num(o.maximo)}).`),
     ...(f.sin_antecedentes?["No se encontraron antecedentes relevantes en el historial."]:[]),
     ...f.verificacion.map(x=>`<span class="bad-t">Verificación fallida: ${esc(x)}</span>`)];
   const secciones=`<div class="sec decl"><h4>1 · Lo declarado por el paciente <span class="origen">copiado del formulario</span></h4>
       <p class="motivo" style="margin-top:2px">"${esc(r.declarado.motivo_consulta)}"</p><p class="small">${signos}</p>${corr?`<ul class="small">${corr}</ul>`:""}</div>
     <div class="sec mod"><h4>2 · Resultado de los modelos <span class="origen">orientación, no diagnóstico · copiado de los modelos</span></h4>
-      <p>Triaje <span class="band ${m.banda}">${m.banda}</span> · puntaje <b>${Math.round(m.puntaje_triaje)}</b>/100 · probabilidad ${pct(m.probabilidad)} · prioridad ${m.prioridad}</p>
+      <p>Triaje <span class="band ${m.banda}">${m.banda}</span> · puntaje de triaje <b>${Math.round(m.puntaje_triaje)}</b>/100 · probabilidad de morir ${pct(m.probabilidad)}</p>
       <p class="small">Diagnóstico: ${dt.map(([c,p],i)=>`${i===0?"<b>":""}${esc(SISTEMA.diagnosticos[c].corto)} ${pct(p)}${i===0?"</b>":""}`).join(" · ")}</p></div>
-    <div class="sec ant"><h4>3 · Antecedentes recuperados <span class="origen">una oración del LLM por nota que sirve · citas y lista de notas puestas por el código</span></h4>
+    <div class="sec ant"><h4>3 · Antecedentes recuperados <span class="origen">una oración del LLM por cada nota que sirve · las citas y la lista de notas las pone el código</span></h4>
       <p>${conCitas(r.antecedentes.sintesis)}</p>${citadas?`<div class="notas" style="margin-top:8px">${citadas}</div>`:""}</div>
-    <div class="sec falta"><h4>4 · Información faltante</h4>${faltan.length?`<ul>${faltan.map(x=>`<li>${x}</li>`).join("")}</ul>`:"<p>Nada.</p>"}</div>`;
+    <div class="sec falta"><h4>4 · Información faltante <span class="origen">armada por el código</span></h4>${faltan.length?`<ul>${faltan.map(x=>`<li>${x}</li>`).join("")}</ul>`:"<p>Nada.</p>"}</div>`;
   const busq=a.busquedas.map(b=>{
     const que=b.tipo==="enfermedad"?`${TIPO_BUSQ.enfermedad}: <b>${esc(SISTEMA.diagnosticos[b.diagnostico].nombre)}</b>`:`${TIPO_BUSQ[b.tipo]}: <q>${esc(b.texto)}</q>`;
     const dev=b.devueltas.length?b.devueltas.map(n=>`${esc(n.id_nota)} <span class="muted">(${esc(n.fecha)})</span>`).join(", "):"<span class=\"muted\">nada</span>";
-    const desc=b.descartadas.length?` · <span class="muted">el reranker descartó ${b.descartadas.map(n=>`${esc(n.id_nota)} (${dec(n.puntaje_reranker)})`).join(", ")}</span>`:"";
+    const desc=b.descartadas.length?` · <span class="muted">el reranker descartó (puntaje) ${b.descartadas.map(n=>`${esc(n.id_nota)} (${dec(n.puntaje_reranker)})`).join(", ")}</span>`:"";
     return `<li>${que}<br>→ volvió: ${dev}${desc} <span class="muted">· ${msTxt(b.ms)}</span></li>`;}).join("");
   const traza=`<details class="sdet-card"><summary>Qué decidió el agente: ${a.busquedas.length} búsqueda${a.busquedas.length===1?"":"s"}</summary><div>
-      <div class="small muted" style="margin-bottom:6px">El LLM (Qwen3 8B, en la computadora) elige qué texto buscar; la herramienta solo busca en el historial de ${esc(r.nombre)}, porque el ID del paciente lo fija el código. Recibió el motivo, las probabilidades del modelo y las enfermedades que llegan al ${pct(SISTEMA.busqueda.probabilidad_minima)}. Por el nombre de una enfermedad, la herramienta usa su texto de búsqueda (paso 4) y no pasa por el reranker; por cualquier otro texto, pasa por el reranker (paso 6).</div>
+      <div class="small muted" style="margin-bottom:6px">Estas búsquedas son del agente y son aparte de las de los pasos 4 a 6: usan la misma búsqueda, pero el texto lo elige el LLM (<code>${esc(SISTEMA.busqueda.modelo_agente)}</code>, local en Ollama). Por eso las notas pueden no coincidir con las del paso 6. El LLM recibió el motivo, las probabilidades del modelo de diagnóstico y las enfermedades que llegan al ${pct(SISTEMA.busqueda.probabilidad_minima)}. La herramienta solo busca en el historial de ${esc(r.nombre)}, porque el ID del paciente lo fija el código. Si el texto es el nombre de una enfermedad, la herramienta usa el texto de búsqueda de esa enfermedad (paso 4) y no pasa por el reranker; cualquier otro texto pasa por el reranker (paso 6).</div>
       <ol class="traza">${busq}</ol></div></details>`;
   const fuera=a.juicios.filter(j=>j.veredicto!=="sirve"), sirven=a.juicios.length-fuera.length;
   const notaFuera=j=>`<details class="nota"><summary><span><span class="cite tnum">${esc(j.id_nota)} · ${esc(j.fecha)}</span> · ${esc(j.diagnostico||"sin diagnóstico cargado")}</span><span class="via">${j.veredicto==="sin_juzgar"?'<span class="bad-t">sin juzgar</span>':"no sirve"}</span></summary><p><b>Por qué:</b> ${esc(j.razon)}</p><p class="muted">${esc(textoNota(e,j.id_nota))}</p></details>`;
-  const descarte=`<details class="sdet-card"><summary>Notas que el agente descartó: ${fuera.length?fuera.length:"ninguna"} <span class="muted">(de ${a.juicios.length} devuelta${a.juicios.length===1?"":"s"}, ${sirven} sirve${sirven===1?"":"n"})</span></summary><div>
-      <div class="small muted" style="margin-bottom:6px">El LLM lee cada nota que devolvieron las búsquedas y decide si sirve para esta consulta. Cada una que sirve aparece citada arriba; estas no, y acá está la razón que dio.</div>
+  const descarte=`<details class="sdet-card"><summary>Notas que el LLM juzgó que no sirven: ${fuera.length?fuera.length:"ninguna"} <span class="muted">(de ${a.juicios.length} devuelta${a.juicios.length===1?"":"s"} por las búsquedas del agente, ${sirven} sirve${sirven===1?"":"n"})</span></summary><div>
+      <div class="small muted" style="margin-bottom:6px">El LLM lee, una por una, cada nota que devolvieron las búsquedas del agente y decide si sirve para esta consulta. Las que sirven están citadas en la sección 3; estas no, y acá está la razón que dio el LLM.</div>
       ${fuera.length?`<div class="notas">${fuera.map(notaFuera).join("")}</div>`:'<div class="small">Todas las notas devueltas sirven.</div>'}</div></details>`;
   const verif=`<details class="sdet-card"><summary>Verificación: ${v.ok?"pasó":"no pasó"}</summary><div><ul class="chk">${v.chequeos.map(c=>`<li>${c.ok?'<span class="ok">✓</span>':'<span class="bad-t">✗</span>'} ${esc(c.detalle)}</li>`).join("")}</ul>
       <div class="small muted" style="margin-top:6px">Lo revisa código, no el LLM: el LLM juzgó cada nota devuelta; cada nota que sirve está citada; cada nota citada existe, es del paciente y la devolvió una búsqueda; los números son los de los modelos; están los datos faltantes. Lo que falla se agrega a Información faltante.</div></div></details>`;
-  const tiempos=`<div class="small muted">Tiempo por nodo del grafo: ${a.tiempos.map(t=>`${esc(t.nodo)} ${msTxt(t.ms)}`).join(" · ")}</div>`;
+  const tiempos=`<div class="small muted">Tiempo de cada nodo del grafo de LangGraph: ${a.tiempos.map(t=>`${esc(t.nodo)} ${msTxt(t.ms)}`).join(" · ")}</div>`;
   const total=a.tiempos.reduce((s,t)=>s+t.ms,0);
   const n=r.antecedentes.citadas.length;
   const linea=`${n?`<b>Cita ${n} nota${n>1?"s":""}:</b> ${r.antecedentes.citadas.map(x=>esc(x.id_nota)).join(", ")}`:"<b>Sin antecedentes relevantes</b>"} · ${v.ok?'<span class="ok">verificado ✓</span>':'<span class="bad-t">verificación fallida</span>'}${f.no_cargados.length?` · <span style="color:var(--amarillo);font-weight:600">${f.no_cargados.length} dato${f.no_cargados.length>1?"s":""} faltante${f.no_cargados.length>1?"s":""}</span>`:""}`;
@@ -819,7 +821,7 @@ function renderEval(){
   const p8=r=>{const c=r.casos.find(c=>c.id_paciente==="P008"); return c.devueltas.length?`<span class="c-bad">${c.devueltas.length} notas</span>`:'<span class="c-ok">✓ nada</span>';};
   const ambos=ev.find(m=>m.modo==="ambos");
   const msR=Object.values(ambos.ms_reranker).sort((a,b)=>a-b), mediana=msR[Math.floor(msR.length/2)];
-  $("#ev-rag-mini").textContent=`Sobre los ${ambos.sin_reranker.casos.length} pacientes de prueba, con k = ${rag.k} y puntaje mínimo ${dec(rag.puntaje_minimo)}, igual que la demo. Las mismas candidatas sin y con reranker.`;
+  $("#ev-rag-mini").textContent=`Sobre los ${ambos.sin_reranker.casos.length} pacientes de prueba, con k = ${rag.k} y similitud mínima ${dec(rag.puntaje_minimo)}, igual que la demo. Las mismas candidatas sin y con reranker.`;
   const pac=Object.fromEntries(PACIENTES.map(p=>[p.id_paciente,p.nombre]));
   const celda=c=>{
     if(!c.esperadas.length) return c.devueltas.length?`<span class="c-bad">${c.devueltas.length} de más</span>`:'<span class="c-ok">✓ ninguna</span>';
@@ -831,10 +833,10 @@ function renderEval(){
   const descartadas=i=>{const sin=ambos.sin_reranker.casos[i], con=ambos.con_reranker_lopo.casos[i], esp=new Set(sin.esperadas);
     const f=sin.devueltas.filter(x=>!con.devueltas.includes(x));
     return f.length?f.map(x=>esp.has(x)?`<span class="c-bad">${x}</span>`:x).join(", "):'<span class="muted">—</span>';};
-  $("#ev-rag").innerHTML=`<div class="scroll"><table class="t"><thead><tr><th>Con qué se busca</th><th>Sin reranker</th><th>Con reranker<br><span style="text-transform:none">umbral elegido sin mirar al paciente</span></th><th>Con reranker<br><span style="text-transform:none">umbral elegido con los 9</span></th><th>P008 sin</th><th>P008 con</th></tr></thead><tbody>
+  $("#ev-rag").innerHTML=`<div class="scroll"><table class="t"><thead><tr><th>Con qué se busca</th><th>Sin reranker<br><span style="text-transform:none">recall / precisión</span></th><th>Con reranker<br><span style="text-transform:none">recall / precisión, umbral elegido sin mirar al paciente</span></th><th>Con reranker<br><span style="text-transform:none">recall / precisión, umbral elegido con los 9 pacientes</span></th><th>P008 sin reranker<br><span style="text-transform:none">notas de más</span></th><th>P008 con reranker<br><span style="text-transform:none">notas de más</span></th></tr></thead><tbody>
     ${ev.map(filaModo).join("")}
     </tbody></table></div>
-    <div class="small muted" style="margin:6px 0 16px"><b>Recall / precisión.</b> Recall: de las notas relevantes, qué parte encontró. Precisión: de las notas que devolvió, qué parte era relevante. Se cuentan las notas de todos los pacientes juntas. Las notas relevantes se marcaron a mano en <code>data/casos_prueba.json</code>.
+    <div class="small muted" style="margin:6px 0 16px"><b>Recall / precisión.</b> Recall: de las notas relevantes, qué parte encontró. Precisión: de las notas que devolvió, qué parte era relevante. Se cuentan las notas de todos los pacientes juntas. Las notas relevantes se marcaron a mano en <code>data/casos_prueba.json</code>. P008 no tiene notas relevantes: la búsqueda ideal no devuelve nada, por eso tiene sus propias columnas.
       El umbral del reranker se elige con estos mismos pacientes, así que medir con él es optimista (última columna). La columna del medio es la estimación honesta: cada paciente se evalúa con el umbral elegido mirando solo los otros 8. La demo usa ${dec(rag.umbral_reranker)}. El reranker tarda unos ${num(mediana,0)} ms por paciente (mediana).</div>
     <h4 style="margin:0 0 4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-family:var(--ff-head)">Por paciente: notas relevantes encontradas</h4>
     <div class="scroll"><table class="t"><thead><tr><th>Paciente</th><th>Solo motivo</th><th>Solo diagnósticos</th><th>Los dos, sin reranker</th><th>Los dos, con reranker</th><th>Qué descartó el reranker</th></tr></thead><tbody>

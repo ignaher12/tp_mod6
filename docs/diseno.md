@@ -62,7 +62,7 @@ El modelo es multiclase y predice una de cuatro clases, definidas en `Diagnostic
 | Neumonía | `neumonia` |
 | Insuficiencia cardíaca | `insuficiencia_cardiaca` |
 | Accidente cerebrovascular (ACV) | `acv` |
-| Ninguna de las anteriores | `ninguna` |
+| Ninguna de las tres enfermedades | `ninguna` |
 
 **Decisiones:**
 
@@ -344,7 +344,7 @@ La página no solo muestra el resultado: muestra qué hizo el sistema para llega
 
 **Decisiones:**
 
-- **Un panel "Detrás de escena" con siete pasos en orden.** Formulario validado, modelo de triaje, modelo de diagnóstico, qué se busca y por qué, búsqueda en el historial, reranker y resumen. Es el mismo orden en que corre el servidor, así el panel es también el diagrama del sistema. Antes de atender a nadie, los siete pasos ya aparecen vacíos con una línea que dice qué hace cada uno.
+- **Un panel "Detrás de escena" con siete pasos en orden.** Validación del formulario, modelo de triaje, modelo de diagnóstico, qué se busca y por qué, búsqueda en el historial, reranker y resumen. Es el mismo orden en que corre el servidor, así el panel es también el diagrama del sistema. Antes de atender a nadie, los siete pasos ya aparecen vacíos con una línea que dice qué hace cada uno.
 - **Cada paso dice qué parte del sistema es** con una etiqueta: Formulario, Modelo ML, RAG o Agente. Así se ve de un vistazo dónde están los dos modelos y dónde el RAG.
 - **Todo lo secundario está plegado.** Cada paso muestra su resultado en una línea, y el detalle se abre con un clic. La página tiene mucha información; plegada, la vista inicial sigue siendo simple.
 - **Se mide el tiempo de cada paso en el servidor** con `time.perf_counter()`, solo alrededor de la llamada que hace el trabajo. La búsqueda tarda cientos de milisegundos porque calcula embeddings con Ollama, y el reranker de 0,1 a 0,5 s; los modelos, pocos milisegundos.
@@ -486,7 +486,7 @@ El paso 7 de "Detrás de escena" muestra el resumen, con la etiqueta Agente.
 - **Los pasos 1 a 6 aparecen enseguida y el 7 después.** Al confirmar, la página pide `POST /api/predecir` como antes y, apenas llega, `POST /api/agente`. El agente tarda de 7 a 45 segundos, casi todo el LLM; mientras tanto el paso 7 muestra una ruedita y los segundos que van. Se mantuvo `/api/predecir` en vez de juntar todo en un pedido, porque si no la página quedaría en blanco medio minuto, y los pasos 1 a 6 muestran el detalle de la búsqueda (todas las notas con su puntaje) que el agente no necesita.
 - **Las 4 secciones tienen un color cada una**: gris lo declarado, violeta los modelos (el mismo de las etiquetas Modelo ML), azul los antecedentes (el del RAG) y amarillo lo que falta. Cada sección dice de dónde sale: "copiado del formulario", "copiado de los modelos", "una oración del LLM por nota que sirve · citas y lista de notas puestas por el código".
 - **Cada cita es un botón** que abre la nota citada debajo de la síntesis, con su texto completo.
-- **"Qué decidió el agente"** lista cada búsqueda que eligió el LLM, qué volvió y qué descartó el reranker. **"Notas que el agente descartó"** muestra, plegada, cada nota devuelta que el LLM marcó "no sirve" (o que quedó sin juzgar), con su razón y su texto. **"Verificación"** muestra cada chequeo.
+- **"Qué decidió el agente"** lista cada búsqueda que eligió el LLM, qué volvió y qué descartó el reranker. **"Notas que el LLM juzgó que no sirven"** muestra, plegada, cada nota devuelta que el LLM marcó "no sirve" (o que quedó sin juzgar), con su razón y su texto. **"Verificación"** muestra cada chequeo.
 - **Si el agente pausa**, el paso 7 se abre solo con la pregunta y un campo para contestar. Al contestar, el agente sigue y la página vuelve a pedir los pasos 1 a 6 con el formulario corregido, así toda la página muestra los mismos datos.
 - **API.** `POST /api/agente` recibe un `BorradorFormulario` y `POST /api/agente/{id_consulta}/reanudar` recibe las `Respuestas`. Los dos devuelven `Pausa` (con las preguntas) o `Listo` (con el formulario final, el resumen, la verificación, las búsquedas, el juicio de cada nota y el tiempo de cada nodo), todos modelos de Pydantic.
 

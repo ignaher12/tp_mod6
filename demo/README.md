@@ -69,43 +69,43 @@ que dice dónde ver cada punto de la consigna.
   - Un valor fuera de rango (por ejemplo, temperatura 65) pone el campo en rojo y
     un aviso arriba: se puede confirmar, pero el resultado no es confiable. Los
     rangos vienen del servidor.
-  - Glucemia y peso dicen "solo triaje", porque el modelo de diagnóstico no los usa.
-    La frecuencia respiratoria dice "solo diagnóstico", porque el triaje no la usa.
+  - Glucemia y peso dicen "lo usa solo el triaje", porque el modelo de diagnóstico no los usa.
+    La frecuencia respiratoria dice "lo usa solo el diagnóstico", porque el triaje no la usa.
 - **Detrás de escena.** Para el paciente seleccionado, siete pasos. Cada uno dice
   qué parte del sistema es (Formulario, Modelo ML, RAG o Agente), su
   resultado en una línea y cuánto tardó en el servidor. Un clic abre el detalle.
   "Abrir todo" los abre todos.
-  1. **Formulario validado.** Qué datos faltaron y con qué valor los estimó cada
+  1. **Validación del formulario.** Qué datos faltaron y con qué valor los estimó cada
      modelo, y qué datos están fuera de rango.
   2. **Modelo de triaje.** El puntaje de 0 a 100 sobre una barra con las tres
      bandas, un tercio cada una: amarillo desde el umbral de Youden y rojo desde el
      20 % de mayor riesgo del entrenamiento. "¿Por qué?": el aporte de cada dato, con barras hacia arriba o hacia
      abajo, y la cuenta que muestra que los aportes suman el puntaje del modelo.
      "Ficha del modelo": datos, objetivo, muestras, métricas y fairness por sexo.
-  3. **Modelo de diagnóstico.** La probabilidad de cada clase, con una línea en el
+  3. **Modelo de diagnóstico.** La probabilidad de cada diagnóstico, con una línea en el
      20 % y la marca "se busca" en las enfermedades que se buscan. "¿Por qué?" para
-     la clase más probable, y su ficha.
+     el diagnóstico más probable, y su ficha.
   4. **Qué se busca y por qué.** El motivo de consulta, más cada enfermedad que
      llega al 20 %. Muestra el texto exacto de cada búsqueda.
   5. **Búsqueda en el historial.** "Se buscó solo en las N notas de este paciente
-     (de 126 en total)". Todas sus notas, de mayor a menor puntaje de embeddings, con
-     la línea del puntaje mínimo. Las candidatas dicen qué búsqueda las encontró y
+     (de 126 en total)". Todas sus notas, de mayor a menor similitud de embeddings, con
+     la línea de la similitud mínima. Las candidatas dicen qué búsqueda las encontró y
      si las revisa el reranker. Las descartadas aparecen en gris, con el motivo.
      Cada nota se abre para leerla.
   6. **Reranker.** Las candidatas que trajo solo el motivo de consulta, de mayor a
      menor puntaje del reranker, con una barra y la línea del umbral (0,64). Cada
-     una dice si quedó o se descartó, y su puntaje de embeddings al lado. Debajo, las
+     una dice si quedó o se descartó, y su similitud de embeddings al lado. Debajo, las
      candidatas que pasaron directo porque las encontró una búsqueda por enfermedad.
      El resultado del paso son los antecedentes, o "No se encontraron antecedentes
      relevantes".
   7. **Resumen para el médico.** Lo arma el agente después de los pasos 1 a 6 y
-     tarda de 7 a 45 segundos (el LLM corre en la computadora): mientras tanto
+     tarda de 7 a 50 segundos (el LLM corre en la computadora): mientras tanto
      muestra una ruedita y los segundos. Tiene 4 secciones con un color cada una:
      lo declarado por el paciente (gris), el resultado de los modelos (violeta,
      marcado como orientación), los antecedentes (azul: una oración del LLM por
      cada nota que sirve, con la cita como botón que abre la nota) y la
      información faltante (amarillo). "Qué decidió el agente" lista cada búsqueda
-     que eligió el LLM y qué volvió; "Notas que el agente descartó", cada nota
+     que eligió el LLM y qué volvió; "Notas que el LLM juzgó que no sirven", cada nota
      devuelta que el LLM marcó "no sirve", con su razón; "Verificación", cada
      chequeo del resumen. Si el motivo está vacío o un dato es
      imposible (temperatura 65), el agente se detiene antes de correr los modelos y

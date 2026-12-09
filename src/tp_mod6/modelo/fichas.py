@@ -127,7 +127,7 @@ def ficha_diagnostico() -> FichaModelo:
             Metrica(nombre="ROC AUC", valor=lr.roc_auc_ovr_macro,
                     ayuda="Promedio de cada clase contra el resto."),
         ],
-        titulo_grupos="Recall por clase",
+        titulo_grupos="Recall por diagnóstico",
         recall_por_grupo=[
             RecallGrupo(grupo=d.corto, n=c.n, recall=c.recall)
             for d, c in lr.por_clase.items()

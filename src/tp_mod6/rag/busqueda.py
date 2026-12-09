@@ -228,7 +228,7 @@ def puntuar_historial(
         c = por_id.get(r.nota.id_nota)
         if c is None:
             if r.puntaje < puntaje_minimo:
-                descarte = "puntaje menor al mínimo"
+                descarte = "similitud menor a la mínima"
             else:
                 descarte = f"no quedó entre las {k} más parecidas de ninguna búsqueda"
             puntuadas.append(

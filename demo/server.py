@@ -26,7 +26,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from tp_mod6.agente.estado import BorradorFormulario, Respuestas
-from tp_mod6.agente.grafo import Agente, Recursos, Salida, crear_llm
+from tp_mod6.agente.grafo import MODELO_AGENTE, Agente, Recursos, Salida, crear_llm
 from tp_mod6.contratos import (
     PROBABILIDAD_MINIMA_BUSQUEDA,
     CampoVital,
@@ -47,6 +47,7 @@ from tp_mod6.modelo.explicacion import Explicacion
 from tp_mod6.modelo.fichas import FichaModelo, ficha_diagnostico, ficha_triaje
 from tp_mod6.modelo.predictor import umbrales_banda
 from tp_mod6.rag.busqueda import (
+    MODELO_EMBEDDINGS,
     PUNTAJE_MINIMO,
     Consulta,
     NotaPuntuada,
@@ -85,11 +86,14 @@ class ConfigBusqueda(BaseModel):
     k: int
     """Notas que trae cada búsqueda, como en la evaluación."""
     puntaje_minimo: float
+    modelo_embeddings: str
     modelo_reranker: str
     umbral_reranker: float
     probabilidad_minima: float
     """Probabilidad desde la cual se buscan antecedentes de una enfermedad."""
     notas_total: int
+    modelo_agente: str
+    """El LLM del agente (paso 7)."""
 
 
 class Sistema(BaseModel):
@@ -171,10 +175,12 @@ SISTEMA = Sistema(
     busqueda=ConfigBusqueda(
         k=K,
         puntaje_minimo=PUNTAJE_MINIMO,
+        modelo_embeddings=MODELO_EMBEDDINGS,
         modelo_reranker=MODELO_RERANKER,
         umbral_reranker=UMBRAL_RERANKER,
         probabilidad_minima=PROBABILIDAD_MINIMA_BUSQUEDA,
         notas_total=len(NOTAS),
+        modelo_agente=MODELO_AGENTE,
     ),
 )
 EVALUACION = evaluar(INDICE, RERANKER)
@@ -186,9 +192,10 @@ AGENTE = Agente(
 
 app = FastAPI(
     title="Sala de Triaje · API",
-    description="Ejecuta el modelo de triaje (riesgo de mortalidad) y el de "
-    "orientación diagnóstica sobre los datos del paciente, y busca sus "
-    "antecedentes en el historial de notas clínicas. Demo académica.",
+    description="Ejecuta el modelo de triaje (probabilidad de morir durante la internación) "
+    "y el de orientación diagnóstica sobre los datos del paciente, busca sus antecedentes "
+    "en el historial de notas clínicas y corre el agente que arma el resumen para el "
+    "médico. Demo académica.",
     version="1.0.0",
 )
 
