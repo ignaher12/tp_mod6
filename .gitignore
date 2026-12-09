@@ -9,8 +9,7 @@ wheels/
 # Virtual environments
 .venv
 
-# Datos crudos de Kaggle (no redistribuir; ver docs/clasificadores.md)
-/data/raw/
+# Archivos comprimidos
 *.zip
 
 # macOS

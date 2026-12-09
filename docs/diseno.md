@@ -484,7 +484,7 @@ El paso 7 de "Detrás de escena" muestra el resumen, con la etiqueta Agente.
 
 | Datos | De dónde salen | Dónde se guardan |
 |---|---|---|
-| Signos vitales y mortalidad para el triaje | PhysioNet/CinC Challenge 2012, descargado de Kaggle (`fdemoribajolin/death-classification-icu`). Datos reales y anonimizados. | `data/raw/`, fuera de git: no se redistribuyen ([clasificadores.md](clasificadores.md)). |
+| Signos vitales y mortalidad para el triaje | PhysioNet/CinC Challenge 2012, descargado de Kaggle (`fdemoribajolin/death-classification-icu`). Datos reales y anonimizados. | `data/raw/`, en git. La licencia (ODC-By 1.0) permite redistribuirlos citando la fuente: ver [data/raw/README.md](../data/raw/README.md). |
 | Datos para el modelo de diagnóstico | Sintéticos, generados con distribuciones basadas en guías clínicas (`modelo/diagnostico/generate.py`). | `data/synthetic/diagnostico.csv`. |
 | Modelos entrenados y sus métricas | Se generan al entrenar. | `artefactos/` (`.pkl` y `.json`), en git. Se regeneran con los comandos del README. |
 | Pacientes, notas clínicas y casos de prueba | Inventados para el trabajo (sección 8). | `data/pacientes.json`, `data/notas.json` y `data/casos_prueba.json`, en git. Se leen con `rag/datos.py`. |

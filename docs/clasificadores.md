@@ -18,7 +18,8 @@ carga sus datos una sola vez.
 
 ### Datos y variable objetivo
 - **Fuente:** PhysioNet/CinC Challenge 2012, *Predicting Mortality of ICU
-  Patients* (vía Kaggle: `fdemoribajolin/death-classification-icu`).
+  Patients* (vía Kaggle: `fdemoribajolin/death-classification-icu`). Licencia
+  ODC-By 1.0; los CSV están en `data/raw/` con la cita ([data/raw/README.md](../data/raw/README.md)).
 - **Filas:** 3.600. **Variable objetivo:** `In-hospital_death` (0/1).
 - **Balance:** 14,0 % fallecen / 86,0 % sobreviven (desbalanceado).
 
@@ -289,8 +290,7 @@ valor fuera de rango fisiológico se informa en `fuera_de_rango` como un
 ## Reproducir
 
 ```bash
-# 1. Colocar los CSV de Kaggle en data/raw/ (X_train_2025.csv, y_train_2025.csv)
-#    Dataset: kaggle.com/datasets/fdemoribajolin/death-classification-icu
+# 1. Los CSV de Kaggle ya están en data/raw/ (fuente, licencia y cita en data/raw/README.md)
 
 # 2. Modelo A (triaje)
 uv run python -m tp_mod6.modelo.train

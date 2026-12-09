@@ -1,73 +1,94 @@
 # Asistente para preparar una consulta médica
 
-Trabajo práctico: ver [CONSIGNA.md](CONSIGNA.md). El diseño y las decisiones están en [docs/diseno.md](docs/diseno.md).
+Antes de la consulta, el paciente completa un formulario. El sistema valida los
+datos, corre dos modelos de ML (triaje por riesgo y orientación diagnóstica), busca
+antecedentes en sus notas clínicas con RAG y un agente arma un resumen para el
+médico, con cada nota citada y la información que falta.
 
-## Instalación
+- Consigna: [CONSIGNA.md](CONSIGNA.md)
+- **Informe breve** (problema, usuarios, flujo, casos evaluados, resultados y
+  limitaciones): [INFORME.md](INFORME.md)
+- Diseño completo y por qué de cada decisión: [docs/diseno.md](docs/diseno.md)
 
-Requiere [uv](https://docs.astral.sh/uv/).
+## Requisitos
 
-```bash
-uv sync
-```
+| | Qué | Para qué |
+|---|---|---|
+| Python | 3.13 (fijado en `.python-version`; `uv` lo instala si falta) | Todo |
+| Bibliotecas | Declaradas en `pyproject.toml`, versiones exactas en `uv.lock` | Todo |
+| [uv](https://docs.astral.sh/uv/) | Gestor del entorno | Instalar y correr |
+| [Ollama](https://ollama.com/) corriendo, con `qwen3-embedding:4b` y `qwen3:8b` | Embeddings del RAG y LLM del agente, en la computadora | Demo, evaluación del RAG, benchmark del agente |
+| Hugging Face (internet, solo la primera vez) | Descarga el reranker `Qwen/Qwen3-Reranker-0.6B` (1,2 GB, queda en `~/.cache/huggingface`) | Demo, evaluación del RAG |
+| API de OpenAI (opcional) | El juez del benchmark del agente (`gpt-6.1-terra`) | Solo el benchmark del agente |
 
-El RAG calcula los embeddings en la computadora con [Ollama](https://ollama.com/). Instalarlo y descargar los modelos:
+Se probó en una Mac con Apple M4 y 16 GB de memoria. El reranker usa la GPU de Apple
+(MPS) si está, y si no el procesador. La demo no necesita credenciales; la clave de
+OpenAI va en un `.env` fuera del repo (ver [Repetir la validación](#repetir-la-validación)).
 
-```bash
-ollama pull qwen3-embedding:4b
-ollama pull qwen3:8b             # el LLM del agente (5,2 GB)
-```
-
-La búsqueda también usa un reranker local, `Qwen/Qwen3-Reranker-0.6B`. No hay que
-instalarlo aparte: la primera vez que corre la demo, la evaluación o los tests, se
-descarga solo de Hugging Face (1,2 GB, queda en `~/.cache/huggingface`). Corre en la
-GPU de Apple (MPS) si está, y si no en el procesador.
-
-## Modelos entrenados
-
-Los modelos entrenados y sus métricas están en `artefactos/`, en git: la demo, la
-evaluación y los benchmarks funcionan sin entrenar nada.
-
-Para volver a entrenarlos (opcional):
-
-1. **Datos del modelo de triaje:** descargar el dataset de Kaggle
-   [`death-classification-icu`](https://www.kaggle.com/datasets/fdemoribajolin/death-classification-icu)
-   y descomprimir `X_train_2025.csv` e `y_train_2025.csv` en `data/raw/`. No está en
-   git porque no se redistribuye. También lo necesitan `scripts/graficos_eval.py`, los
-   experimentos de `experimentos/triaje/` y el test `tests/test_explicacion.py`, que
-   comprueba la explicación con 60 pacientes de la prueba.
-2. **Entrenar los modelos** (sobrescriben los archivos de `artefactos/`):
-
-   ```bash
-   uv run python -m tp_mod6.modelo.train                 # triaje (riesgo de mortalidad)
-   uv run python -m tp_mod6.modelo.diagnostico.generate  # dataset sintético de diagnóstico
-   uv run python -m tp_mod6.modelo.diagnostico.train     # orientación diagnóstica
-   ```
-
-## Correr la demo (sala de triaje)
-
-Levanta un servidor FastAPI que ejecuta los modelos reales, busca los antecedentes
-de cada paciente y sirve el front. Necesita Ollama corriendo con
-`qwen3-embedding:4b`. La primera vez descarga el reranker (ver Instalación).
+## Desde una copia limpia hasta el primer caso
 
 ```bash
-uv run python demo/server.py
+git clone https://github.com/ignaher12/tp_mod6.git
+cd tp_mod6
+uv sync                            # instala Python 3.13 y las bibliotecas de uv.lock
+ollama pull qwen3-embedding:4b     # embeddings (2,5 GB)
+ollama pull qwen3:8b               # LLM del agente (5,2 GB)
+uv run python demo/server.py       # con Ollama abierto (la app, o `ollama serve`)
 ```
 
-- **http://127.0.0.1:8000** — la sala de triaje (interfaz)
-- **http://127.0.0.1:8000/docs** — API con documentación interactiva (Swagger)
+Al arrancar, el servidor prepara todo solo, sin pasos manuales:
 
-Caso exitoso: llamar al paciente #1 (Héctor, P001) y confirmar → banda
-**ROJO**, orientación **Neumonía** y los antecedentes N002, N004, N001 y N050.
-El paso "Reranker" muestra que descartó la fisura de costilla (N051). El paso 7
-muestra el resumen para el médico que arma el agente: cita N001, N002 y N004, y
-descarta la infección urinaria (N050) con su razón. Tarda de 7 a 50 segundos,
-porque el LLM corre en la computadora.
-Caso problemático: editar su temperatura a `65` → el sistema marca el valor
-fuera de rango (`valido=false`) y el agente se detiene a preguntar el valor
-correcto. Caso sin antecedentes: el paciente #8 (Tomás, P008). Más detalle en
-[demo/README.md](demo/README.md).
+1. Carga los dos modelos entrenados de `artefactos/` (están en git).
+2. **Construye el índice RAG:** calcula el embedding de las 126 notas de
+   `data/notas.json` y las guarda en un índice en memoria.
+3. Carga el reranker (la primera vez lo descarga).
+4. Corre la evaluación del RAG que muestra la pestaña Evaluación.
 
-## Tests y evaluación
+Tarda alrededor de un minuto (más la primera vez, por la descarga). Cuando termina,
+abrir:
+
+- **http://127.0.0.1:8000**: la sala de triaje (la interfaz).
+- **http://127.0.0.1:8000/docs**: la API con documentación interactiva (Swagger).
+
+### Qué entradas usar
+
+Los 9 pacientes de prueba ya están cargados; la guía rápida de la página dice dónde
+ver cada punto de la consigna.
+
+- **Caso exitoso:** tocar al paciente #1 (Héctor, P001) y confirmar el formulario.
+  Da banda **ROJO**, orientación **Neumonía** y los antecedentes N002, N004, N001 y
+  N050. El paso "Reranker" muestra que descartó la fisura de costilla (N051). El paso
+  7 muestra el resumen para el médico: cita N001, N002 y N004, y descarta la infección
+  urinaria (N050) con su razón. Tarda de 7 a 50 segundos, porque el LLM corre en la
+  computadora.
+- **Caso problemático:** en el formulario de Héctor, cambiar la temperatura a `65` y
+  confirmar. El formulario marca el valor fuera de rango, los modelos devuelven
+  `valido=false` y el agente se detiene a preguntar el valor correcto antes de seguir.
+  También: borrar el motivo de consulta (el agente lo pregunta).
+- **Caso sin antecedentes:** el paciente #8 (Tomás, P008): el resumen dice "No se
+  encontraron antecedentes relevantes en el historial."
+
+Más detalle de la página y de la API en [demo/README.md](demo/README.md).
+
+## Datos
+
+| Datos | Dónde | Cómo se preparan |
+|---|---|---|
+| Pacientes, notas clínicas y casos de prueba (inventados) | `data/pacientes.json`, `data/notas.json`, `data/casos_prueba.json` | Vienen en el repo |
+| Índice RAG de las notas | En memoria | Lo construye el servidor al arrancar (paso 2 de arriba) |
+| Modelos entrenados y métricas | `artefactos/` | Vienen en el repo |
+| Dataset sintético del modelo de diagnóstico | `data/synthetic/diagnostico.csv` | Viene en el repo |
+| Dataset del modelo de triaje (PhysioNet 2012, datos reales anonimizados) | `data/raw/` | Viene en el repo, con su fuente, licencia (ODC-By) y cita en [data/raw/README.md](data/raw/README.md) |
+
+Para volver a entrenar los modelos (opcional; sobrescribe los archivos de `artefactos/`):
+
+```bash
+uv run python -m tp_mod6.modelo.train                 # triaje (riesgo de mortalidad)
+uv run python -m tp_mod6.modelo.diagnostico.generate  # dataset sintético de diagnóstico
+uv run python -m tp_mod6.modelo.diagnostico.train     # orientación diagnóstica
+```
+
+## Repetir la validación
 
 ```bash
 uv run pytest                               # modelos, RAG, agente (con un LLM falso) y los 5 casos de validación
