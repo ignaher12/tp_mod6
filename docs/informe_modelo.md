@@ -14,8 +14,8 @@ decisión la toma siempre el médico; el sistema no diagnostica.
 
 ## Qué hicimos
 
-Son dos modelos separados, cada uno con una función estable que el agente usa
-como tool:
+Son dos modelos separados, cada uno con una función que el agente llama en su nodo
+`modelos`:
 
 - `predecir_riesgo`: estima el riesgo de mortalidad y asigna una banda y una
   prioridad de turno. Es lo que ordena la cola.
@@ -95,7 +95,7 @@ flowchart LR
     A --> P["probabilidad → banda<br/>y prioridad de turno"]
     B --> C["probabilidades por<br/>condición"]
     P --> Q["Orden de la cola"]
-    C -.->|condición probable| R["RAG + resumen<br/>(resto del equipo)"]
+    C -.->|condición probable| R["RAG + resumen del agente<br/>(diseno.md)"]
     Q -.-> R
 ```
 
@@ -103,7 +103,7 @@ flowchart LR
 
 En los dos modelos usamos regresión logística como modelo principal, y
 comparamos contra otro algoritmo para ver si convenía algo más complejo. La
-logística nos sirve además porque es interpretable y da probabilidades, 
+logística nos sirve además porque es interpretable y da probabilidades,
 que es lo que necesitamos para las bandas y para la orientación.
 
 ### Triaje (test: 720 pacientes, 14 % muertes)
@@ -156,8 +156,8 @@ fuera del verde, 0.63 en mujeres y 0.67 en hombres; en rojo, 0.38 y 0.43. La ROC
 sube de 0.69 a 0.72 en hombres y baja de 0.67 a 0.65 en mujeres. Sacar los indicadores
 le costó más a las mujeres (con ellos, la ROC-AUC en mujeres era 0.68), y sacar la FR
 la bajó un poco más (de 0.659 a 0.652).
-No sabemos todavía qué dato explica la diferencia; está anotado en los pendientes del
-experimento.
+No encontramos qué dato explica la diferencia; queda como trabajo futuro en
+[experimentos/triaje/README.md](../experimentos/triaje/README.md#qué-probaríamos-después).
 
 ### Diagnóstico (test: 600 muestras)
 
@@ -175,7 +175,7 @@ logística por interpretabilidad.
 ![Recall por clase](img/diagnostico_recall.png)
 
 La confusión más grande es entre insuficiencia cardíaca y neumonía (13 insuf.
-que da como neumonía y 19 al revés). Tiene sentido clínicamente, las dos tienen sintomas de
+que da como neumonía y 19 al revés). Tiene sentido clínicamente: las dos tienen síntomas de
 taquipnea e hipoxia, y se separan sobre todo por fiebre. Que el modelo se
 confunda ahí confirma que el dataset sintético no es trivial.
 
@@ -237,7 +237,7 @@ exacta: cada aporte sigue saliendo de un solo dato. Lo verificamos con el
 caso "dato faltante" del benchmark, que devuelve predicción y reporta los campos
 que faltan.
 
-La clasificación multiclase sintética suma al diagnostico que después
+La clasificación multiclase sintética suma el diagnóstico que después
 alimenta al RAG. La verificamos con las métricas sobre test (0.78, no trivial) y
 con el caso de discriminación de condición del benchmark.
 
@@ -254,5 +254,5 @@ línea recta fuera de los datos de entrenamiento: un valor imposible (temperatur
 da un riesgo muy alto. El sistema lo marca como fuera de rango y no confiable, pero
 el modelo lo usa igual.
 
-El modelo de diagnostico es sintetico, es una prueba de concepto para mostrar el flujo, 
-logicamente no es una herramienta clinica.
+El modelo de diagnóstico es sintético: es una prueba de concepto para mostrar el flujo,
+no una herramienta clínica.

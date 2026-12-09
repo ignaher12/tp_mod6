@@ -25,33 +25,28 @@ flowchart LR
 
 Todas las historias clínicas son inventadas.
 
-## 2. Organización del trabajo
+## 2. Organización del código
 
-El trabajo se divide en dos partes que se desarrollan por separado y se integran al final:
+| Parte | Carpeta |
+|---|---|
+| Modelos de predicción (triaje y diagnóstico) | `src/tp_mod6/modelo/` |
+| Búsqueda de antecedentes (RAG) | `src/tp_mod6/rag/` |
+| Agente | `src/tp_mod6/agente/` |
+| Tipos compartidos | `src/tp_mod6/contratos.py` |
 
-| Parte | Responsable | Rama | Carpeta |
-|---|---|---|---|
-| Modelo de predicción | Responsable del modelo | `modelo` | `src/tp_mod6/modelo/` |
-| Búsqueda de antecedentes (RAG) | Responsable del RAG | `rag` | `src/tp_mod6/rag/` |
-| Tipos compartidos | Los dos | `main` | `src/tp_mod6/contratos.py` |
-
-- **Por qué carpetas y ramas separadas:** así cada uno trabaja sin tocar los archivos del otro, y git no marca conflictos mientras desarrollan.
-- **Por qué un archivo de tipos compartido:** las dos partes se comunican a través de datos (el diagnóstico, las notas). Si ese formato se define una sola vez y los dos lo importan, cualquier diferencia aparece como error apenas se corre el código, y no recién al integrar.
-- **Datos:** los datos inventados que usan las dos partes van en `data/`. El modelo entrenado y otros archivos que se pueden regenerar van en `artefactos/`, que no se sube a git.
-- **Integración:** la parte del modelo está terminada y ya está en `main`. Desde ese momento cualquiera puede modificar cualquier parte, incluido el modelo, para integrarlas. El primer cambio fue alinear la salida del modelo con lo que necesita el RAG (sección 4.1).
+- **Por qué un archivo de tipos compartido:** las partes se comunican a través de datos (el formulario, el diagnóstico, las notas). Si ese formato se define una sola vez y todas lo importan, cualquier diferencia aparece como error apenas se corre el código o se revisan los tipos.
+- **Datos:** los datos inventados van en `data/`. Los modelos entrenados y otros archivos que se pueden regenerar van en `artefactos/`, que no se sube a git.
 
 ## 3. Entorno y herramientas
 
 | Decisión | Por qué |
 |---|---|
-| **uv** para el entorno y las dependencias | Un solo comando (`uv sync`) instala exactamente las mismas versiones en las dos computadoras, gracias a `uv.lock`. |
-| **Python 3.13** | Se empezó con 3.14, pero `ragas` depende de `scikit-network`, que no tiene versión compilada para 3.14 y no se puede compilar. |
+| **uv** para el entorno y las dependencias | Un solo comando (`uv sync`) instala exactamente las mismas versiones en cualquier computadora, gracias a `uv.lock`. |
+| **Python 3.13** | Es la versión con la que se desarrolló y probó todo el proyecto. |
 | **Pydantic** para validar datos en ejecución | Los datos que pasan de una parte a otra se definen como modelos de Pydantic, que rechazan campos faltantes o de tipo incorrecto. |
 | **Pyrefly** en modo estricto para revisar tipos sin ejecutar | Exige que cada función declare los tipos de sus parámetros y de lo que devuelve, y detecta errores de tipos antes de correr el código. Se configura en `pyproject.toml` y se corre con `uv run pyrefly check`. |
 | **transformers** y **torch** para el reranker | Corren el reranker de la búsqueda en la computadora, con la GPU de Apple (MPS) si está, o con el procesador (sección 6.2). |
 | **ipykernel** como dependencia de desarrollo | Para usar el entorno del proyecto desde notebooks. El código del proyecto no lo necesita. |
-
-Si dos ramas agregan dependencias a la vez, git marca conflicto en `uv.lock`. El [README](../README.md#dependencias) explica cómo resolverlo.
 
 ## 4. Diagnósticos que predice el modelo
 
@@ -133,8 +128,8 @@ Cada nota tiene `id_nota`, `id_paciente`, `fecha`, `texto` y, de forma opcional,
 
 - **Filtrar por paciente antes de comparar textos.** La consigna exige que no se mezclen pacientes. Una búsqueda solo por similitud podría devolver una nota de otro paciente con síntomas parecidos.
 - **Búsquedas separadas, no un solo texto combinado.** Si el motivo y el diagnóstico se pegan en una sola consulta, el embedding mezcla los dos temas y no se puede saber por qué apareció cada nota. Con búsquedas separadas, `encontrada_por` dice qué búsqueda encontró cada nota. Eso sirve al médico para entender el resumen y sirve para evaluar cada búsqueda por separado.
-- **Se puede buscar solo por motivo, solo por diagnóstico o por ambos.** Se pidió así para poder comparar las tres variantes en la evaluación. Basta con pasar o no pasar cada argumento.
-- **Se buscan todas las enfermedades probables, no solo la más probable.** Si el modelo da 40 % insuficiencia cardíaca y 35 % neumonía, se buscan las dos. `PrediccionDiagnostico.diagnosticos_a_buscar()` devuelve las enfermedades con probabilidad de al menos 20 % (`PROBABILIDAD_MINIMA_BUSQUEDA` en `contratos.py`), de más a menos probable, y nunca incluye `ninguna`. El 20 % es un valor inicial; se puede ajustar con la evaluación. `buscar_antecedentes()` recibe la lista como argumento, así que para evaluar se le puede pasar cualquier otra.
+- **Se puede buscar solo por motivo, solo por diagnóstico o por ambos.** Así se pueden comparar las tres variantes en la evaluación. Basta con pasar o no pasar cada argumento.
+- **Se buscan todas las enfermedades probables, no solo la más probable.** Si el modelo da 40 % insuficiencia cardíaca y 35 % neumonía, se buscan las dos. `PrediccionDiagnostico.diagnosticos_a_buscar()` devuelve las enfermedades con probabilidad de al menos 20 % (`PROBABILIDAD_MINIMA_BUSQUEDA` en `contratos.py`), de más a menos probable, y nunca incluye `ninguna`. El 20 % se fijó de antemano y no se ajustó. `buscar_antecedentes()` recibe la lista como argumento, así que para evaluar se le puede pasar cualquier otra.
 - **"No se encontraron antecedentes relevantes."** La consigna pide informar este caso. Ocurre cuando no queda ninguna nota: ninguna supera `puntaje_minimo`, o el reranker descarta todas. Con P008 pasa lo segundo (sección 6.2).
 - **Las dos etapas se pueden correr por separado.** `buscar_antecedentes()` sin `reranker` devuelve las candidatas, que es la búsqueda que había antes del reranker. Así la evaluación compara las dos sobre las mismas candidatas, y la página mide el tiempo de cada etapa.
 
@@ -144,7 +139,7 @@ La búsqueda por diagnóstico no usa solo el nombre de la enfermedad. `texto_bus
 
 **Por qué:** una nota puede describir una neumonía sin nombrarla ("consolidación en base derecha, se indica amoxicilina"). El embedding de la palabra "neumonía" sola queda lejos de esa nota; un texto con síntomas y tratamientos queda más cerca.
 
-**Alternativa a evaluar:** escribir para cada enfermedad una nota clínica inventada, redactada como las notas reales (técnica conocida como HyDE). Una lista de términos sueltos mezcla temas y puede acercarse a notas de otras enfermedades (por ejemplo, el tabaquismo aparece en neumonía y en ACV). Se decidirá con la evaluación cuál funciona mejor: el nombre solo, la lista de términos o la nota inventada.
+**Alternativa no probada:** escribir para cada enfermedad una nota clínica inventada, redactada como las notas reales (técnica conocida como HyDE). Una lista de términos sueltos mezcla temas y puede acercarse a notas de otras enfermedades (por ejemplo, el tabaquismo aparece en neumonía y en ACV). La búsqueda por diagnóstico con la lista de términos no deja pasar ruido común y sus errores son 4 negativos difíciles con fiebre o cansancio (sección 6.1), así que no se comparó con la nota inventada.
 
 ### 5.5 Modelo de embeddings
 
@@ -155,29 +150,19 @@ Se usa **`qwen3-embedding:4b`**, que corre en la computadora con **Ollama**.
 - **Instrucción en las consultas:** Qwen3-Embedding espera que cada consulta empiece con una instrucción que describe la tarea, y que las notas se indexen sin agregarles nada. El código agrega la instrucción automáticamente (`INSTRUCCION_BUSQUEDA` en `busqueda.py`). En una prueba con tres notas, la instrucción no cambió el orden de los resultados pero separó más la nota correcta de las incorrectas: al buscar "neumonía", la nota de neumonía y la de dolor lumbar sacaron 0,50 y 0,19 con instrucción, contra 0,44 y 0,25 sin ella.
 - **Los puntajes dependen del modelo.** Si se cambia de modelo, hay que volver a ajustar `puntaje_minimo`.
 
-### 5.6 Prueba inicial
-
-Con cuatro notas inventadas de dos pacientes:
-
-- El motivo "me falta el aire y tengo las piernas hinchadas" trajo primero la nota de insuficiencia cardíaca.
-- El diagnóstico neumonía trajo primero la nota de la radiografía con consolidación, aunque la nota no dice "neumonía".
-- Con las dos entradas, ninguna nota apareció repetida y se marcó qué búsqueda encontró cada una.
-- Buscando para un paciente, nunca aparecieron notas del otro.
-
-Es una prueba de que el código funciona, no una evaluación. La evaluación se describe en la sección siguiente.
-
 ## 6. Evaluación del RAG
 
 1. **Historial inventado con casos de prueba.** Al escribir las notas en `data/`, se marca para cada consulta de prueba qué notas debería encontrar la búsqueda. Esas marcas van en un archivo aparte, que solo se usa para medir: la búsqueda no lo lee, porque en un hospital real las notas no vienen etiquetadas con la enfermedad. El diagnóstico de la nota tampoco sirve como respuesta correcta: si se usara, la evaluación solo mediría si la búsqueda encuentra el nombre de la enfermedad, y no premiaría encontrar notas relevantes por factores de riesgo.
 2. **Criterio de relevancia acordado antes de escribir las notas.** Para neumonía, por ejemplo, es relevante una neumonía anterior, pero también factores de riesgo como EPOC o tabaquismo, o un antibiótico reciente.
 3. **Historiales de distinto largo.** Algunos pacientes con muchas notas sobre otros problemas de salud mezcladas, para que la búsqueda tenga que separar lo relevante. Algunos pacientes sin antecedentes relevantes, para probar el caso "no se encontraron antecedentes".
 4. **Medir las tres variantes:** solo motivo, solo diagnóstico y ambos. Para cada una: de las notas que debía encontrar, cuántas encontró, y de las que devolvió, cuántas eran correctas.
-5. **Ajustar con los resultados** el texto de búsqueda de cada diagnóstico (sección 5.4), el `puntaje_minimo` y el umbral del reranker (sección 6.2).
-6. **Evaluar el resumen final con `ragas`**, para medir si lo que dice el resumen está respaldado por las notas que cita.
+5. **Decidir con los resultados** qué cambiar en la búsqueda. Lo que se cambió fue agregar el reranker, con su umbral elegido sobre estos casos (sección 6.2).
+
+Si el resumen se apoya en las notas que cita lo evalúa el benchmark del agente, con un LLM como evaluador (sección 14).
 
 ### 6.1 Resultados de la búsqueda
 
-Los puntos 1 a 4 están hechos. `src/tp_mod6/rag/evaluacion.py` corre la búsqueda para cada caso de prueba con la configuración de la página (`k=4`, `PUNTAJE_MINIMO`) y mide recall y precisión, en total y por paciente. Se corre con `uv run python -m tp_mod6.rag.evaluacion`, y la página la muestra en la pestaña Evaluación. Esta sección mide la búsqueda por embeddings sola, sin reranker; la sección 6.2 la compara con el reranker.
+`src/tp_mod6/rag/evaluacion.py` corre la búsqueda para cada caso de prueba con la configuración de la página (`k=4`, `PUNTAJE_MINIMO`) y mide recall y precisión, en total y por paciente. Se corre con `uv run python -m tp_mod6.rag.evaluacion`, y la página la muestra en la pestaña Evaluación. Esta sección mide la búsqueda por embeddings sola, sin reranker; la sección 6.2 la compara con el reranker.
 
 La primera medición se hizo con historiales de 3 a 10 notas. Después se agregaron notas irrelevantes, muchas parecidas a la consulta actual (sección 8), y se volvió a medir sin cambiar nada de la búsqueda:
 
@@ -330,8 +315,8 @@ flowchart LR
 
 **Decisiones:**
 
-- **Los pacientes salen de `data/pacientes.json`.** La página tenía una lista de pacientes escrita en el JavaScript, sin motivo de consulta y sin notas. Ahora los pide a `GET /api/pacientes`. Así la página usa los mismos datos que los tests y la evaluación.
-- **El servidor recibe un `FormularioPaciente`.** Antes recibía un modelo propio con los signos vitales. Con el formulario compartido, el servidor valida el pedido con las mismas reglas que el resto del código: por ejemplo, rechaza un motivo de consulta vacío.
+- **Los pacientes salen de `data/pacientes.json`.** La página los pide a `GET /api/pacientes`, así usa los mismos datos que los tests y la evaluación.
+- **El servidor recibe un `FormularioPaciente`.** Con el formulario compartido, el servidor valida el pedido con las mismas reglas que el resto del código: por ejemplo, rechaza un motivo de consulta vacío.
 - **El motivo de consulta se puede editar en el mostrador.** Llega prellenado, igual que los signos vitales. Así se puede probar en vivo cómo cambian los antecedentes con otro motivo.
 - **Un solo pedido devuelve triaje, diagnóstico y antecedentes.** La búsqueda necesita los diagnósticos que predice el modelo, así que las tres cosas se calculan juntas en el servidor.
 - **El índice de notas y el reranker se cargan una vez, al arrancar el servidor.** Calcular el embedding de las 126 notas y cargar el reranker tarda unos segundos. Hacerlo en cada pedido haría lenta la página.
@@ -349,9 +334,9 @@ La página no solo muestra el resultado: muestra qué hizo el sistema para llega
 - **Todo lo secundario está plegado.** Cada paso muestra su resultado en una línea, y el detalle se abre con un clic. La página tiene mucha información; plegada, la vista inicial sigue siendo simple.
 - **Se mide el tiempo de cada paso en el servidor** con `time.perf_counter()`, solo alrededor de la llamada que hace el trabajo. La búsqueda tarda cientos de milisegundos porque calcula embeddings con Ollama, y el reranker de 0,1 a 0,5 s; los modelos, pocos milisegundos.
 - **La sala de espera se mantuvo.** Ordenar a los pacientes por el riesgo que da el modelo es la forma más directa de ver qué hace el triaje.
-- **Se puede atender a cualquier paciente, en cualquier orden.** Antes había que llamarlos en orden. Ahora el mostrador lista los pacientes con el caso que muestra cada uno, así se puede ir directo al caso grave o al que no tiene antecedentes.
+- **Se puede atender a cualquier paciente, en cualquier orden.** El mostrador lista los pacientes con el caso que muestra cada uno, así se puede ir directo al caso grave o al que no tiene antecedentes.
 - **El formulario marca los problemas mientras se escribe.** Un dato vacío dice que el modelo lo va a estimar; uno fuera de rango se pone en rojo con un aviso. Los rangos los manda el servidor desde la configuración de los dos modelos, así no hay dos copias. Cada dato que usa un solo modelo lo dice al lado: "solo triaje" (glucemia y peso) o "solo diagnóstico" (frecuencia respiratoria). La página igual confía en el servidor: el paso 1 muestra lo que informaron los modelos, no lo que calculó el navegador.
-- **Explicación exacta de cada predicción.** Los dos modelos son una regresión logística sobre columnas que dependen de un solo dato. En el diagnóstico, cada dato es una columna (imputada y escalada); en el triaje, un dato puede dar varias (las 4 de su spline, o las 4 de las categorías del Glasgow). El puntaje de la regresión (logit) es una suma: el intercepto más coeficiente × columna escalada. El aporte de un dato es la suma de los términos de sus columnas, y la suma de los aportes da exactamente el puntaje del modelo; no es una aproximación como SHAP o LIME. El código está en `src/tp_mod6/modelo/explicacion.py`: `grupos()` sabe qué columnas salen de cada dato (en el triaje, por `output_indices_` del `ColumnTransformer`) y `explicar()` usa los pasos del propio pipeline para transformar y escalar. Un test comprueba con los 9 pacientes y con 60 pacientes de la prueba que los aportes reconstruyen la probabilidad que da el modelo. La página muestra una barra por dato. La página muestra los 6 aportes más grandes y la cuenta completa debajo.
+- **Explicación exacta de cada predicción.** Los dos modelos son una regresión logística sobre columnas que dependen de un solo dato. En el diagnóstico, cada dato es una columna (imputada y escalada); en el triaje, un dato puede dar varias (las 4 de su spline, o las 4 de las categorías del Glasgow). El puntaje de la regresión (logit) es una suma: el intercepto más coeficiente × columna escalada. El aporte de un dato es la suma de los términos de sus columnas, y la suma de los aportes da exactamente el puntaje del modelo; no es una aproximación como SHAP o LIME. El código está en `src/tp_mod6/modelo/explicacion.py`: `grupos()` sabe qué columnas salen de cada dato (en el triaje, por `output_indices_` del `ColumnTransformer`) y `explicar()` usa los pasos del propio pipeline para transformar y escalar. Un test comprueba con los 9 pacientes y con 60 pacientes de la prueba que los aportes reconstruyen la probabilidad que da el modelo. La página muestra una barra por cada uno de los 6 aportes más grandes y la cuenta completa debajo.
 - **En el diagnóstico se explica la clase más probable.** El modelo multinomial tiene un puntaje por clase, y la probabilidad sale de compararlos (softmax). Se explica el puntaje de la clase que ganó, que es la pregunta natural: ¿por qué neumonía?
 - **Se muestran todas las notas del paciente, también las descartadas.** Ver solo las notas que quedaron no deja ver si la búsqueda filtra bien. Con todas las notas, ordenadas por puntaje, con la línea del puntaje mínimo y las descartadas en gris, se ve qué separa la búsqueda y con qué margen. `puntuar_historial()` (`busqueda.py`) repite la búsqueda sin límite de notas ni puntaje mínimo para conocer el puntaje de todas, y marca cuáles fueron candidatas y cuáles quedaron como antecedente. Una nota puede quedar arriba de la línea y descartada, si no estuvo entre las 4 más parecidas de ninguna búsqueda (pasa en P003); la página lo dice.
 - **El reranker es un paso aparte, el 6.** Muestra cada nota que revisó, de mayor a menor puntaje del reranker, con una barra, la línea del umbral, su puntaje de embeddings y si quedó o se descartó. Debajo, las candidatas que pasaron directo y qué búsqueda las encontró. Así se ve qué negativos difíciles sacó: en P001, la fisura costal (N051) saca 0,54 de embeddings, casi lo mismo que la nota relevante N001 (0,55), y 0,07 de reranker. El paso 5 muestra las candidatas; los antecedentes son el resultado del paso 6.
@@ -366,14 +351,12 @@ Cada endpoint declara su pedido y su respuesta con modelos de Pydantic, y FastAP
 
 - **Los tipos del dominio van en su módulo.** `PrediccionRiesgo` y `PrediccionDiagnostico` en `contratos.py`; `Explicacion` y `FichaModelo` en `modelo/`; `Consulta`, `NotaPuntuada` y `ResultadoModo` (con los resultados sin y con reranker) en `rag/`. En `demo/server.py` quedan solo los tipos que arman la respuesta de la página (`Resultado`, `Sistema`, `PacienteDemo`).
 - **La respuesta reusa los tipos existentes** en vez de copiarlos a diccionarios: los antecedentes son `NotaRecuperada` y cada nota trae su `Nota` completa. La página traduce los valores de `Diagnostico` a nombres con la tabla que manda `GET /api/sistema`.
-- **`predecir_riesgo()` devuelve un `PrediccionRiesgo`.** Antes devolvía un diccionario, y quien lo leía tenía que suponer el tipo de cada valor (el benchmark usaba `cast`). Ahora Pyrefly revisa cada lectura.
-- **Los predictores reciben `SignosVitales`, no un diccionario.** Antes recibían un `dict[str, object]`: aceptaban claves amigables o nombres de columna, y una clave mal escrita se tomaba como dato faltante sin avisar. Con `SignosVitales`, Pyrefly marca un nombre mal escrito o un valor de otro tipo en quien llama. Adentro, cada predictor lee los valores con `SignosVitales.valores()` y los pasa a columnas del modelo con `UI_TO_MODEL`, sin pasar por un diccionario sin tipo. Se borró `FormularioPaciente.datos_modelo()`.
-- **Cada dato fuera de rango es un `DatoFueraDeRango`, no un texto.** Antes era un texto como `"temperatura=65.0 (rango 25-45)"`, y la página lo cortaba en el `=` para saber el campo. Ahora trae `campo`, `valor`, `minimo` y `maximo`: la página los lee directo y el benchmark compara `campo == "temperatura"`. Lo que ve el usuario no cambió.
-- **Los archivos de métricas tienen un esquema de Pydantic.** `MetricasTriaje` (en `modelo/train.py`) describe `artefactos/metrics.json` y `MetricasDiagnostico` (en `modelo/diagnostico/train.py`) describe `artefactos/diagnostico_metrics.json`. El entrenamiento arma el modelo y lo escribe con `model_dump_json`; las fichas, el benchmark y los tests lo leen con `model_validate_json`. Antes se escribían y leían diccionarios, y quien leía tenía que acordarse de cada clave (las fichas usaban `dict[str, Any]` y el entrenamiento del diagnóstico, un `cast`). El esquema vive junto a quien escribe el archivo. Cambiaron algunas claves: `umbral_0.5` pasó a `umbral_05`, porque un nombre con punto no puede ser un campo; la comparación con HistGradientBoosting es directamente sus métricas, porque solo tiene un umbral; y el reporte por clase de scikit-learn se reemplazó por `por_clase`, con precisión, recall, f1 y cantidad de cada `Diagnostico`. Los valores son los mismos.
-- **Los archivos de meta también tienen esquema.** `MetaTriaje` describe `artefactos/modelo_meta.json` y `MetaDiagnostico`, `artefactos/diagnostico_meta.json`. `_cargar_modelo()` del triaje devuelve un `MetaTriaje`, así que leer los umbrales de las bandas lo revisa Pyrefly. Los umbrales pasaron a ser campos, `umbral_amarillo` y `umbral_rojo`: antes estaban en `bandas._umbral_rojo`, y Pydantic no acepta campos que empiezan con guion bajo. Se borraron las copias en texto de las bandas y `umbral_decision`, que repetía el umbral rojo. `MetaTriaje` rechaza un umbral amarillo que no quede debajo del rojo. El diagnóstico no lee su archivo de meta al predecir, así que su `_cargar_modelo()` ya no lo abre; el archivo queda como documentación de cómo se generaron los datos.
-- **`explicar()` recibe un `Pipeline` de scikit-learn y una clase precisa.** Antes recibía `Any` y `object`. Ahora `modelo` es `Pipeline` y `clase` es `Literal[1] | Diagnostico`: 1 en el triaje y un `Diagnostico` en el modelo de diagnóstico. scikit-learn casi no tiene tipos, así que lo que devuelve sin tipo se anota en el lugar donde se usa: `joblib.load()` se anota como `Pipeline` en `_cargar_modelo()`, y los pasos del pipeline como `SimpleImputer` y `LogisticRegression` al sacarlos de `named_steps`. `grupos()` distingue las dos formas de pipeline con `isinstance` sobre el primer paso (`ColumnTransformer` o `SimpleImputer`). Donde scikit-learn declara "arreglo o matriz dispersa" se usa `np.asarray`.
-- **Los renglones del benchmark son un modelo, `Fila`.** `correr()` devolvía `list[dict[str, object]]` y el reporte leía cada clave sin saber su tipo. Ahora devuelve `list[Fila]`, y `resultado` solo puede ser `"PASS"` o `"FAIL"`.
+- **Los predictores reciben `SignosVitales` y devuelven modelos de Pydantic.** `predecir_riesgo()` devuelve un `PrediccionRiesgo` y `predecir_diagnostico()` un `PrediccionDiagnostico`. Pyrefly marca en quien llama un nombre de campo mal escrito o un valor de otro tipo. Adentro, cada predictor lee los valores con `SignosVitales.valores()` y los pasa a columnas del modelo con `UI_TO_MODEL`.
+- **Cada dato fuera de rango es un `DatoFueraDeRango`**, con `campo`, `valor`, `minimo` y `maximo`. La página y el benchmark leen los campos directo, sin interpretar un texto.
 - **El nombre de un signo vital es un tipo, `CampoVital`.** Es un `Literal` con los 11 nombres. Lo usan `features_faltantes`, `DatoFueraDeRango.campo`, `Aporte.campo`, los mapas `UI_TO_MODEL` y los rangos que manda `GET /api/sistema`. Un test comprueba que `CampoVital` y los campos de `SignosVitales` son los mismos.
+- **Los archivos de `artefactos/` tienen un esquema de Pydantic.** `MetricasTriaje` y `MetaTriaje` (en `modelo/train.py`) describen `metrics.json` y `modelo_meta.json`; `MetricasDiagnostico` y `MetaDiagnostico` (en `modelo/diagnostico/train.py`), los del diagnóstico. El entrenamiento los escribe con `model_dump_json` y las fichas, el benchmark, el predictor y los tests los leen con `model_validate_json`. El esquema vive junto a quien escribe el archivo. `MetaTriaje` guarda los umbrales `umbral_amarillo` y `umbral_rojo`, y rechaza un umbral amarillo que no quede debajo del rojo.
+- **scikit-learn casi no tiene tipos.** Lo que devuelve sin tipo se anota donde se usa: `joblib.load()` como `Pipeline`, y los pasos del pipeline como `SimpleImputer` y `LogisticRegression` al sacarlos de `named_steps`. `explicar()` recibe un `Pipeline` y `clase: Literal[1] | Diagnostico` (1 en el triaje, un `Diagnostico` en el diagnóstico).
+- **Los renglones del benchmark de los modelos son un modelo, `Fila`**, y `resultado` solo puede ser `"PASS"` o `"FAIL"`.
 
 ## 11. Agente
 
@@ -459,7 +442,7 @@ La primera versión pedía "una oración con lo que dice la nota, sin agregar in
 - **Modelos.** La banda, la probabilidad, el puntaje, la prioridad y las 4 probabilidades del resumen son las de los modelos.
 - **Faltantes.** Los datos sin cargar y fuera de rango del resumen son los del formulario, y "sin antecedentes" coincide con las citas.
 
-Lo que falla se agrega a "Información faltante", así el médico lo ve. Antes, si fallaban las citas, el grafo volvía a `antecedentes` para que el LLM reescribiera la síntesis. Con las citas puestas por el código ese error ya no puede pasar, así que la vuelta se borró. Los tests prueban cada chequeo con juicios armados a mano y un LLM falso (`tests/test_agente.py`).
+Lo que falla se agrega a "Información faltante", así el médico lo ve. El grafo no vuelve atrás para que el LLM corrija: como las citas las pone el código, no hay una síntesis mal citada que reescribir. Los tests prueban cada chequeo con juicios armados a mano y un LLM falso (`tests/test_agente.py`).
 
 ### 11.5 La pausa para pedir datos
 
@@ -477,13 +460,13 @@ La consigna recomienda LangChain, LangGraph y DeepAgents.
 |---|---|
 | **LangGraph** | Orquesta el flujo: el grafo de 6 nodos (`StateGraph`), el estado de la consulta (`EstadoConsulta`, un modelo de Pydantic), la pausa con `interrupt()` y el checkpointer que guarda el estado de cada consulta para retomarla (`InMemorySaver`, una consulta por `thread_id`). |
 | **LangChain** | Integra el LLM y las herramientas: `ChatOllama` conecta con Qwen3 en Ollama, `create_agent` arma el ciclo en que el LLM llama a la herramienta y lee lo que devuelve, `tool` convierte la función de búsqueda en una herramienta y `with_structured_output` hace que el juicio de cada nota vuelva como un `JuicioLLM`. En el RAG, `OllamaEmbeddings` y `InMemoryVectorStore` (sección 5). En el benchmark, `ChatOpenAI` conecta con el juez. |
-| **DeepAgents** | No se usa. Sirve para agentes que planifican tareas largas, escriben archivos y lanzan subagentes. Este agente tiene un flujo fijo y dos decisiones abiertas (qué buscar y qué nota sirve), así que un plan de tareas o un sistema de archivos no agregan nada y harían más difícil garantizar los pasos que pide la consigna. Está en las dependencias porque se agregó al empezar. |
+| **DeepAgents** | No se usa. Sirve para agentes que planifican tareas largas, escriben archivos y lanzan subagentes. Este agente tiene un flujo fijo y dos decisiones abiertas (qué buscar y qué nota sirve), así que un plan de tareas o un sistema de archivos no agregan nada y harían más difícil garantizar los pasos que pide la consigna. |
 
 ### 11.7 La página
 
 El paso 7 de "Detrás de escena" muestra el resumen, con la etiqueta Agente.
 
-- **Los pasos 1 a 6 aparecen enseguida y el 7 después.** Al confirmar, la página pide `POST /api/predecir` como antes y, apenas llega, `POST /api/agente`. El agente tarda de 7 a 45 segundos, casi todo el LLM; mientras tanto el paso 7 muestra una ruedita y los segundos que van. Se mantuvo `/api/predecir` en vez de juntar todo en un pedido, porque si no la página quedaría en blanco medio minuto, y los pasos 1 a 6 muestran el detalle de la búsqueda (todas las notas con su puntaje) que el agente no necesita.
+- **Los pasos 1 a 6 aparecen enseguida y el 7 después.** Al confirmar, la página pide `POST /api/predecir` y, apenas llega, `POST /api/agente`. El agente tarda de 7 a 50 segundos, casi todo el LLM; mientras tanto el paso 7 muestra una ruedita y los segundos que van. Se mantuvo `/api/predecir` en vez de juntar todo en un pedido, porque si no la página quedaría en blanco medio minuto, y los pasos 1 a 6 muestran el detalle de la búsqueda (todas las notas con su puntaje) que el agente no necesita.
 - **Las 4 secciones tienen un color cada una**: gris lo declarado, violeta los modelos (el mismo de las etiquetas Modelo ML), azul los antecedentes (el del RAG) y amarillo lo que falta. Cada sección dice de dónde sale: "copiado del formulario", "copiado de los modelos", "una oración del LLM por nota que sirve · citas y lista de notas puestas por el código".
 - **Cada cita es un botón** que abre la nota citada debajo de la síntesis, con su texto completo.
 - **"Qué decidió el agente"** lista cada búsqueda que eligió el LLM, qué volvió y qué descartó el reranker. **"Notas que el LLM juzgó que no sirven"** muestra, plegada, cada nota devuelta que el LLM marcó "no sirve" (o que quedó sin juzgar), con su razón y su texto. **"Verificación"** muestra cada chequeo.
@@ -544,7 +527,7 @@ Resumen de las secciones 5, 6 y 8, como pide la consigna.
 - **Citó todas las relevantes que recibió**: cada nota relevante que devolvió alguna búsqueda está citada.
 - **Juicio de cada nota**: de las notas relevantes que recibió el agente, cuántas marcó "sirve"; de las irrelevantes, cuántas marcó "no sirve"; y cada desacuerdo con la razón que dio el LLM.
 - **La respuesta se apoya en la evidencia**: lo juzga `gpt-6.1-terra` con la rúbrica de `juez.py` (el prompt completo está en benchmark_agente.md). Separa la síntesis en afirmaciones y marca cada una como respaldada o no por las notas citadas. Sin `OPENAI_API_KEY`, el benchmark corre igual y marca al juez como no ejecutado.
-- **Revisión manual**: benchmark_agente.md muestra una evaluación del juez completa (P009), con un lugar para el veredicto del revisor humano.
+- **Revisión manual**: benchmark_agente.md muestra una evaluación del juez completa (P009) y el veredicto del revisor humano: todas las afirmaciones están respaldadas y coincide con el juez.
 
 **Resultados.** Pasan los 6 casos. El juez da PASA en los 3 que evalúa (P009, P008 y P001): todas las afirmaciones están respaldadas por las notas citadas. El LLM juzgó bien las 15 notas que recibió en las 5 corridas: 11 de 11 relevantes marcadas "sirve" y 4 de 4 irrelevantes marcadas "no sirve".
 
@@ -558,12 +541,10 @@ Resumen de las secciones 5, 6 y 8, como pide la consigna.
 - **El agente nunca hace búsquedas propias.** En los 5 casos hizo exactamente las búsquedas que pide la instrucción (motivo y enfermedades) y ninguna más. Por eso no recupera las notas que la búsqueda tampoco encuentra: la disfagia con aspiración (N044, descartada por el reranker) y el deterioro cognitivo (N047) de P009.
 - **Latencia.** De 7 a 42 segundos por consulta, contra 15 a 29 con la síntesis libre. El nodo antecedentes ahora tarda de 7 a 17 segundos, porque el LLM ya no escribe la síntesis, pero se suma el nodo juzgar: unos 6 a 8 segundos por nota, 17 segundos con las 3 notas de P009 y 24 a 25 con las 4 de P001. P001 pasó de 24 a 35 segundos; P009 quedó igual (28 a 26); P008 bajó de 15 a 7, porque no hay notas que juzgar. Las llamadas van una detrás de otra; Ollama puede atender varias en paralelo (`OLLAMA_NUM_PARALLEL`), pero con 16 GB no se probó. Cada búsqueda tarda de 2 a 8 segundos, contra 0,6 en la demo: Ollama no mantiene cargados a la vez Qwen3 8B y el modelo de embeddings, y cambia de uno a otro. Los modelos de ML tardan menos de 0,2 segundos, y redactar y verificar menos de 15 milisegundos.
 
-## 15. Pendientes
+## 15. Limitaciones
 
-El formulario del paciente (sección 7), los pacientes, notas y casos de prueba (sección 8), la página de demostración (secciones 9 y 10) la evaluación de las tres variantes de búsqueda (sección 6.1), el reranker con su evaluación (sección 6.2), el agente (sección 11) y su benchmark (sección 14) ya están hechos.
-
-| Tema | Qué falta | Quién |
-|---|---|---|
-| Agente | Revisión manual de la evaluación del juez: completar el veredicto del revisor en [benchmark_agente.md](benchmark_agente.md#revisión-manual-de-una-evaluación-del-juez). | Los dos |
-| Ajustes | Elegir el texto de búsqueda de cada diagnóstico y el `puntaje_minimo` con los casos de prueba de la sección 8. Los 4 negativos difíciles que trae la búsqueda por diagnóstico (N050, N059, N076, N121) siguen pasando: el reranker no los revisa (sección 6.2). | Responsable del RAG |
-| Evaluación | Evaluar el resumen con `ragas` (sección 6), o dejar el LLM como evaluador del benchmark del agente (sección 14), que ya mide si la síntesis se apoya en las notas. Probar la búsqueda con casos que no se usaron para elegir el puntaje mínimo ni el umbral del reranker, sobre todo antecedentes relevantes que solo encuentre el motivo de consulta: hoy solo P007 los tiene (sección 6.2). | Responsable del RAG |
+- **Pocos casos, y conocidos.** Los 9 pacientes y sus notas son inventados. El puntaje mínimo, el umbral del reranker, el texto de búsqueda de cada diagnóstico y las instrucciones del LLM se eligieron mirando estos mismos casos. Las únicas notas relevantes que dependen del reranker son las dos de P007 (sección 6.2): no se probó con casos nuevos.
+- **Cuatro negativos difíciles pasan la búsqueda.** N050, N059, N076 y N121 los trae la búsqueda por diagnóstico, que el reranker no revisa (sección 6.2). En el agente, el juicio por nota los descarta, pero la búsqueda sola los devuelve.
+- **Notas relevantes que no se recuperan.** N012 y N047 no llegan a ser candidatas, y el reranker descarta N044 (sección 6.2). El agente no hace búsquedas propias que las recuperen (sección 14).
+- **La razón del juicio no se verifica.** El veredicto de cada nota se compara con las notas marcadas a mano, pero la razón que da el LLM puede ser falsa (sección 14).
+- **Datos de los modelos.** El modelo de triaje se entrenó con pacientes de terapia intensiva y el de diagnóstico con datos sintéticos ([clasificadores.md](clasificadores.md)).

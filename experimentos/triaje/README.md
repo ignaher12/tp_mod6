@@ -305,7 +305,7 @@ En la prueba (53 muertes de mujeres, 48 de hombres), el final tiene recall en am
 0,679 en mujeres y 0,750 en hombres, y en rojo de 0,453 y 0,396. c17 daba 0,660 y 0,750, y 0,415 y
 0,458. Con tan pocas muertes, una muerte detectada mueve el recall 0,02: el orden entre sexos en
 rojo se invierte entre c17 y c18 en la prueba, pero en validación cruzada el final detecta menos
-mujeres con los dos umbrales. Conviene decirlo en el informe.
+mujeres con los dos umbrales. El informe lo reporta así.
 
 ## Cómo se llevó a `train.py`
 

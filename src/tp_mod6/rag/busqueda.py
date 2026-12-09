@@ -27,10 +27,10 @@ INSTRUCCION_BUSQUEDA = (
 )
 
 PUNTAJE_MINIMO = 0.35
-"""Puntaje desde el cual una nota cuenta como antecedente. Lo usan la demo y la evaluación.
+"""Puntaje desde el cual una nota cuenta como candidata. Lo usan la demo, la evaluación y el agente.
 
-Provisorio: en los casos de prueba, con k=4, las notas relevantes sacan >= 0,370 y las
-irrelevantes <= 0,330. Se revisa al diseñar el agente.
+Se eligió con el historial corto; con los negativos difíciles ningún valor separa relevantes de
+irrelevantes, y eso lo resuelve el reranker (docs/diseno.md, secciones 6.1 y 6.2).
 """
 
 type Fuente = Literal["motivo_consulta"] | Diagnostico

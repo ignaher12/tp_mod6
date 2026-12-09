@@ -1,16 +1,16 @@
 # Clasificadores de la preconsulta médica
 
 Documentación de la parte de Machine Learning del TP (Tema 1). Son **dos
-modelos independientes**, cada uno con una interfaz estable para que el agente
-(LangChain) los invoque como *tool* sin depender de scikit-learn.
+modelos independientes**, cada uno con una función que el agente llama desde su
+nodo `modelos` sin depender de scikit-learn.
 
 | Modelo | Función | Datos | Interfaz |
 |---|---|---|---|
-| **A · Triaje** | Riesgo de mortalidad → banda y prioridad de turno | **Real** (ICU PhysioNet 2012) | `predecir_riesgo(dict)` |
-| **B · Orientación diagnóstica** | Probabilidad de {Neumonía, Insuficiencia cardíaca, ACV, Ninguna} | **Sintético** (fundamentado en guías) | `predecir_diagnostico(dict)` |
+| **A · Triaje** | Riesgo de mortalidad → banda y prioridad de turno | **Real** (ICU PhysioNet 2012) | `predecir_riesgo(SignosVitales)` |
+| **B · Orientación diagnóstica** | Probabilidad de {Neumonía, Insuficiencia cardíaca, ACV, Ninguna} | **Sintético** (fundamentado en guías) | `predecir_diagnostico(SignosVitales)` |
 
-Ambos reciben el mismo diccionario de datos del paciente (claves amigables), por
-lo que el agente recolecta una sola vez y alimenta a los dos.
+Ambos reciben los mismos `SignosVitales` del formulario, así que el paciente
+carga sus datos una sola vez.
 
 ---
 
@@ -244,7 +244,7 @@ no un diagnóstico. Toda inferencia incluye esa nota.
 
 ---
 
-## Interfaces para el agente
+## Interfaces
 
 ```python
 from tp_mod6.contratos import SignosVitales
@@ -273,8 +273,8 @@ predecir_diagnostico(datos)
 # Calculados: .prediccion (Diagnostico.NEUMONIA), .confianza (0.92), .valido (True)
 ```
 
-`PrediccionDiagnostico` está definido en `src/tp_mod6/contratos.py`, el archivo de
-tipos que comparte con el RAG.
+`PrediccionRiesgo` y `PrediccionDiagnostico` están definidos en
+`src/tp_mod6/contratos.py`, el archivo de tipos que comparten los modelos, el RAG y el agente.
 
 Los dos reciben un `SignosVitales` (en `contratos.py`), con los campos `edad, sexo,
 frecuencia_cardiaca, temperatura, frecuencia_respiratoria, saturacion_o2,

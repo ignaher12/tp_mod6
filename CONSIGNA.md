@@ -17,3 +17,20 @@ El agente solicita los datos iniciales al paciente, ejecuta un clasificador para
 ## Extensión
 
 Explicar una predicción individual, comparar errores entre subgrupos, analizar fairness, cuando los datos lo permitan.
+
+## Requisitos
+
+- Implementación. Desarrollar en Python. Se recomienda LangChain para integrar el LLM, las herramientas y el recuperador, LangGraph para orquestar el flujo y manejar el estado, y DeepAgents cuando sus capacidades sean pertinentes. Indicar qué función cumple cada framework utilizado y justificar brevemente cualquier alternativa.
+
+- RAG. Documentar el corpus y la estrategia de recuperación. Identificar las fuentes que respaldan la respuesta y contemplar el caso en el que la evidencia sea insuficiente.
+
+- Datos y persistencia. Documentar la procedencia y el almacenamiento de los datos. Si se usa una base NoSQL, mostrar qué operación concreta resuelve, como guardar el estado de una conversación o consultar el catálogo.
+
+## Evaluación y validación
+
+Aplicar un mecanismo de validación a por lo menos cinco casos. Por ejemplo, armar un benchmark que incluya: un caso típico, un dato faltante, una búsqueda con evidencia insuficiente, una restricción incumplida y un caso adicional a elección. Para cada uno, registrar la entrada, el resultado esperado, la salida observada y el resultado de la validación.
+
+Se pueden utilizar verificaciones automáticas, métricas, una rúbrica manual, un LLM como evaluador (LLM-as-a-judge) o una combinación. Si se usa un LLM como evaluador, incluir el modelo y el prompt o la rúbrica, y revisar manualmente al menos una evaluación.
+Evaluar si el agente recuperó evidencia pertinente, si la respuesta se apoya en esa evidencia y si eligió la acción adecuada. Informar al menos un hallazgo concreto de la evaluación.
+
+Verificar que el resumen reproduzca el resultado del modelo de ML, cite notas del paciente correcto e indique qué datos faltan. Evaluar también el modelo de ML sobre datos de evaluación.

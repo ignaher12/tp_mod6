@@ -10,7 +10,7 @@ Requiere [uv](https://docs.astral.sh/uv/).
 uv sync
 ```
 
-El RAG calcula los embeddings en la computadora con [Ollama](https://ollama.com/). Instalarlo y descargar el modelo:
+El RAG calcula los embeddings en la computadora con [Ollama](https://ollama.com/). Instalarlo y descargar los modelos:
 
 ```bash
 ollama pull qwen3-embedding:4b
@@ -50,18 +50,19 @@ uv run python demo/server.py
 
 Caso exitoso: llamar al paciente #1 (Héctor, P001) y confirmar → banda
 **ROJO**, orientación **Neumonía** y los antecedentes N002, N004, N001 y N050.
-El paso "Reranker" muestra que descartó la fisura de costilla (N051).
+El paso "Reranker" muestra que descartó la fisura de costilla (N051). El paso 7
+muestra el resumen para el médico que arma el agente: cita N001, N002 y N004, y
+descarta la infección urinaria (N050) con su razón. Tarda de 7 a 50 segundos,
+porque el LLM corre en la computadora.
 Caso problemático: editar su temperatura a `65` → el sistema marca el valor
-fuera de rango (`valido=false`). Caso sin antecedentes: el paciente #8 (Tomás,
-P008). El paso 7 muestra el resumen para el médico que arma el agente: tarda de
-15 a 30 segundos, porque el LLM corre en la computadora. Con la temperatura en 65, el
-agente se detiene y pregunta el valor correcto. Más detalle en
+fuera de rango (`valido=false`) y el agente se detiene a preguntar el valor
+correcto. Caso sin antecedentes: el paciente #8 (Tomás, P008). Más detalle en
 [demo/README.md](demo/README.md).
 
 ## Tests y evaluación
 
 ```bash
-uv run pytest                               # 5 casos de validación + guardas del modelo
+uv run pytest                               # modelos, RAG, agente (con un LLM falso) y los 5 casos de validación
 uv run python -m tp_mod6.modelo.benchmark   # regenera docs/benchmark_resultados.md
 uv run python scripts/graficos_eval.py      # regenera los gráficos de docs/img/
 uv run python -m tp_mod6.rag.evaluacion     # búsqueda de antecedentes, sin y con reranker
@@ -85,9 +86,9 @@ Evaluación documentada en [docs/benchmark_resultados.md](docs/benchmark_resulta
 [docs/informe_modelo.md](docs/informe_modelo.md) y, la del agente, en
 [docs/benchmark_agente.md](docs/benchmark_agente.md).
 
-## Integración con el RAG
+## Uso desde el código
 
-El modelo expone interfaces estables en `src/tp_mod6/modelo/`:
+Los modelos y la búsqueda se pueden usar sin la demo:
 
 ```python
 from tp_mod6.modelo import predecir_diagnostico
@@ -117,36 +118,28 @@ médico que arma el agente (`src/tp_mod6/agente/`, ver
 
 ## Organización
 
-| Carpeta | Contenido | Responsable |
-|---|---|---|
-| `src/tp_mod6/modelo/` | Modelo de predicción (`predecir()`) | Modelo |
-| `src/tp_mod6/rag/` | Búsqueda de antecedentes (`buscar_antecedentes()`) | RAG |
-| `src/tp_mod6/agente/` | Agente: grafo de LangGraph que arma el resumen | Ambos |
-| `data/` | Datos simulados compartidos (pacientes, notas clínicas) | Ambos |
-| `artefactos/` | Modelo entrenado, índices. No se sube a git | Cada uno localmente |
-
-Cada parte se desarrolla en su propia rama (`modelo` y `rag`) y se integra en `main` con un pull request.
-
-## Dependencias
-
-- Agregar paquetes con `uv add <paquete>` y avisar al resto del equipo: el comando modifica `pyproject.toml` y `uv.lock`.
-- Si al integrar hay conflicto en `uv.lock`, no editarlo a mano. Resolver primero `pyproject.toml`, quedarse con cualquiera de las dos versiones de `uv.lock` y regenerarlo:
-
-  ```bash
-  git checkout --theirs uv.lock
-  uv lock
-  git add uv.lock
-  ```
+| Carpeta | Contenido |
+|---|---|
+| `src/tp_mod6/contratos.py` | Tipos compartidos: formulario, signos vitales, diagnósticos y salida de los modelos |
+| `src/tp_mod6/modelo/` | Modelos de triaje y de diagnóstico (`predecir()`) |
+| `src/tp_mod6/rag/` | Búsqueda de antecedentes (`buscar_antecedentes()`) y su evaluación |
+| `src/tp_mod6/agente/` | Agente: grafo de LangGraph que arma el resumen, y su benchmark |
+| `demo/` | Servidor FastAPI y página de la sala de triaje |
+| `data/` | Pacientes, notas clínicas y casos de prueba inventados; dataset sintético de diagnóstico |
+| `docs/` | Diseño, informe de los modelos y resultados de los benchmarks |
+| `experimentos/triaje/` | Experimentos con validación cruzada que llevaron al modelo de triaje final |
+| `tests/` | Tests (`uv run pytest`) |
+| `artefactos/` | Modelos entrenados y métricas. Se regeneran; no se suben a git |
 
 ## Tipos
 
 - **En ejecución:** los datos que entran al sistema (formulario del paciente, notas clínicas, salida del modelo) se definen como modelos de [Pydantic](https://docs.pydantic.dev/). Pydantic rechaza los datos con campos faltantes o de tipo incorrecto.
 - **Estáticos:** todo el código lleva anotaciones de tipo y se revisa con [Pyrefly](https://pyrefly.org/) en modo estricto. Toda función tiene que declarar el tipo de cada parámetro y del valor que devuelve.
 
-Antes de subir cambios, correr:
+Para revisar los tipos:
 
 ```bash
 uv run pyrefly check
 ```
 
-Tiene que terminar con `0 errors`. Para ver los errores en el editor, instalar la extensión de Pyrefly (VS Code y Cursor).
+Termina con `0 errors`.
