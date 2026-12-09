@@ -18,8 +18,10 @@ from pydantic import BaseModel
 
 from tp_mod6.rag.busqueda import Nota
 
+load_dotenv()
+
 JUEZ_MODELO = os.environ.get("JUEZ_MODELO", "gpt-6.1-terra")
-"""El modelo de OpenAI que evalúa. Se puede cambiar con la variable de entorno JUEZ_MODELO."""
+"""El modelo de OpenAI que evalúa. Se puede cambiar con JUEZ_MODELO, en el entorno o en `.env`."""
 
 JUEZ_NO_EJECUTADO = "no ejecutado (falta OPENAI_API_KEY)"
 
@@ -67,7 +69,6 @@ class VeredictoJuez(BaseModel):
 
 
 def juez_disponible() -> bool:
-    load_dotenv()
     return bool(os.environ.get("OPENAI_API_KEY"))
 
 

@@ -71,12 +71,16 @@ uv run python -m tp_mod6.agente.benchmark   # benchmark del agente: regenera doc
 
 El benchmark del agente corre el agente completo sobre 6 casos (unos 3 minutos) y
 necesita Ollama con `qwen3-embedding:4b` y `qwen3:8b`. Usa un modelo de OpenAI como
-juez (`gpt-6.1-terra`; se cambia con la variable `JUEZ_MODELO`). Para el juez, crear
-un archivo `.env` en la raíz con la clave (está en `.gitignore`, nunca se sube):
+juez (`gpt-6.1-terra`). Para el juez, copiar [`.env.example`](.env.example) a `.env`
+y completar `OPENAI_API_KEY` (`.env` está en `.gitignore`, nunca se sube):
 
 ```bash
-OPENAI_API_KEY=...
+cp .env.example .env
 ```
+
+`.env.example` documenta las dos variables: `OPENAI_API_KEY` y, opcional,
+`JUEZ_MODELO` para usar otro modelo de OpenAI como juez. La demo, la evaluación del
+RAG y los tests no necesitan ninguna variable de entorno.
 
 Sin la clave, el benchmark corre igual todos los chequeos automáticos y marca al
 juez como "no ejecutado (falta OPENAI_API_KEY)". Las notas que se mandan al juez son
