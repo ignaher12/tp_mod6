@@ -16,7 +16,7 @@ El último paso es el resumen para el médico, que arma el agente
 
 Hace falta:
 
-- Los dos modelos entrenados en `artefactos/` (ver `docs/clasificadores.md`).
+- Los dos modelos entrenados en `artefactos/`. Ya vienen en el repo; para volver a entrenarlos, ver `docs/clasificadores.md`.
 - Ollama corriendo, con el modelo de embeddings y el LLM del agente descargados:
 
 ```bash

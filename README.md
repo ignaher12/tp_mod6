@@ -22,12 +22,20 @@ instalarlo aparte: la primera vez que corre la demo, la evaluación o los tests,
 descarga solo de Hugging Face (1,2 GB, queda en `~/.cache/huggingface`). Corre en la
 GPU de Apple (MPS) si está, y si no en el procesador.
 
-## Puesta en marcha
+## Modelos entrenados
+
+Los modelos entrenados y sus métricas están en `artefactos/`, en git: la demo, la
+evaluación y los benchmarks funcionan sin entrenar nada.
+
+Para volver a entrenarlos (opcional):
 
 1. **Datos del modelo de triaje:** descargar el dataset de Kaggle
    [`death-classification-icu`](https://www.kaggle.com/datasets/fdemoribajolin/death-classification-icu)
-   y descomprimir `X_train_2025.csv` e `y_train_2025.csv` en `data/raw/`.
-2. **Entrenar los modelos** (se guardan en `artefactos/`, fuera de git):
+   y descomprimir `X_train_2025.csv` e `y_train_2025.csv` en `data/raw/`. No está en
+   git porque no se redistribuye. También lo necesitan `scripts/graficos_eval.py`, los
+   experimentos de `experimentos/triaje/` y el test `tests/test_explicacion.py`, que
+   comprueba la explicación con 60 pacientes de la prueba.
+2. **Entrenar los modelos** (sobrescriben los archivos de `artefactos/`):
 
    ```bash
    uv run python -m tp_mod6.modelo.train                 # triaje (riesgo de mortalidad)
@@ -133,7 +141,7 @@ médico que arma el agente (`src/tp_mod6/agente/`, ver
 | `docs/` | Diseño, informe de los modelos y resultados de los benchmarks |
 | `experimentos/triaje/` | Experimentos con validación cruzada que llevaron al modelo de triaje final |
 | `tests/` | Tests (`uv run pytest`) |
-| `artefactos/` | Modelos entrenados y métricas. Se regeneran; no se suben a git |
+| `artefactos/` | Modelos entrenados, sus métricas y el resultado completo del benchmark del agente |
 
 ## Tipos
 

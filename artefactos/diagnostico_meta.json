@@ -1,0 +1,229 @@
+{
+  "tipo": "SINTETICO - orientacion diagnostica (POC academico)",
+  "model_features": [
+    "Age",
+    "Gender",
+    "HR",
+    "Temp",
+    "RespRate",
+    "SaO2",
+    "NISysABP",
+    "NIDiasABP",
+    "GCS"
+  ],
+  "ui_to_model": {
+    "edad": "Age",
+    "sexo": "Gender",
+    "frecuencia_cardiaca": "HR",
+    "temperatura": "Temp",
+    "frecuencia_respiratoria": "RespRate",
+    "saturacion_o2": "SaO2",
+    "presion_sistolica": "NISysABP",
+    "presion_diastolica": "NIDiasABP",
+    "glasgow": "GCS"
+  },
+  "clases": [
+    "ninguna",
+    "neumonia",
+    "insuficiencia_cardiaca",
+    "acv"
+  ],
+  "clase_a_etiqueta": {
+    "neumonia": "Neumonía",
+    "insuficiencia_cardiaca": "Insuficiencia cardíaca",
+    "acv": "Accidente cerebrovascular (ACV)",
+    "ninguna": "Ninguna de las anteriores"
+  },
+  "rangos": {
+    "Age": [
+      0.0,
+      120.0
+    ],
+    "Gender": [
+      0.0,
+      1.0
+    ],
+    "HR": [
+      20.0,
+      300.0
+    ],
+    "Temp": [
+      25.0,
+      45.0
+    ],
+    "RespRate": [
+      3.0,
+      80.0
+    ],
+    "SaO2": [
+      40.0,
+      100.0
+    ],
+    "NISysABP": [
+      40.0,
+      300.0
+    ],
+    "NIDiasABP": [
+      20.0,
+      200.0
+    ],
+    "GCS": [
+      3.0,
+      15.0
+    ]
+  },
+  "proporciones": {
+    "ninguna": 0.4,
+    "neumonia": 0.25,
+    "acv": 0.2,
+    "insuficiencia_cardiaca": 0.15
+  },
+  "distribuciones": {
+    "ninguna": {
+      "Age": [
+        45.0,
+        20.0
+      ],
+      "HR": [
+        78.0,
+        14.0
+      ],
+      "Temp": [
+        36.8,
+        0.5
+      ],
+      "RespRate": [
+        16.0,
+        3.0
+      ],
+      "SaO2": [
+        97.5,
+        1.8
+      ],
+      "NISysABP": [
+        124.0,
+        16.0
+      ],
+      "NIDiasABP": [
+        78.0,
+        10.0
+      ],
+      "GCS": [
+        15.0,
+        0.3
+      ]
+    },
+    "neumonia": {
+      "Age": [
+        60.0,
+        18.0
+      ],
+      "HR": [
+        100.0,
+        18.0
+      ],
+      "Temp": [
+        38.2,
+        1.1
+      ],
+      "RespRate": [
+        26.0,
+        7.0
+      ],
+      "SaO2": [
+        91.0,
+        5.0
+      ],
+      "NISysABP": [
+        118.0,
+        20.0
+      ],
+      "NIDiasABP": [
+        72.0,
+        14.0
+      ],
+      "GCS": [
+        14.4,
+        1.0
+      ]
+    },
+    "acv": {
+      "Age": [
+        67.0,
+        14.0
+      ],
+      "HR": [
+        84.0,
+        16.0
+      ],
+      "Temp": [
+        37.1,
+        0.7
+      ],
+      "RespRate": [
+        19.0,
+        5.0
+      ],
+      "SaO2": [
+        95.0,
+        3.5
+      ],
+      "NISysABP": [
+        165.0,
+        28.0
+      ],
+      "NIDiasABP": [
+        96.0,
+        18.0
+      ],
+      "GCS": [
+        12.5,
+        2.8
+      ]
+    },
+    "insuficiencia_cardiaca": {
+      "Age": [
+        70.0,
+        12.0
+      ],
+      "HR": [
+        95.0,
+        18.0
+      ],
+      "Temp": [
+        36.8,
+        0.5
+      ],
+      "RespRate": [
+        24.0,
+        6.0
+      ],
+      "SaO2": [
+        92.0,
+        4.0
+      ],
+      "NISysABP": [
+        132.0,
+        26.0
+      ],
+      "NIDiasABP": [
+        82.0,
+        15.0
+      ],
+      "GCS": [
+        14.8,
+        0.6
+      ]
+    }
+  },
+  "missing_rate": {
+    "RespRate": 0.15,
+    "SaO2": 0.12
+  },
+  "referencias": {
+    "NEWS2": "Royal College of Physicians, National Early Warning Score 2 (2017)",
+    "CURB-65": "British Thoracic Society / NICE QS110; IDSA-ATS 2019 (AAFP)",
+    "ACV": "AHA/ASA 2019 Guideline, Early Management of Acute Ischemic Stroke",
+    "insuficiencia_cardiaca": "ESC 2021 Guidelines for acute and chronic heart failure"
+  }
+}

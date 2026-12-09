@@ -35,7 +35,7 @@ Todas las historias clínicas son inventadas.
 | Tipos compartidos | `src/tp_mod6/contratos.py` |
 
 - **Por qué un archivo de tipos compartido:** las partes se comunican a través de datos (el formulario, el diagnóstico, las notas). Si ese formato se define una sola vez y todas lo importan, cualquier diferencia aparece como error apenas se corre el código o se revisan los tipos.
-- **Datos:** los datos inventados van en `data/`. Los modelos entrenados y otros archivos que se pueden regenerar van en `artefactos/`, que no se sube a git.
+- **Datos:** los datos inventados van en `data/`. Los modelos entrenados, sus métricas y otros archivos que se generan con un comando van en `artefactos/`. Están en git para que la demo funcione sin entrenar.
 
 ## 3. Entorno y herramientas
 
@@ -486,7 +486,7 @@ El paso 7 de "Detrás de escena" muestra el resumen, con la etiqueta Agente.
 |---|---|---|
 | Signos vitales y mortalidad para el triaje | PhysioNet/CinC Challenge 2012, descargado de Kaggle (`fdemoribajolin/death-classification-icu`). Datos reales y anonimizados. | `data/raw/`, fuera de git: no se redistribuyen ([clasificadores.md](clasificadores.md)). |
 | Datos para el modelo de diagnóstico | Sintéticos, generados con distribuciones basadas en guías clínicas (`modelo/diagnostico/generate.py`). | `data/synthetic/diagnostico.csv`. |
-| Modelos entrenados y sus métricas | Se generan al entrenar. | `artefactos/` (`.pkl` y `.json`), fuera de git. Se regeneran con los comandos del README. |
+| Modelos entrenados y sus métricas | Se generan al entrenar. | `artefactos/` (`.pkl` y `.json`), en git. Se regeneran con los comandos del README. |
 | Pacientes, notas clínicas y casos de prueba | Inventados para el trabajo (sección 8). | `data/pacientes.json`, `data/notas.json` y `data/casos_prueba.json`, en git. Se leen con `rag/datos.py`. |
 | Índice de embeddings de las notas | Se calcula al arrancar con `qwen3-embedding:4b`. | En memoria (`InMemoryVectorStore`). Se pierde al cerrar y se vuelve a calcular. |
 | Estado de cada consulta del agente | Lo escribe LangGraph en cada paso del grafo. | En memoria (`InMemorySaver`), una consulta por `thread_id`. Permite retomar una consulta pausada mientras el servidor está prendido. |

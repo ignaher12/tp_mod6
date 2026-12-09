@@ -16,8 +16,5 @@ wheels/
 # macOS
 .DS_Store
 
-# Modelos entrenados e índices generados (se regeneran localmente)
-artefactos/
-
 # Claves de API (nunca se suben)
 .env

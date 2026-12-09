@@ -1,0 +1,76 @@
+{
+  "model_features": [
+    "Age",
+    "Gender",
+    "HR_first",
+    "Temp_first",
+    "SaO2_first",
+    "NISysABP_first",
+    "NIDiasABP_first",
+    "GCS_first",
+    "Glucose_first",
+    "Weight"
+  ],
+  "ui_to_model": {
+    "edad": "Age",
+    "sexo": "Gender",
+    "frecuencia_cardiaca": "HR_first",
+    "temperatura": "Temp_first",
+    "saturacion_o2": "SaO2_first",
+    "presion_sistolica": "NISysABP_first",
+    "presion_diastolica": "NIDiasABP_first",
+    "glasgow": "GCS_first",
+    "glucemia": "Glucose_first",
+    "peso": "Weight"
+  },
+  "target": "In-hospital_death",
+  "umbral_amarillo": 0.1321,
+  "umbral_rojo": 0.1922,
+  "banda_prioridad": {
+    "ROJO": 1,
+    "AMARILLO": 2,
+    "VERDE": 3
+  },
+  "rangos": {
+    "Age": [
+      0.0,
+      120.0
+    ],
+    "Gender": [
+      0.0,
+      1.0
+    ],
+    "HR_first": [
+      20.0,
+      300.0
+    ],
+    "Temp_first": [
+      25.0,
+      45.0
+    ],
+    "SaO2_first": [
+      40.0,
+      100.0
+    ],
+    "NISysABP_first": [
+      40.0,
+      300.0
+    ],
+    "NIDiasABP_first": [
+      20.0,
+      200.0
+    ],
+    "GCS_first": [
+      3.0,
+      15.0
+    ],
+    "Glucose_first": [
+      10.0,
+      2000.0
+    ],
+    "Weight": [
+      20.0,
+      400.0
+    ]
+  }
+}

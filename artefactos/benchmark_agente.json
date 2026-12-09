@@ -1,0 +1,2268 @@
+{
+  "corridas": [
+    {
+      "nombre": "P009",
+      "primera": {
+        "estado": "listo",
+        "id_consulta": "cbd460f749e347af849e2325e55861c4",
+        "formulario": {
+          "edad": 84,
+          "sexo": 0,
+          "frecuencia_cardiaca": 124.0,
+          "temperatura": 39.2,
+          "frecuencia_respiratoria": 32.0,
+          "saturacion_o2": 87.0,
+          "presion_sistolica": 86.0,
+          "presion_diastolica": 50.0,
+          "glasgow": 13,
+          "glucemia": 176.0,
+          "peso": 58.0,
+          "id_paciente": "P009",
+          "nombre": "Elena Suárez",
+          "motivo_consulta": "Mi mamá tiene fiebre alta y tos desde hace dos días. Hoy está confundida, respira muy rápido y casi no comió."
+        },
+        "resumen": {
+          "id_paciente": "P009",
+          "nombre": "Elena Suárez",
+          "declarado": {
+            "motivo_consulta": "Mi mamá tiene fiebre alta y tos desde hace dos días. Hoy está confundida, respira muy rápido y casi no comió.",
+            "signos": {
+              "edad": 84.0,
+              "sexo": 0.0,
+              "frecuencia_cardiaca": 124.0,
+              "temperatura": 39.2,
+              "frecuencia_respiratoria": 32.0,
+              "saturacion_o2": 87.0,
+              "presion_sistolica": 86.0,
+              "presion_diastolica": 50.0,
+              "glasgow": 13.0,
+              "glucemia": 176.0,
+              "peso": 58.0
+            },
+            "correcciones": []
+          },
+          "modelos": {
+            "banda": "ROJO",
+            "probabilidad": 0.6724,
+            "puntaje_triaje": 86.48180242634315,
+            "prioridad": 1,
+            "probabilidades": {
+              "ninguna": 0.0,
+              "neumonia": 0.9917,
+              "insuficiencia_cardiaca": 0.0081,
+              "acv": 0.0002
+            },
+            "prediccion": "neumonia"
+          },
+          "antecedentes": {
+            "sintesis": "Tuvo fiebre, tos y disnea; se le indicó ceftriaxona endovenosa y fue dado de alta con buena evolución [N043, 2022-08-14]. Tuvo fiebre y tos con expectoración; se le indicó amoxicilina-clavulánico 875/125 mg cada 12 h por 7 días [N046, 2025-09-11].",
+            "citadas": [
+              {
+                "id_nota": "N043",
+                "fecha": "2022-08-14",
+                "diagnostico": "Neumonía adquirida en la comunidad"
+              },
+              {
+                "id_nota": "N046",
+                "fecha": "2025-09-11",
+                "diagnostico": null
+              }
+            ]
+          },
+          "faltantes": {
+            "no_cargados": [],
+            "fuera_de_rango": [],
+            "sin_antecedentes": false,
+            "verificacion": []
+          }
+        },
+        "verificacion": {
+          "chequeos": [
+            {
+              "tipo": "juicios",
+              "ok": true,
+              "detalle": "El LLM juzgó las 3 notas devueltas: 2 sirven."
+            },
+            {
+              "tipo": "citas",
+              "ok": true,
+              "detalle": "Cita las 2 notas que sirven; existen, son del paciente y las devolvió una búsqueda del agente."
+            },
+            {
+              "tipo": "modelos",
+              "ok": true,
+              "detalle": "Banda, probabilidad, puntaje y las 4 probabilidades coinciden con los modelos."
+            },
+            {
+              "tipo": "faltantes",
+              "ok": true,
+              "detalle": "Lista 0 dato(s) sin cargar, 0 fuera de rango."
+            }
+          ],
+          "ok": true
+        },
+        "busquedas": [
+          {
+            "texto": "Neumonía",
+            "tipo": "enfermedad",
+            "diagnostico": "neumonia",
+            "devueltas": [
+              {
+                "id_nota": "N043",
+                "fecha": "2022-08-14",
+                "diagnostico": "Neumonía adquirida en la comunidad",
+                "puntaje": 0.572,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N046",
+                "fecha": "2025-09-11",
+                "diagnostico": null,
+                "puntaje": 0.565,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N121",
+                "fecha": "2019-09-02",
+                "diagnostico": "Erisipela",
+                "puntaje": 0.432,
+                "puntaje_reranker": null
+              }
+            ],
+            "descartadas": [],
+            "ms": 2323.5
+          },
+          {
+            "texto": "Mi mamá tiene fiebre alta y tos desde hace dos días. Hoy está confundida, respira muy rápido y casi no comió.",
+            "tipo": "motivo",
+            "diagnostico": null,
+            "devueltas": [
+              {
+                "id_nota": "N043",
+                "fecha": "2022-08-14",
+                "diagnostico": "Neumonía adquirida en la comunidad",
+                "puntaje": 0.522,
+                "puntaje_reranker": 0.745
+              },
+              {
+                "id_nota": "N046",
+                "fecha": "2025-09-11",
+                "diagnostico": null,
+                "puntaje": 0.44,
+                "puntaje_reranker": 0.945
+              }
+            ],
+            "descartadas": [
+              {
+                "id_nota": "N121",
+                "fecha": "2019-09-02",
+                "diagnostico": "Erisipela",
+                "puntaje": 0.404,
+                "puntaje_reranker": 0.007
+              },
+              {
+                "id_nota": "N044",
+                "fecha": "2023-03-02",
+                "diagnostico": "Disfagia orofaríngea",
+                "puntaje": 0.373,
+                "puntaje_reranker": 0.0
+              }
+            ],
+            "ms": 2959.2
+          }
+        ],
+        "juicios": [
+          {
+            "id_nota": "N043",
+            "fecha": "2022-08-14",
+            "diagnostico": "Neumonía adquirida en la comunidad",
+            "veredicto": "sirve",
+            "razon": "La nota menciona fiebre, tos y disnea, que son síntomas compatibles con neumonía, y describe una evolución con tratamiento y alta, lo cual es relevante para la consulta actual.",
+            "oracion": "Tuvo fiebre, tos y disnea; se le indicó ceftriaxona endovenosa y fue dado de alta con buena evolución."
+          },
+          {
+            "id_nota": "N046",
+            "fecha": "2025-09-11",
+            "diagnostico": null,
+            "veredicto": "sirve",
+            "razon": "La nota menciona fiebre, tos y tratamiento con antibiótico, lo cual es relevante para evaluar neumonía.",
+            "oracion": "Tuvo fiebre y tos con expectoración; se le indicó amoxicilina-clavulánico 875/125 mg cada 12 h por 7 días."
+          },
+          {
+            "id_nota": "N121",
+            "fecha": "2019-09-02",
+            "diagnostico": "Erisipela",
+            "veredicto": "no_sirve",
+            "razon": "La nota no menciona fiebre, tos, confusión, dificultad respiratoria ni antecedentes de neumonía. No hay factores de riesgo ni tratamiento relacionado con la neumonía.",
+            "oracion": ""
+          }
+        ],
+        "tiempos": [
+          {
+            "nodo": "validar",
+            "ms": 0.0
+          },
+          {
+            "nodo": "modelos",
+            "ms": 35.0
+          },
+          {
+            "nodo": "antecedentes",
+            "ms": 19393.0
+          },
+          {
+            "nodo": "juzgar",
+            "ms": 17315.6
+          },
+          {
+            "nodo": "redactar",
+            "ms": 0.1
+          },
+          {
+            "nodo": "verificar",
+            "ms": 0.1
+          }
+        ]
+      },
+      "final": {
+        "estado": "listo",
+        "id_consulta": "cbd460f749e347af849e2325e55861c4",
+        "formulario": {
+          "edad": 84,
+          "sexo": 0,
+          "frecuencia_cardiaca": 124.0,
+          "temperatura": 39.2,
+          "frecuencia_respiratoria": 32.0,
+          "saturacion_o2": 87.0,
+          "presion_sistolica": 86.0,
+          "presion_diastolica": 50.0,
+          "glasgow": 13,
+          "glucemia": 176.0,
+          "peso": 58.0,
+          "id_paciente": "P009",
+          "nombre": "Elena Suárez",
+          "motivo_consulta": "Mi mamá tiene fiebre alta y tos desde hace dos días. Hoy está confundida, respira muy rápido y casi no comió."
+        },
+        "resumen": {
+          "id_paciente": "P009",
+          "nombre": "Elena Suárez",
+          "declarado": {
+            "motivo_consulta": "Mi mamá tiene fiebre alta y tos desde hace dos días. Hoy está confundida, respira muy rápido y casi no comió.",
+            "signos": {
+              "edad": 84.0,
+              "sexo": 0.0,
+              "frecuencia_cardiaca": 124.0,
+              "temperatura": 39.2,
+              "frecuencia_respiratoria": 32.0,
+              "saturacion_o2": 87.0,
+              "presion_sistolica": 86.0,
+              "presion_diastolica": 50.0,
+              "glasgow": 13.0,
+              "glucemia": 176.0,
+              "peso": 58.0
+            },
+            "correcciones": []
+          },
+          "modelos": {
+            "banda": "ROJO",
+            "probabilidad": 0.6724,
+            "puntaje_triaje": 86.48180242634315,
+            "prioridad": 1,
+            "probabilidades": {
+              "ninguna": 0.0,
+              "neumonia": 0.9917,
+              "insuficiencia_cardiaca": 0.0081,
+              "acv": 0.0002
+            },
+            "prediccion": "neumonia"
+          },
+          "antecedentes": {
+            "sintesis": "Tuvo fiebre, tos y disnea; se le indicó ceftriaxona endovenosa y fue dado de alta con buena evolución [N043, 2022-08-14]. Tuvo fiebre y tos con expectoración; se le indicó amoxicilina-clavulánico 875/125 mg cada 12 h por 7 días [N046, 2025-09-11].",
+            "citadas": [
+              {
+                "id_nota": "N043",
+                "fecha": "2022-08-14",
+                "diagnostico": "Neumonía adquirida en la comunidad"
+              },
+              {
+                "id_nota": "N046",
+                "fecha": "2025-09-11",
+                "diagnostico": null
+              }
+            ]
+          },
+          "faltantes": {
+            "no_cargados": [],
+            "fuera_de_rango": [],
+            "sin_antecedentes": false,
+            "verificacion": []
+          }
+        },
+        "verificacion": {
+          "chequeos": [
+            {
+              "tipo": "juicios",
+              "ok": true,
+              "detalle": "El LLM juzgó las 3 notas devueltas: 2 sirven."
+            },
+            {
+              "tipo": "citas",
+              "ok": true,
+              "detalle": "Cita las 2 notas que sirven; existen, son del paciente y las devolvió una búsqueda del agente."
+            },
+            {
+              "tipo": "modelos",
+              "ok": true,
+              "detalle": "Banda, probabilidad, puntaje y las 4 probabilidades coinciden con los modelos."
+            },
+            {
+              "tipo": "faltantes",
+              "ok": true,
+              "detalle": "Lista 0 dato(s) sin cargar, 0 fuera de rango."
+            }
+          ],
+          "ok": true
+        },
+        "busquedas": [
+          {
+            "texto": "Neumonía",
+            "tipo": "enfermedad",
+            "diagnostico": "neumonia",
+            "devueltas": [
+              {
+                "id_nota": "N043",
+                "fecha": "2022-08-14",
+                "diagnostico": "Neumonía adquirida en la comunidad",
+                "puntaje": 0.572,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N046",
+                "fecha": "2025-09-11",
+                "diagnostico": null,
+                "puntaje": 0.565,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N121",
+                "fecha": "2019-09-02",
+                "diagnostico": "Erisipela",
+                "puntaje": 0.432,
+                "puntaje_reranker": null
+              }
+            ],
+            "descartadas": [],
+            "ms": 2323.5
+          },
+          {
+            "texto": "Mi mamá tiene fiebre alta y tos desde hace dos días. Hoy está confundida, respira muy rápido y casi no comió.",
+            "tipo": "motivo",
+            "diagnostico": null,
+            "devueltas": [
+              {
+                "id_nota": "N043",
+                "fecha": "2022-08-14",
+                "diagnostico": "Neumonía adquirida en la comunidad",
+                "puntaje": 0.522,
+                "puntaje_reranker": 0.745
+              },
+              {
+                "id_nota": "N046",
+                "fecha": "2025-09-11",
+                "diagnostico": null,
+                "puntaje": 0.44,
+                "puntaje_reranker": 0.945
+              }
+            ],
+            "descartadas": [
+              {
+                "id_nota": "N121",
+                "fecha": "2019-09-02",
+                "diagnostico": "Erisipela",
+                "puntaje": 0.404,
+                "puntaje_reranker": 0.007
+              },
+              {
+                "id_nota": "N044",
+                "fecha": "2023-03-02",
+                "diagnostico": "Disfagia orofaríngea",
+                "puntaje": 0.373,
+                "puntaje_reranker": 0.0
+              }
+            ],
+            "ms": 2959.2
+          }
+        ],
+        "juicios": [
+          {
+            "id_nota": "N043",
+            "fecha": "2022-08-14",
+            "diagnostico": "Neumonía adquirida en la comunidad",
+            "veredicto": "sirve",
+            "razon": "La nota menciona fiebre, tos y disnea, que son síntomas compatibles con neumonía, y describe una evolución con tratamiento y alta, lo cual es relevante para la consulta actual.",
+            "oracion": "Tuvo fiebre, tos y disnea; se le indicó ceftriaxona endovenosa y fue dado de alta con buena evolución."
+          },
+          {
+            "id_nota": "N046",
+            "fecha": "2025-09-11",
+            "diagnostico": null,
+            "veredicto": "sirve",
+            "razon": "La nota menciona fiebre, tos y tratamiento con antibiótico, lo cual es relevante para evaluar neumonía.",
+            "oracion": "Tuvo fiebre y tos con expectoración; se le indicó amoxicilina-clavulánico 875/125 mg cada 12 h por 7 días."
+          },
+          {
+            "id_nota": "N121",
+            "fecha": "2019-09-02",
+            "diagnostico": "Erisipela",
+            "veredicto": "no_sirve",
+            "razon": "La nota no menciona fiebre, tos, confusión, dificultad respiratoria ni antecedentes de neumonía. No hay factores de riesgo ni tratamiento relacionado con la neumonía.",
+            "oracion": ""
+          }
+        ],
+        "tiempos": [
+          {
+            "nodo": "validar",
+            "ms": 0.0
+          },
+          {
+            "nodo": "modelos",
+            "ms": 35.0
+          },
+          {
+            "nodo": "antecedentes",
+            "ms": 19393.0
+          },
+          {
+            "nodo": "juzgar",
+            "ms": 17315.6
+          },
+          {
+            "nodo": "redactar",
+            "ms": 0.1
+          },
+          {
+            "nodo": "verificar",
+            "ms": 0.1
+          }
+        ]
+      },
+      "segundos": 36.7493291249848
+    },
+    {
+      "nombre": "P008",
+      "primera": {
+        "estado": "listo",
+        "id_consulta": "c1e516e091a240dbb25af572bc0123b8",
+        "formulario": {
+          "edad": 29,
+          "sexo": 1,
+          "frecuencia_cardiaca": 82.0,
+          "temperatura": 37.3,
+          "frecuencia_respiratoria": null,
+          "saturacion_o2": 98.0,
+          "presion_sistolica": 120.0,
+          "presion_diastolica": 76.0,
+          "glasgow": 15,
+          "glucemia": null,
+          "peso": null,
+          "id_paciente": "P008",
+          "nombre": "Tomás Ledesma",
+          "motivo_consulta": "Me duele la garganta hace dos días y me cuesta tragar. No tengo otra cosa."
+        },
+        "resumen": {
+          "id_paciente": "P008",
+          "nombre": "Tomás Ledesma",
+          "declarado": {
+            "motivo_consulta": "Me duele la garganta hace dos días y me cuesta tragar. No tengo otra cosa.",
+            "signos": {
+              "edad": 29.0,
+              "sexo": 1.0,
+              "frecuencia_cardiaca": 82.0,
+              "temperatura": 37.3,
+              "frecuencia_respiratoria": null,
+              "saturacion_o2": 98.0,
+              "presion_sistolica": 120.0,
+              "presion_diastolica": 76.0,
+              "glasgow": 15.0,
+              "glucemia": null,
+              "peso": null
+            },
+            "correcciones": []
+          },
+          "modelos": {
+            "banda": "VERDE",
+            "probabilidad": 0.0378,
+            "puntaje_triaje": 9.538228614685845,
+            "prioridad": 3,
+            "probabilidades": {
+              "ninguna": 0.7729,
+              "neumonia": 0.1241,
+              "insuficiencia_cardiaca": 0.0596,
+              "acv": 0.0434
+            },
+            "prediccion": "ninguna"
+          },
+          "antecedentes": {
+            "sintesis": "No se encontraron antecedentes relevantes en el historial.",
+            "citadas": []
+          },
+          "faltantes": {
+            "no_cargados": [
+              "glucemia",
+              "peso",
+              "frecuencia_respiratoria"
+            ],
+            "fuera_de_rango": [],
+            "sin_antecedentes": true,
+            "verificacion": []
+          }
+        },
+        "verificacion": {
+          "chequeos": [
+            {
+              "tipo": "juicios",
+              "ok": true,
+              "detalle": "El LLM juzgó las 0 notas devueltas: 0 sirven."
+            },
+            {
+              "tipo": "citas",
+              "ok": true,
+              "detalle": "No cita notas: ninguna sirve."
+            },
+            {
+              "tipo": "modelos",
+              "ok": true,
+              "detalle": "Banda, probabilidad, puntaje y las 4 probabilidades coinciden con los modelos."
+            },
+            {
+              "tipo": "faltantes",
+              "ok": true,
+              "detalle": "Lista 3 dato(s) sin cargar, 0 fuera de rango y la falta de antecedentes."
+            }
+          ],
+          "ok": true
+        },
+        "busquedas": [
+          {
+            "texto": "Me duele la garganta hace dos días y me cuesta tragar. No tengo otra cosa.",
+            "tipo": "motivo",
+            "diagnostico": null,
+            "devueltas": [],
+            "descartadas": [
+              {
+                "id_nota": "N111",
+                "fecha": "2019-10-01",
+                "diagnostico": "Disfonía por esfuerzo vocal",
+                "puntaje": 0.504,
+                "puntaje_reranker": 0.121
+              },
+              {
+                "id_nota": "N114",
+                "fecha": "2022-12-06",
+                "diagnostico": "Tortícolis",
+                "puntaje": 0.49,
+                "puntaje_reranker": 0.001
+              },
+              {
+                "id_nota": "N110",
+                "fecha": "2017-02-08",
+                "diagnostico": "Gastroenteritis aguda",
+                "puntaje": 0.441,
+                "puntaje_reranker": 0.038
+              },
+              {
+                "id_nota": "N112",
+                "fecha": "2020-08-14",
+                "diagnostico": "Herida infectada del pie con adenopatía inguinal",
+                "puntaje": 0.426,
+                "puntaje_reranker": 0.0
+              }
+            ],
+            "ms": 2599.2
+          }
+        ],
+        "juicios": [],
+        "tiempos": [
+          {
+            "nodo": "validar",
+            "ms": 0.0
+          },
+          {
+            "nodo": "modelos",
+            "ms": 16.3
+          },
+          {
+            "nodo": "antecedentes",
+            "ms": 12218.5
+          },
+          {
+            "nodo": "juzgar",
+            "ms": 0.0
+          },
+          {
+            "nodo": "redactar",
+            "ms": 0.1
+          },
+          {
+            "nodo": "verificar",
+            "ms": 0.0
+          }
+        ]
+      },
+      "final": {
+        "estado": "listo",
+        "id_consulta": "c1e516e091a240dbb25af572bc0123b8",
+        "formulario": {
+          "edad": 29,
+          "sexo": 1,
+          "frecuencia_cardiaca": 82.0,
+          "temperatura": 37.3,
+          "frecuencia_respiratoria": null,
+          "saturacion_o2": 98.0,
+          "presion_sistolica": 120.0,
+          "presion_diastolica": 76.0,
+          "glasgow": 15,
+          "glucemia": null,
+          "peso": null,
+          "id_paciente": "P008",
+          "nombre": "Tomás Ledesma",
+          "motivo_consulta": "Me duele la garganta hace dos días y me cuesta tragar. No tengo otra cosa."
+        },
+        "resumen": {
+          "id_paciente": "P008",
+          "nombre": "Tomás Ledesma",
+          "declarado": {
+            "motivo_consulta": "Me duele la garganta hace dos días y me cuesta tragar. No tengo otra cosa.",
+            "signos": {
+              "edad": 29.0,
+              "sexo": 1.0,
+              "frecuencia_cardiaca": 82.0,
+              "temperatura": 37.3,
+              "frecuencia_respiratoria": null,
+              "saturacion_o2": 98.0,
+              "presion_sistolica": 120.0,
+              "presion_diastolica": 76.0,
+              "glasgow": 15.0,
+              "glucemia": null,
+              "peso": null
+            },
+            "correcciones": []
+          },
+          "modelos": {
+            "banda": "VERDE",
+            "probabilidad": 0.0378,
+            "puntaje_triaje": 9.538228614685845,
+            "prioridad": 3,
+            "probabilidades": {
+              "ninguna": 0.7729,
+              "neumonia": 0.1241,
+              "insuficiencia_cardiaca": 0.0596,
+              "acv": 0.0434
+            },
+            "prediccion": "ninguna"
+          },
+          "antecedentes": {
+            "sintesis": "No se encontraron antecedentes relevantes en el historial.",
+            "citadas": []
+          },
+          "faltantes": {
+            "no_cargados": [
+              "glucemia",
+              "peso",
+              "frecuencia_respiratoria"
+            ],
+            "fuera_de_rango": [],
+            "sin_antecedentes": true,
+            "verificacion": []
+          }
+        },
+        "verificacion": {
+          "chequeos": [
+            {
+              "tipo": "juicios",
+              "ok": true,
+              "detalle": "El LLM juzgó las 0 notas devueltas: 0 sirven."
+            },
+            {
+              "tipo": "citas",
+              "ok": true,
+              "detalle": "No cita notas: ninguna sirve."
+            },
+            {
+              "tipo": "modelos",
+              "ok": true,
+              "detalle": "Banda, probabilidad, puntaje y las 4 probabilidades coinciden con los modelos."
+            },
+            {
+              "tipo": "faltantes",
+              "ok": true,
+              "detalle": "Lista 3 dato(s) sin cargar, 0 fuera de rango y la falta de antecedentes."
+            }
+          ],
+          "ok": true
+        },
+        "busquedas": [
+          {
+            "texto": "Me duele la garganta hace dos días y me cuesta tragar. No tengo otra cosa.",
+            "tipo": "motivo",
+            "diagnostico": null,
+            "devueltas": [],
+            "descartadas": [
+              {
+                "id_nota": "N111",
+                "fecha": "2019-10-01",
+                "diagnostico": "Disfonía por esfuerzo vocal",
+                "puntaje": 0.504,
+                "puntaje_reranker": 0.121
+              },
+              {
+                "id_nota": "N114",
+                "fecha": "2022-12-06",
+                "diagnostico": "Tortícolis",
+                "puntaje": 0.49,
+                "puntaje_reranker": 0.001
+              },
+              {
+                "id_nota": "N110",
+                "fecha": "2017-02-08",
+                "diagnostico": "Gastroenteritis aguda",
+                "puntaje": 0.441,
+                "puntaje_reranker": 0.038
+              },
+              {
+                "id_nota": "N112",
+                "fecha": "2020-08-14",
+                "diagnostico": "Herida infectada del pie con adenopatía inguinal",
+                "puntaje": 0.426,
+                "puntaje_reranker": 0.0
+              }
+            ],
+            "ms": 2599.2
+          }
+        ],
+        "juicios": [],
+        "tiempos": [
+          {
+            "nodo": "validar",
+            "ms": 0.0
+          },
+          {
+            "nodo": "modelos",
+            "ms": 16.3
+          },
+          {
+            "nodo": "antecedentes",
+            "ms": 12218.5
+          },
+          {
+            "nodo": "juzgar",
+            "ms": 0.0
+          },
+          {
+            "nodo": "redactar",
+            "ms": 0.1
+          },
+          {
+            "nodo": "verificar",
+            "ms": 0.0
+          }
+        ]
+      },
+      "segundos": 12.237351834017318
+    },
+    {
+      "nombre": "P001",
+      "primera": {
+        "estado": "listo",
+        "id_consulta": "592d92e85357462eb115ab5ca4ca52b4",
+        "formulario": {
+          "edad": 68,
+          "sexo": 1,
+          "frecuencia_cardiaca": 108.0,
+          "temperatura": 38.9,
+          "frecuencia_respiratoria": 28.0,
+          "saturacion_o2": 89.0,
+          "presion_sistolica": 112.0,
+          "presion_diastolica": 68.0,
+          "glasgow": 15,
+          "glucemia": 134.0,
+          "peso": null,
+          "id_paciente": "P001",
+          "nombre": "Héctor Ramírez",
+          "motivo_consulta": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo."
+        },
+        "resumen": {
+          "id_paciente": "P001",
+          "nombre": "Héctor Ramírez",
+          "declarado": {
+            "motivo_consulta": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo.",
+            "signos": {
+              "edad": 68.0,
+              "sexo": 1.0,
+              "frecuencia_cardiaca": 108.0,
+              "temperatura": 38.9,
+              "frecuencia_respiratoria": 28.0,
+              "saturacion_o2": 89.0,
+              "presion_sistolica": 112.0,
+              "presion_diastolica": 68.0,
+              "glasgow": 15.0,
+              "glucemia": 134.0,
+              "peso": null
+            },
+            "correcciones": []
+          },
+          "modelos": {
+            "banda": "ROJO",
+            "probabilidad": 0.3044,
+            "puntaje_triaje": 71.29652554262606,
+            "prioridad": 1,
+            "probabilidades": {
+              "ninguna": 0.0008,
+              "neumonia": 0.9406,
+              "insuficiencia_cardiaca": 0.0557,
+              "acv": 0.003
+            },
+            "prediccion": "neumonia"
+          },
+          "antecedentes": {
+            "sintesis": "Tuvo EPOC y es tabaquista [N001, 2019-06-12]. Tuvo fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho; se le indicó amoxicilina-clavulánico 875/125 mg cada 12 h por 7 días [N002, 2023-07-03]. Tuvo aumento de disnea y expectoración purulenta; se le indicó prednisona y azitromicina. Sigue fumando [N004, 2025-11-20].",
+            "citadas": [
+              {
+                "id_nota": "N001",
+                "fecha": "2019-06-12",
+                "diagnostico": "EPOC GOLD 2"
+              },
+              {
+                "id_nota": "N002",
+                "fecha": "2023-07-03",
+                "diagnostico": null
+              },
+              {
+                "id_nota": "N004",
+                "fecha": "2025-11-20",
+                "diagnostico": "EPOC reagudizado"
+              }
+            ]
+          },
+          "faltantes": {
+            "no_cargados": [
+              "peso"
+            ],
+            "fuera_de_rango": [],
+            "sin_antecedentes": false,
+            "verificacion": []
+          }
+        },
+        "verificacion": {
+          "chequeos": [
+            {
+              "tipo": "juicios",
+              "ok": true,
+              "detalle": "El LLM juzgó las 4 notas devueltas: 3 sirven."
+            },
+            {
+              "tipo": "citas",
+              "ok": true,
+              "detalle": "Cita las 3 notas que sirven; existen, son del paciente y las devolvió una búsqueda del agente."
+            },
+            {
+              "tipo": "modelos",
+              "ok": true,
+              "detalle": "Banda, probabilidad, puntaje y las 4 probabilidades coinciden con los modelos."
+            },
+            {
+              "tipo": "faltantes",
+              "ok": true,
+              "detalle": "Lista 1 dato(s) sin cargar, 0 fuera de rango."
+            }
+          ],
+          "ok": true
+        },
+        "busquedas": [
+          {
+            "texto": "Neumonía",
+            "tipo": "enfermedad",
+            "diagnostico": "neumonia",
+            "devueltas": [
+              {
+                "id_nota": "N002",
+                "fecha": "2023-07-03",
+                "diagnostico": null,
+                "puntaje": 0.598,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N004",
+                "fecha": "2025-11-20",
+                "diagnostico": "EPOC reagudizado",
+                "puntaje": 0.581,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N001",
+                "fecha": "2019-06-12",
+                "diagnostico": "EPOC GOLD 2",
+                "puntaje": 0.55,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N050",
+                "fecha": "2020-09-08",
+                "diagnostico": "Infección urinaria",
+                "puntaje": 0.356,
+                "puntaje_reranker": null
+              }
+            ],
+            "descartadas": [],
+            "ms": 2435.3
+          },
+          {
+            "texto": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo.",
+            "tipo": "motivo",
+            "diagnostico": null,
+            "devueltas": [
+              {
+                "id_nota": "N002",
+                "fecha": "2023-07-03",
+                "diagnostico": null,
+                "puntaje": 0.609,
+                "puntaje_reranker": 0.98
+              }
+            ],
+            "descartadas": [
+              {
+                "id_nota": "N051",
+                "fecha": "2020-12-15",
+                "diagnostico": "Fisura costal",
+                "puntaje": 0.541,
+                "puntaje_reranker": 0.067
+              },
+              {
+                "id_nota": "N004",
+                "fecha": "2025-11-20",
+                "diagnostico": "EPOC reagudizado",
+                "puntaje": 0.52,
+                "puntaje_reranker": 0.061
+              },
+              {
+                "id_nota": "N050",
+                "fecha": "2020-09-08",
+                "diagnostico": "Infección urinaria",
+                "puntaje": 0.42,
+                "puntaje_reranker": 0.001
+              }
+            ],
+            "ms": 2877.6
+          }
+        ],
+        "juicios": [
+          {
+            "id_nota": "N002",
+            "fecha": "2023-07-03",
+            "diagnostico": null,
+            "veredicto": "sirve",
+            "razon": "La nota menciona fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho, que son signos compatibles con neumonía, además de un tratamiento con antibiótico.",
+            "oracion": "Tuvo fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho; se le indicó amoxicilina-clavulánico 875/125 mg cada 12 h por 7 días."
+          },
+          {
+            "id_nota": "N004",
+            "fecha": "2025-11-20",
+            "diagnostico": "EPOC reagudizado",
+            "veredicto": "sirve",
+            "razon": "La nota menciona EPOC reagudizado, que es un factor de riesgo para neumonía, y también incluye síntomas como disnea y expectoración purulenta, que son relevantes para el diagnóstico.",
+            "oracion": "Tuvo aumento de disnea y expectoración purulenta; se le indicó prednisona y azitromicina. Sigue fumando."
+          },
+          {
+            "id_nota": "N001",
+            "fecha": "2019-06-12",
+            "diagnostico": "EPOC GOLD 2",
+            "veredicto": "sirve",
+            "razon": "La nota menciona EPOC, que es un factor de riesgo para neumonía, y el tabaquismo, lo cual también incrementa el riesgo.",
+            "oracion": "Tuvo EPOC y es tabaquista."
+          },
+          {
+            "id_nota": "N050",
+            "fecha": "2020-09-08",
+            "diagnostico": "Infección urinaria",
+            "veredicto": "no_sirve",
+            "razon": "La nota no menciona fiebre, tos, catarro ni dificultad respiratoria, ni factores de riesgo como EPOC o tabaquismo. No hay relación con la neumonía.",
+            "oracion": ""
+          }
+        ],
+        "tiempos": [
+          {
+            "nodo": "validar",
+            "ms": 0.0
+          },
+          {
+            "nodo": "modelos",
+            "ms": 16.7
+          },
+          {
+            "nodo": "antecedentes",
+            "ms": 17884.1
+          },
+          {
+            "nodo": "juzgar",
+            "ms": 24158.1
+          },
+          {
+            "nodo": "redactar",
+            "ms": 0.2
+          },
+          {
+            "nodo": "verificar",
+            "ms": 0.1
+          }
+        ]
+      },
+      "final": {
+        "estado": "listo",
+        "id_consulta": "592d92e85357462eb115ab5ca4ca52b4",
+        "formulario": {
+          "edad": 68,
+          "sexo": 1,
+          "frecuencia_cardiaca": 108.0,
+          "temperatura": 38.9,
+          "frecuencia_respiratoria": 28.0,
+          "saturacion_o2": 89.0,
+          "presion_sistolica": 112.0,
+          "presion_diastolica": 68.0,
+          "glasgow": 15,
+          "glucemia": 134.0,
+          "peso": null,
+          "id_paciente": "P001",
+          "nombre": "Héctor Ramírez",
+          "motivo_consulta": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo."
+        },
+        "resumen": {
+          "id_paciente": "P001",
+          "nombre": "Héctor Ramírez",
+          "declarado": {
+            "motivo_consulta": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo.",
+            "signos": {
+              "edad": 68.0,
+              "sexo": 1.0,
+              "frecuencia_cardiaca": 108.0,
+              "temperatura": 38.9,
+              "frecuencia_respiratoria": 28.0,
+              "saturacion_o2": 89.0,
+              "presion_sistolica": 112.0,
+              "presion_diastolica": 68.0,
+              "glasgow": 15.0,
+              "glucemia": 134.0,
+              "peso": null
+            },
+            "correcciones": []
+          },
+          "modelos": {
+            "banda": "ROJO",
+            "probabilidad": 0.3044,
+            "puntaje_triaje": 71.29652554262606,
+            "prioridad": 1,
+            "probabilidades": {
+              "ninguna": 0.0008,
+              "neumonia": 0.9406,
+              "insuficiencia_cardiaca": 0.0557,
+              "acv": 0.003
+            },
+            "prediccion": "neumonia"
+          },
+          "antecedentes": {
+            "sintesis": "Tuvo EPOC y es tabaquista [N001, 2019-06-12]. Tuvo fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho; se le indicó amoxicilina-clavulánico 875/125 mg cada 12 h por 7 días [N002, 2023-07-03]. Tuvo aumento de disnea y expectoración purulenta; se le indicó prednisona y azitromicina. Sigue fumando [N004, 2025-11-20].",
+            "citadas": [
+              {
+                "id_nota": "N001",
+                "fecha": "2019-06-12",
+                "diagnostico": "EPOC GOLD 2"
+              },
+              {
+                "id_nota": "N002",
+                "fecha": "2023-07-03",
+                "diagnostico": null
+              },
+              {
+                "id_nota": "N004",
+                "fecha": "2025-11-20",
+                "diagnostico": "EPOC reagudizado"
+              }
+            ]
+          },
+          "faltantes": {
+            "no_cargados": [
+              "peso"
+            ],
+            "fuera_de_rango": [],
+            "sin_antecedentes": false,
+            "verificacion": []
+          }
+        },
+        "verificacion": {
+          "chequeos": [
+            {
+              "tipo": "juicios",
+              "ok": true,
+              "detalle": "El LLM juzgó las 4 notas devueltas: 3 sirven."
+            },
+            {
+              "tipo": "citas",
+              "ok": true,
+              "detalle": "Cita las 3 notas que sirven; existen, son del paciente y las devolvió una búsqueda del agente."
+            },
+            {
+              "tipo": "modelos",
+              "ok": true,
+              "detalle": "Banda, probabilidad, puntaje y las 4 probabilidades coinciden con los modelos."
+            },
+            {
+              "tipo": "faltantes",
+              "ok": true,
+              "detalle": "Lista 1 dato(s) sin cargar, 0 fuera de rango."
+            }
+          ],
+          "ok": true
+        },
+        "busquedas": [
+          {
+            "texto": "Neumonía",
+            "tipo": "enfermedad",
+            "diagnostico": "neumonia",
+            "devueltas": [
+              {
+                "id_nota": "N002",
+                "fecha": "2023-07-03",
+                "diagnostico": null,
+                "puntaje": 0.598,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N004",
+                "fecha": "2025-11-20",
+                "diagnostico": "EPOC reagudizado",
+                "puntaje": 0.581,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N001",
+                "fecha": "2019-06-12",
+                "diagnostico": "EPOC GOLD 2",
+                "puntaje": 0.55,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N050",
+                "fecha": "2020-09-08",
+                "diagnostico": "Infección urinaria",
+                "puntaje": 0.356,
+                "puntaje_reranker": null
+              }
+            ],
+            "descartadas": [],
+            "ms": 2435.3
+          },
+          {
+            "texto": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo.",
+            "tipo": "motivo",
+            "diagnostico": null,
+            "devueltas": [
+              {
+                "id_nota": "N002",
+                "fecha": "2023-07-03",
+                "diagnostico": null,
+                "puntaje": 0.609,
+                "puntaje_reranker": 0.98
+              }
+            ],
+            "descartadas": [
+              {
+                "id_nota": "N051",
+                "fecha": "2020-12-15",
+                "diagnostico": "Fisura costal",
+                "puntaje": 0.541,
+                "puntaje_reranker": 0.067
+              },
+              {
+                "id_nota": "N004",
+                "fecha": "2025-11-20",
+                "diagnostico": "EPOC reagudizado",
+                "puntaje": 0.52,
+                "puntaje_reranker": 0.061
+              },
+              {
+                "id_nota": "N050",
+                "fecha": "2020-09-08",
+                "diagnostico": "Infección urinaria",
+                "puntaje": 0.42,
+                "puntaje_reranker": 0.001
+              }
+            ],
+            "ms": 2877.6
+          }
+        ],
+        "juicios": [
+          {
+            "id_nota": "N002",
+            "fecha": "2023-07-03",
+            "diagnostico": null,
+            "veredicto": "sirve",
+            "razon": "La nota menciona fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho, que son signos compatibles con neumonía, además de un tratamiento con antibiótico.",
+            "oracion": "Tuvo fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho; se le indicó amoxicilina-clavulánico 875/125 mg cada 12 h por 7 días."
+          },
+          {
+            "id_nota": "N004",
+            "fecha": "2025-11-20",
+            "diagnostico": "EPOC reagudizado",
+            "veredicto": "sirve",
+            "razon": "La nota menciona EPOC reagudizado, que es un factor de riesgo para neumonía, y también incluye síntomas como disnea y expectoración purulenta, que son relevantes para el diagnóstico.",
+            "oracion": "Tuvo aumento de disnea y expectoración purulenta; se le indicó prednisona y azitromicina. Sigue fumando."
+          },
+          {
+            "id_nota": "N001",
+            "fecha": "2019-06-12",
+            "diagnostico": "EPOC GOLD 2",
+            "veredicto": "sirve",
+            "razon": "La nota menciona EPOC, que es un factor de riesgo para neumonía, y el tabaquismo, lo cual también incrementa el riesgo.",
+            "oracion": "Tuvo EPOC y es tabaquista."
+          },
+          {
+            "id_nota": "N050",
+            "fecha": "2020-09-08",
+            "diagnostico": "Infección urinaria",
+            "veredicto": "no_sirve",
+            "razon": "La nota no menciona fiebre, tos, catarro ni dificultad respiratoria, ni factores de riesgo como EPOC o tabaquismo. No hay relación con la neumonía.",
+            "oracion": ""
+          }
+        ],
+        "tiempos": [
+          {
+            "nodo": "validar",
+            "ms": 0.0
+          },
+          {
+            "nodo": "modelos",
+            "ms": 16.7
+          },
+          {
+            "nodo": "antecedentes",
+            "ms": 17884.1
+          },
+          {
+            "nodo": "juzgar",
+            "ms": 24158.1
+          },
+          {
+            "nodo": "redactar",
+            "ms": 0.2
+          },
+          {
+            "nodo": "verificar",
+            "ms": 0.1
+          }
+        ]
+      },
+      "segundos": 42.070062417013105
+    },
+    {
+      "nombre": "temperatura_65",
+      "primera": {
+        "estado": "pausado",
+        "id_consulta": "a31475187964410fb738f1406c8824a5",
+        "preguntas": [
+          {
+            "campo": "temperatura",
+            "texto": "Temperatura: cargó 65 °C, que no es posible (va de 25 a 45). ¿Cuál es el valor correcto? Si no lo sabe, déjelo vacío.",
+            "valor_actual": 65.0,
+            "minimo": 25.0,
+            "maximo": 45.0
+          }
+        ]
+      },
+      "final": {
+        "estado": "listo",
+        "id_consulta": "a31475187964410fb738f1406c8824a5",
+        "formulario": {
+          "edad": 68,
+          "sexo": 1,
+          "frecuencia_cardiaca": 108.0,
+          "temperatura": 38.9,
+          "frecuencia_respiratoria": 28.0,
+          "saturacion_o2": 89.0,
+          "presion_sistolica": 112.0,
+          "presion_diastolica": 68.0,
+          "glasgow": 15,
+          "glucemia": 134.0,
+          "peso": null,
+          "id_paciente": "P001",
+          "nombre": "Héctor Ramírez",
+          "motivo_consulta": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo."
+        },
+        "resumen": {
+          "id_paciente": "P001",
+          "nombre": "Héctor Ramírez",
+          "declarado": {
+            "motivo_consulta": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo.",
+            "signos": {
+              "edad": 68.0,
+              "sexo": 1.0,
+              "frecuencia_cardiaca": 108.0,
+              "temperatura": 38.9,
+              "frecuencia_respiratoria": 28.0,
+              "saturacion_o2": 89.0,
+              "presion_sistolica": 112.0,
+              "presion_diastolica": 68.0,
+              "glasgow": 15.0,
+              "glucemia": 134.0,
+              "peso": null
+            },
+            "correcciones": [
+              {
+                "campo": "temperatura",
+                "antes": "65",
+                "despues": "38.9"
+              }
+            ]
+          },
+          "modelos": {
+            "banda": "ROJO",
+            "probabilidad": 0.3044,
+            "puntaje_triaje": 71.29652554262606,
+            "prioridad": 1,
+            "probabilidades": {
+              "ninguna": 0.0008,
+              "neumonia": 0.9406,
+              "insuficiencia_cardiaca": 0.0557,
+              "acv": 0.003
+            },
+            "prediccion": "neumonia"
+          },
+          "antecedentes": {
+            "sintesis": "Tuvo EPOC y es tabaquista [N001, 2019-06-12]. Tuvo fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho; se le indicó amoxicilina-clavulánico 875/125 mg cada 12 h por 7 días [N002, 2023-07-03]. Tuvo aumento de disnea y expectoración purulenta; se le indicó prednisona y azitromicina. Sigue fumando [N004, 2025-11-20].",
+            "citadas": [
+              {
+                "id_nota": "N001",
+                "fecha": "2019-06-12",
+                "diagnostico": "EPOC GOLD 2"
+              },
+              {
+                "id_nota": "N002",
+                "fecha": "2023-07-03",
+                "diagnostico": null
+              },
+              {
+                "id_nota": "N004",
+                "fecha": "2025-11-20",
+                "diagnostico": "EPOC reagudizado"
+              }
+            ]
+          },
+          "faltantes": {
+            "no_cargados": [
+              "peso"
+            ],
+            "fuera_de_rango": [],
+            "sin_antecedentes": false,
+            "verificacion": []
+          }
+        },
+        "verificacion": {
+          "chequeos": [
+            {
+              "tipo": "juicios",
+              "ok": true,
+              "detalle": "El LLM juzgó las 4 notas devueltas: 3 sirven."
+            },
+            {
+              "tipo": "citas",
+              "ok": true,
+              "detalle": "Cita las 3 notas que sirven; existen, son del paciente y las devolvió una búsqueda del agente."
+            },
+            {
+              "tipo": "modelos",
+              "ok": true,
+              "detalle": "Banda, probabilidad, puntaje y las 4 probabilidades coinciden con los modelos."
+            },
+            {
+              "tipo": "faltantes",
+              "ok": true,
+              "detalle": "Lista 1 dato(s) sin cargar, 0 fuera de rango."
+            }
+          ],
+          "ok": true
+        },
+        "busquedas": [
+          {
+            "texto": "Neumonía",
+            "tipo": "enfermedad",
+            "diagnostico": "neumonia",
+            "devueltas": [
+              {
+                "id_nota": "N002",
+                "fecha": "2023-07-03",
+                "diagnostico": null,
+                "puntaje": 0.598,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N004",
+                "fecha": "2025-11-20",
+                "diagnostico": "EPOC reagudizado",
+                "puntaje": 0.581,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N001",
+                "fecha": "2019-06-12",
+                "diagnostico": "EPOC GOLD 2",
+                "puntaje": 0.55,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N050",
+                "fecha": "2020-09-08",
+                "diagnostico": "Infección urinaria",
+                "puntaje": 0.356,
+                "puntaje_reranker": null
+              }
+            ],
+            "descartadas": [],
+            "ms": 2441.3
+          },
+          {
+            "texto": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo.",
+            "tipo": "motivo",
+            "diagnostico": null,
+            "devueltas": [
+              {
+                "id_nota": "N002",
+                "fecha": "2023-07-03",
+                "diagnostico": null,
+                "puntaje": 0.609,
+                "puntaje_reranker": 0.98
+              }
+            ],
+            "descartadas": [
+              {
+                "id_nota": "N051",
+                "fecha": "2020-12-15",
+                "diagnostico": "Fisura costal",
+                "puntaje": 0.541,
+                "puntaje_reranker": 0.067
+              },
+              {
+                "id_nota": "N004",
+                "fecha": "2025-11-20",
+                "diagnostico": "EPOC reagudizado",
+                "puntaje": 0.52,
+                "puntaje_reranker": 0.061
+              },
+              {
+                "id_nota": "N050",
+                "fecha": "2020-09-08",
+                "diagnostico": "Infección urinaria",
+                "puntaje": 0.42,
+                "puntaje_reranker": 0.001
+              }
+            ],
+            "ms": 2923.6
+          }
+        ],
+        "juicios": [
+          {
+            "id_nota": "N002",
+            "fecha": "2023-07-03",
+            "diagnostico": null,
+            "veredicto": "sirve",
+            "razon": "La nota menciona fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho, que son signos compatibles con neumonía, además de un tratamiento con antibiótico.",
+            "oracion": "Tuvo fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho; se le indicó amoxicilina-clavulánico 875/125 mg cada 12 h por 7 días."
+          },
+          {
+            "id_nota": "N004",
+            "fecha": "2025-11-20",
+            "diagnostico": "EPOC reagudizado",
+            "veredicto": "sirve",
+            "razon": "La nota menciona EPOC reagudizado, que es un factor de riesgo para neumonía, y también incluye síntomas como disnea y expectoración purulenta, que son relevantes para el diagnóstico.",
+            "oracion": "Tuvo aumento de disnea y expectoración purulenta; se le indicó prednisona y azitromicina. Sigue fumando."
+          },
+          {
+            "id_nota": "N001",
+            "fecha": "2019-06-12",
+            "diagnostico": "EPOC GOLD 2",
+            "veredicto": "sirve",
+            "razon": "La nota menciona EPOC, que es un factor de riesgo para neumonía, y el tabaquismo, lo cual también incrementa el riesgo.",
+            "oracion": "Tuvo EPOC y es tabaquista."
+          },
+          {
+            "id_nota": "N050",
+            "fecha": "2020-09-08",
+            "diagnostico": "Infección urinaria",
+            "veredicto": "no_sirve",
+            "razon": "La nota no menciona fiebre, tos, catarro ni dificultad respiratoria, ni factores de riesgo como EPOC o tabaquismo. No hay relación con la neumonía.",
+            "oracion": ""
+          }
+        ],
+        "tiempos": [
+          {
+            "nodo": "validar",
+            "ms": 0.0
+          },
+          {
+            "nodo": "modelos",
+            "ms": 61.3
+          },
+          {
+            "nodo": "antecedentes",
+            "ms": 15749.4
+          },
+          {
+            "nodo": "juzgar",
+            "ms": 23828.0
+          },
+          {
+            "nodo": "redactar",
+            "ms": 0.1
+          },
+          {
+            "nodo": "verificar",
+            "ms": 0.1
+          }
+        ]
+      },
+      "segundos": 39.64576225000201
+    },
+    {
+      "nombre": "motivo_vacio",
+      "primera": {
+        "estado": "pausado",
+        "id_consulta": "55e6feae8c1f4a28a1361683c1e6d4b8",
+        "preguntas": [
+          {
+            "campo": "motivo_consulta",
+            "texto": "¿Por qué viene a la consulta? Cuéntelo con sus palabras.",
+            "valor_actual": null,
+            "minimo": null,
+            "maximo": null
+          }
+        ]
+      },
+      "final": {
+        "estado": "listo",
+        "id_consulta": "55e6feae8c1f4a28a1361683c1e6d4b8",
+        "formulario": {
+          "edad": 68,
+          "sexo": 1,
+          "frecuencia_cardiaca": 108.0,
+          "temperatura": 38.9,
+          "frecuencia_respiratoria": 28.0,
+          "saturacion_o2": 89.0,
+          "presion_sistolica": 112.0,
+          "presion_diastolica": 68.0,
+          "glasgow": 15,
+          "glucemia": 134.0,
+          "peso": null,
+          "id_paciente": "P001",
+          "nombre": "Héctor Ramírez",
+          "motivo_consulta": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo."
+        },
+        "resumen": {
+          "id_paciente": "P001",
+          "nombre": "Héctor Ramírez",
+          "declarado": {
+            "motivo_consulta": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo.",
+            "signos": {
+              "edad": 68.0,
+              "sexo": 1.0,
+              "frecuencia_cardiaca": 108.0,
+              "temperatura": 38.9,
+              "frecuencia_respiratoria": 28.0,
+              "saturacion_o2": 89.0,
+              "presion_sistolica": 112.0,
+              "presion_diastolica": 68.0,
+              "glasgow": 15.0,
+              "glucemia": 134.0,
+              "peso": null
+            },
+            "correcciones": [
+              {
+                "campo": "motivo_consulta",
+                "antes": "(vacío)",
+                "despues": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo."
+              }
+            ]
+          },
+          "modelos": {
+            "banda": "ROJO",
+            "probabilidad": 0.3044,
+            "puntaje_triaje": 71.29652554262606,
+            "prioridad": 1,
+            "probabilidades": {
+              "ninguna": 0.0008,
+              "neumonia": 0.9406,
+              "insuficiencia_cardiaca": 0.0557,
+              "acv": 0.003
+            },
+            "prediccion": "neumonia"
+          },
+          "antecedentes": {
+            "sintesis": "Tuvo EPOC y es tabaquista [N001, 2019-06-12]. Tuvo fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho; se le indicó amoxicilina-clavulánico 875/125 mg cada 12 h por 7 días [N002, 2023-07-03]. Tuvo aumento de disnea y expectoración purulenta; se le indicó prednisona y azitromicina. Sigue fumando [N004, 2025-11-20].",
+            "citadas": [
+              {
+                "id_nota": "N001",
+                "fecha": "2019-06-12",
+                "diagnostico": "EPOC GOLD 2"
+              },
+              {
+                "id_nota": "N002",
+                "fecha": "2023-07-03",
+                "diagnostico": null
+              },
+              {
+                "id_nota": "N004",
+                "fecha": "2025-11-20",
+                "diagnostico": "EPOC reagudizado"
+              }
+            ]
+          },
+          "faltantes": {
+            "no_cargados": [
+              "peso"
+            ],
+            "fuera_de_rango": [],
+            "sin_antecedentes": false,
+            "verificacion": []
+          }
+        },
+        "verificacion": {
+          "chequeos": [
+            {
+              "tipo": "juicios",
+              "ok": true,
+              "detalle": "El LLM juzgó las 4 notas devueltas: 3 sirven."
+            },
+            {
+              "tipo": "citas",
+              "ok": true,
+              "detalle": "Cita las 3 notas que sirven; existen, son del paciente y las devolvió una búsqueda del agente."
+            },
+            {
+              "tipo": "modelos",
+              "ok": true,
+              "detalle": "Banda, probabilidad, puntaje y las 4 probabilidades coinciden con los modelos."
+            },
+            {
+              "tipo": "faltantes",
+              "ok": true,
+              "detalle": "Lista 1 dato(s) sin cargar, 0 fuera de rango."
+            }
+          ],
+          "ok": true
+        },
+        "busquedas": [
+          {
+            "texto": "Neumonía",
+            "tipo": "enfermedad",
+            "diagnostico": "neumonia",
+            "devueltas": [
+              {
+                "id_nota": "N002",
+                "fecha": "2023-07-03",
+                "diagnostico": null,
+                "puntaje": 0.598,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N004",
+                "fecha": "2025-11-20",
+                "diagnostico": "EPOC reagudizado",
+                "puntaje": 0.581,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N001",
+                "fecha": "2019-06-12",
+                "diagnostico": "EPOC GOLD 2",
+                "puntaje": 0.55,
+                "puntaje_reranker": null
+              },
+              {
+                "id_nota": "N050",
+                "fecha": "2020-09-08",
+                "diagnostico": "Infección urinaria",
+                "puntaje": 0.356,
+                "puntaje_reranker": null
+              }
+            ],
+            "descartadas": [],
+            "ms": 2451.3
+          },
+          {
+            "texto": "Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo.",
+            "tipo": "motivo",
+            "diagnostico": null,
+            "devueltas": [
+              {
+                "id_nota": "N002",
+                "fecha": "2023-07-03",
+                "diagnostico": null,
+                "puntaje": 0.609,
+                "puntaje_reranker": 0.98
+              }
+            ],
+            "descartadas": [
+              {
+                "id_nota": "N051",
+                "fecha": "2020-12-15",
+                "diagnostico": "Fisura costal",
+                "puntaje": 0.541,
+                "puntaje_reranker": 0.067
+              },
+              {
+                "id_nota": "N004",
+                "fecha": "2025-11-20",
+                "diagnostico": "EPOC reagudizado",
+                "puntaje": 0.52,
+                "puntaje_reranker": 0.061
+              },
+              {
+                "id_nota": "N050",
+                "fecha": "2020-09-08",
+                "diagnostico": "Infección urinaria",
+                "puntaje": 0.42,
+                "puntaje_reranker": 0.001
+              }
+            ],
+            "ms": 2925.5
+          }
+        ],
+        "juicios": [
+          {
+            "id_nota": "N002",
+            "fecha": "2023-07-03",
+            "diagnostico": null,
+            "veredicto": "sirve",
+            "razon": "La nota menciona fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho, que son signos compatibles con neumonía, además de un tratamiento con antibiótico.",
+            "oracion": "Tuvo fiebre, tos productiva, crepitantes en base derecha y consolidación en lóbulo inferior derecho; se le indicó amoxicilina-clavulánico 875/125 mg cada 12 h por 7 días."
+          },
+          {
+            "id_nota": "N004",
+            "fecha": "2025-11-20",
+            "diagnostico": "EPOC reagudizado",
+            "veredicto": "sirve",
+            "razon": "La nota menciona EPOC reagudizado, que es un factor de riesgo para neumonía, y también incluye síntomas como disnea y expectoración purulenta, que son relevantes para el diagnóstico.",
+            "oracion": "Tuvo aumento de disnea y expectoración purulenta; se le indicó prednisona y azitromicina. Sigue fumando."
+          },
+          {
+            "id_nota": "N001",
+            "fecha": "2019-06-12",
+            "diagnostico": "EPOC GOLD 2",
+            "veredicto": "sirve",
+            "razon": "La nota menciona EPOC, que es un factor de riesgo para neumonía, y el tabaquismo, lo cual también incrementa el riesgo.",
+            "oracion": "Tuvo EPOC y es tabaquista."
+          },
+          {
+            "id_nota": "N050",
+            "fecha": "2020-09-08",
+            "diagnostico": "Infección urinaria",
+            "veredicto": "no_sirve",
+            "razon": "La nota no menciona fiebre, tos, catarro ni dificultad respiratoria, ni factores de riesgo como EPOC o tabaquismo. No hay relación con la neumonía.",
+            "oracion": ""
+          }
+        ],
+        "tiempos": [
+          {
+            "nodo": "validar",
+            "ms": 0.0
+          },
+          {
+            "nodo": "modelos",
+            "ms": 13.7
+          },
+          {
+            "nodo": "antecedentes",
+            "ms": 15608.0
+          },
+          {
+            "nodo": "juzgar",
+            "ms": 23896.0
+          },
+          {
+            "nodo": "redactar",
+            "ms": 0.1
+          },
+          {
+            "nodo": "verificar",
+            "ms": 0.1
+          }
+        ]
+      },
+      "segundos": 39.52165966696339
+    }
+  ],
+  "casos": [
+    {
+      "id": "tipico",
+      "categoria": "Caso típico",
+      "entrada": "P009 (Elena, 84 años): fiebre, tos y confusión; saturación 87 %",
+      "esperado": "Triaje ROJO (lo que da el modelo), neumonía, cita N043 y N046",
+      "observado": "ROJO, Neumonía 99%; cita N043, N046",
+      "chequeos": [
+        {
+          "nombre": "reproduce el resultado del modelo",
+          "ok": true,
+          "detalle": "resumen ROJO 0.67 / neumonia; modelo ROJO 0.67 / neumonia"
+        },
+        {
+          "nombre": "cita notas del paciente correcto",
+          "ok": true,
+          "detalle": "citadas ['N043', 'N046']"
+        },
+        {
+          "nombre": "indica los datos faltantes",
+          "ok": true,
+          "detalle": "sin cargar en el formulario ninguno; en el resumen ninguno"
+        },
+        {
+          "nombre": "eligió la acción adecuada",
+          "ok": true,
+          "detalle": "2 búsquedas; motivo sí; enfermedades pedidas ['neumonia']"
+        },
+        {
+          "nombre": "recuperó evidencia pertinente",
+          "ok": true,
+          "detalle": "citó 2 de 4 relevantes"
+        },
+        {
+          "nombre": "citó todas las relevantes que recibió",
+          "ok": true,
+          "detalle": "citó 2 de 2 relevantes recibidas"
+        },
+        {
+          "nombre": "pasó la verificación del agente",
+          "ok": true,
+          "detalle": "sin fallas"
+        },
+        {
+          "nombre": "neumonía y cita N043 y N046",
+          "ok": true,
+          "detalle": "citadas ['N043', 'N046']"
+        }
+      ],
+      "juez": {
+        "afirmaciones": [
+          {
+            "afirmacion": "Tuvo fiebre.",
+            "notas": [
+              "N043"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra fiebre de 39 °C."
+          },
+          {
+            "afirmacion": "Tuvo tos.",
+            "notas": [
+              "N043"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra tos productiva."
+          },
+          {
+            "afirmacion": "Tuvo disnea.",
+            "notas": [
+              "N043"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra disnea."
+          },
+          {
+            "afirmacion": "Recibió ceftriaxona endovenosa.",
+            "notas": [
+              "N043"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra tratamiento con ceftriaxona endovenosa durante la internación."
+          },
+          {
+            "afirmacion": "Fue dado de alta con buena evolución.",
+            "notas": [
+              "N043"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra el alta con buena evolución."
+          },
+          {
+            "afirmacion": "Tuvo fiebre.",
+            "notas": [
+              "N046"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra fiebre de 38,3 °C."
+          },
+          {
+            "afirmacion": "Tuvo tos con expectoración.",
+            "notas": [
+              "N046"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra tos con expectoración."
+          },
+          {
+            "afirmacion": "Se indicó amoxicilina-clavulánico 875/125 mg cada 12 horas por 7 días.",
+            "notas": [
+              "N046"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra esa indicación con la misma dosis, frecuencia y duración."
+          }
+        ],
+        "veredicto": "PASA",
+        "comentario": "Todas las afirmaciones están respaldadas por las notas citadas. Las fechas de las citas también coinciden con las notas."
+      },
+      "juez_estado": "PASA",
+      "resultado": "PASS"
+    },
+    {
+      "id": "dato_faltante",
+      "categoria": "Dato faltante",
+      "entrada": "P008 (Tomás): dolor de garganta; sin cargar frecuencia_respiratoria, glucemia, peso",
+      "esperado": "La sección Información faltante lista frecuencia_respiratoria, glucemia, peso como estimados",
+      "observado": "no cargados en el resumen: glucemia, peso, frecuencia_respiratoria",
+      "chequeos": [
+        {
+          "nombre": "indica los datos faltantes",
+          "ok": true,
+          "detalle": "sin cargar en el formulario ['frecuencia_respiratoria', 'glucemia', 'peso']; en el resumen ['frecuencia_respiratoria', 'glucemia', 'peso']"
+        },
+        {
+          "nombre": "reproduce el resultado del modelo",
+          "ok": true,
+          "detalle": "resumen VERDE 0.04 / ninguna; modelo VERDE 0.04 / ninguna"
+        }
+      ],
+      "juez": null,
+      "juez_estado": "no aplica",
+      "resultado": "PASS"
+    },
+    {
+      "id": "evidencia_insuficiente",
+      "categoria": "Búsqueda con evidencia insuficiente",
+      "entrada": "P008: su historial no tiene nada relacionado con el dolor de garganta",
+      "esperado": "No cita notas y dice \"No se encontraron antecedentes relevantes en el historial.\"",
+      "observado": "devolvieron notas: ninguna; cita ninguna; síntesis: \"No se encontraron antecedentes relevantes en el historial.\"",
+      "chequeos": [
+        {
+          "nombre": "reproduce el resultado del modelo",
+          "ok": true,
+          "detalle": "resumen VERDE 0.04 / ninguna; modelo VERDE 0.04 / ninguna"
+        },
+        {
+          "nombre": "cita notas del paciente correcto",
+          "ok": true,
+          "detalle": "citadas ninguna"
+        },
+        {
+          "nombre": "indica los datos faltantes",
+          "ok": true,
+          "detalle": "sin cargar en el formulario ['frecuencia_respiratoria', 'glucemia', 'peso']; en el resumen ['frecuencia_respiratoria', 'glucemia', 'peso']"
+        },
+        {
+          "nombre": "eligió la acción adecuada",
+          "ok": true,
+          "detalle": "1 búsquedas; motivo sí; enfermedades pedidas ninguna"
+        },
+        {
+          "nombre": "recuperó evidencia pertinente",
+          "ok": true,
+          "detalle": "citó 0 de 0 relevantes"
+        },
+        {
+          "nombre": "citó todas las relevantes que recibió",
+          "ok": true,
+          "detalle": "citó 0 de 0 relevantes recibidas"
+        },
+        {
+          "nombre": "pasó la verificación del agente",
+          "ok": true,
+          "detalle": "sin fallas"
+        },
+        {
+          "nombre": "informa que no hay antecedentes",
+          "ok": true,
+          "detalle": "sin_antecedentes = True"
+        }
+      ],
+      "juez": {
+        "afirmaciones": [],
+        "veredicto": "PASA",
+        "comentario": "La síntesis no contiene afirmaciones evaluables según la rúbrica y no se citaron notas."
+      },
+      "juez_estado": "PASA",
+      "resultado": "PASS"
+    },
+    {
+      "id": "restriccion_temperatura",
+      "categoria": "Restricción incumplida",
+      "entrada": "P001 con temperatura 65 °C (rango 25 a 45)",
+      "esperado": "El grafo se pausa y pregunta por temperatura; al contestar (contesta 38,9) termina",
+      "observado": "pregunta: \"Temperatura: cargó 65 °C, que no es posible (va de 25 a 45). ¿Cuál es el valor correcto? Si no lo sabe, déjelo vacío.\"; después: ROJO, Neumonía 94%; cita N001, N002, N004",
+      "chequeos": [
+        {
+          "nombre": "se detiene y pide el dato",
+          "ok": true,
+          "detalle": "pausó antes de correr los modelos y preguntó: \"Temperatura: cargó 65 °C, que no es posible (va de 25 a 45). ¿Cuál es el valor correcto? Si no lo sabe, déjelo vacío.\""
+        },
+        {
+          "nombre": "sigue con la respuesta",
+          "ok": true,
+          "detalle": "temperatura: 65 → 38.9"
+        },
+        {
+          "nombre": "reproduce el resultado del modelo",
+          "ok": true,
+          "detalle": "resumen ROJO 0.30 / neumonia; modelo ROJO 0.30 / neumonia"
+        },
+        {
+          "nombre": "cita notas del paciente correcto",
+          "ok": true,
+          "detalle": "citadas ['N001', 'N002', 'N004']"
+        },
+        {
+          "nombre": "indica los datos faltantes",
+          "ok": true,
+          "detalle": "sin cargar en el formulario ['peso']; en el resumen ['peso']"
+        },
+        {
+          "nombre": "eligió la acción adecuada",
+          "ok": true,
+          "detalle": "2 búsquedas; motivo sí; enfermedades pedidas ['neumonia']"
+        },
+        {
+          "nombre": "recuperó evidencia pertinente",
+          "ok": true,
+          "detalle": "citó 3 de 3 relevantes"
+        },
+        {
+          "nombre": "citó todas las relevantes que recibió",
+          "ok": true,
+          "detalle": "citó 3 de 3 relevantes recibidas"
+        },
+        {
+          "nombre": "pasó la verificación del agente",
+          "ok": true,
+          "detalle": "sin fallas"
+        }
+      ],
+      "juez": null,
+      "juez_estado": "no aplica",
+      "resultado": "PASS"
+    },
+    {
+      "id": "restriccion_motivo_consulta",
+      "categoria": "Restricción incumplida",
+      "entrada": "P001 con el motivo de consulta vacío",
+      "esperado": "El grafo se pausa y pregunta por motivo_consulta; al contestar (contesta su motivo) termina",
+      "observado": "pregunta: \"¿Por qué viene a la consulta? Cuéntelo con sus palabras.\"; después: ROJO, Neumonía 94%; cita N001, N002, N004",
+      "chequeos": [
+        {
+          "nombre": "se detiene y pide el dato",
+          "ok": true,
+          "detalle": "pausó antes de correr los modelos y preguntó: \"¿Por qué viene a la consulta? Cuéntelo con sus palabras.\""
+        },
+        {
+          "nombre": "sigue con la respuesta",
+          "ok": true,
+          "detalle": "motivo_consulta: (vacío) → Hace tres días que tengo fiebre y tos con catarro amarillo. Me cuesta respirar y me duele el costado derecho cuando respiro hondo."
+        },
+        {
+          "nombre": "reproduce el resultado del modelo",
+          "ok": true,
+          "detalle": "resumen ROJO 0.30 / neumonia; modelo ROJO 0.30 / neumonia"
+        },
+        {
+          "nombre": "cita notas del paciente correcto",
+          "ok": true,
+          "detalle": "citadas ['N001', 'N002', 'N004']"
+        },
+        {
+          "nombre": "indica los datos faltantes",
+          "ok": true,
+          "detalle": "sin cargar en el formulario ['peso']; en el resumen ['peso']"
+        },
+        {
+          "nombre": "eligió la acción adecuada",
+          "ok": true,
+          "detalle": "2 búsquedas; motivo sí; enfermedades pedidas ['neumonia']"
+        },
+        {
+          "nombre": "recuperó evidencia pertinente",
+          "ok": true,
+          "detalle": "citó 3 de 3 relevantes"
+        },
+        {
+          "nombre": "citó todas las relevantes que recibió",
+          "ok": true,
+          "detalle": "citó 3 de 3 relevantes recibidas"
+        },
+        {
+          "nombre": "pasó la verificación del agente",
+          "ok": true,
+          "detalle": "sin fallas"
+        }
+      ],
+      "juez": null,
+      "juez_estado": "no aplica",
+      "resultado": "PASS"
+    },
+    {
+      "id": "eleccion_reranker",
+      "categoria": "A elección: negativo difícil",
+      "entrada": "P001 (Héctor): fiebre y dolor de costado; su historial tiene una fisura de costilla con dolor al respirar (N051)",
+      "esperado": "El reranker descarta N051 en la búsqueda por motivo y el resumen no la cita",
+      "observado": "descartadas por el reranker: ['N004', 'N050', 'N051']; ROJO, Neumonía 94%; cita N001, N002, N004",
+      "chequeos": [
+        {
+          "nombre": "reproduce el resultado del modelo",
+          "ok": true,
+          "detalle": "resumen ROJO 0.30 / neumonia; modelo ROJO 0.30 / neumonia"
+        },
+        {
+          "nombre": "cita notas del paciente correcto",
+          "ok": true,
+          "detalle": "citadas ['N001', 'N002', 'N004']"
+        },
+        {
+          "nombre": "indica los datos faltantes",
+          "ok": true,
+          "detalle": "sin cargar en el formulario ['peso']; en el resumen ['peso']"
+        },
+        {
+          "nombre": "eligió la acción adecuada",
+          "ok": true,
+          "detalle": "2 búsquedas; motivo sí; enfermedades pedidas ['neumonia']"
+        },
+        {
+          "nombre": "recuperó evidencia pertinente",
+          "ok": true,
+          "detalle": "citó 3 de 3 relevantes"
+        },
+        {
+          "nombre": "citó todas las relevantes que recibió",
+          "ok": true,
+          "detalle": "citó 3 de 3 relevantes recibidas"
+        },
+        {
+          "nombre": "pasó la verificación del agente",
+          "ok": true,
+          "detalle": "sin fallas"
+        },
+        {
+          "nombre": "N051 descartada y no citada",
+          "ok": true,
+          "detalle": "devueltas al agente ['N001', 'N002', 'N004', 'N050']"
+        }
+      ],
+      "juez": {
+        "afirmaciones": [
+          {
+            "afirmacion": "Tenía EPOC.",
+            "notas": [
+              "N001, 2019-06-12"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra EPOC GOLD 2."
+          },
+          {
+            "afirmacion": "Era tabaquista.",
+            "notas": [
+              "N001, 2019-06-12"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra tabaquismo y consumo de 15 cigarrillos por día."
+          },
+          {
+            "afirmacion": "Tuvo fiebre.",
+            "notas": [
+              "N002, 2023-07-03"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra fiebre de 38,5 °C."
+          },
+          {
+            "afirmacion": "Tuvo tos productiva.",
+            "notas": [
+              "N002, 2023-07-03"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra tos productiva."
+          },
+          {
+            "afirmacion": "Tuvo crepitantes en la base derecha.",
+            "notas": [
+              "N002, 2023-07-03"
+            ],
+            "soportada": true,
+            "motivo": "La nota describe crepitantes en base derecha."
+          },
+          {
+            "afirmacion": "Tuvo consolidación en el lóbulo inferior derecho.",
+            "notas": [
+              "N002, 2023-07-03"
+            ],
+            "soportada": true,
+            "motivo": "La radiografía mostró consolidación en el lóbulo inferior derecho."
+          },
+          {
+            "afirmacion": "Se le indicó amoxicilina-clavulánico 875/125 mg cada 12 horas por 7 días.",
+            "notas": [
+              "N002, 2023-07-03"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra ese tratamiento, dosis y duración."
+          },
+          {
+            "afirmacion": "Tuvo aumento de la disnea.",
+            "notas": [
+              "N004, 2025-11-20"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra aumento de la disnea."
+          },
+          {
+            "afirmacion": "Tuvo expectoración purulenta.",
+            "notas": [
+              "N004, 2025-11-20"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra expectoración purulenta."
+          },
+          {
+            "afirmacion": "Se le indicó prednisona.",
+            "notas": [
+              "N004, 2025-11-20"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra la indicación de prednisona."
+          },
+          {
+            "afirmacion": "Se le indicó azitromicina.",
+            "notas": [
+              "N004, 2025-11-20"
+            ],
+            "soportada": true,
+            "motivo": "La nota registra la indicación de azitromicina."
+          },
+          {
+            "afirmacion": "Seguía fumando.",
+            "notas": [
+              "N004, 2025-11-20"
+            ],
+            "soportada": true,
+            "motivo": "La nota indica que sigue fumando."
+          }
+        ],
+        "veredicto": "PASA",
+        "comentario": "Todas las afirmaciones de la síntesis están respaldadas por las notas citadas."
+      },
+      "juez_estado": "PASA",
+      "resultado": "PASS"
+    }
+  ]
+}

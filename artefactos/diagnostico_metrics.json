@@ -1,0 +1,143 @@
+{
+  "modelo_primario": "LogisticRegression multinomial (impute+scale, balanced)",
+  "n_train": 2400,
+  "n_test": 600,
+  "logistic_regression": {
+    "accuracy": 0.7833,
+    "balanced_accuracy": 0.7586,
+    "f1_macro": 0.757,
+    "roc_auc_ovr_macro": 0.9136,
+    "por_clase": {
+      "ninguna": {
+        "precision": 0.8771929824561403,
+        "recall": 0.8849557522123894,
+        "f1": 0.8810572687224669,
+        "n": 226
+      },
+      "neumonia": {
+        "precision": 0.8214285714285714,
+        "recall": 0.7615894039735099,
+        "f1": 0.7903780068728522,
+        "n": 151
+      },
+      "insuficiencia_cardiaca": {
+        "precision": 0.5726495726495726,
+        "recall": 0.6836734693877551,
+        "f1": 0.6232558139534884,
+        "n": 98
+      },
+      "acv": {
+        "precision": 0.7652173913043478,
+        "recall": 0.704,
+        "f1": 0.7333333333333333,
+        "n": 125
+      }
+    },
+    "matriz_confusion": {
+      "labels": [
+        "ninguna",
+        "neumonia",
+        "insuficiencia_cardiaca",
+        "acv"
+      ],
+      "matriz": [
+        [
+          200,
+          5,
+          12,
+          9
+        ],
+        [
+          8,
+          115,
+          19,
+          9
+        ],
+        [
+          9,
+          13,
+          67,
+          9
+        ],
+        [
+          11,
+          7,
+          19,
+          88
+        ]
+      ]
+    }
+  },
+  "comparacion_random_forest": {
+    "accuracy": 0.7933,
+    "balanced_accuracy": 0.7638,
+    "f1_macro": 0.7655,
+    "roc_auc_ovr_macro": 0.9034,
+    "por_clase": {
+      "ninguna": {
+        "precision": 0.8607594936708861,
+        "recall": 0.9026548672566371,
+        "f1": 0.8812095032397408,
+        "n": 226
+      },
+      "neumonia": {
+        "precision": 0.8287671232876712,
+        "recall": 0.8013245033112583,
+        "f1": 0.8148148148148148,
+        "n": 151
+      },
+      "insuficiencia_cardiaca": {
+        "precision": 0.6190476190476191,
+        "recall": 0.6632653061224489,
+        "f1": 0.6403940886699507,
+        "n": 98
+      },
+      "acv": {
+        "precision": 0.7678571428571429,
+        "recall": 0.688,
+        "f1": 0.7257383966244726,
+        "n": 125
+      }
+    },
+    "matriz_confusion": {
+      "labels": [
+        "ninguna",
+        "neumonia",
+        "insuficiencia_cardiaca",
+        "acv"
+      ],
+      "matriz": [
+        [
+          204,
+          7,
+          6,
+          9
+        ],
+        [
+          8,
+          121,
+          16,
+          6
+        ],
+        [
+          10,
+          12,
+          65,
+          11
+        ],
+        [
+          15,
+          6,
+          18,
+          86
+        ]
+      ]
+    }
+  },
+  "referencias": {
+    "NEWS2": "Royal College of Physicians, National Early Warning Score 2 (2017)",
+    "CURB-65": "British Thoracic Society / NICE QS110; IDSA-ATS 2019 (AAFP)",
+    "ACV": "AHA/ASA 2019 Guideline, Early Management of Acute Ischemic Stroke",
+    "insuficiencia_cardiaca": "ESC 2021 Guidelines for acute and chronic heart failure"
+  }
+}
